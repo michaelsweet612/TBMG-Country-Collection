@@ -89,6 +89,7 @@ M.SKEL = {
 M.FUR_TEXTURE = "tbmg/angel_fur.png"
 local FUR_TILE = 4.2
 local FUR_GAIN = 1 / 0.931
+local FACE_UV  = { 0.9775, 0.6963 }   -- smooth, bright spot of the fur texture used on the face
 
 -- ============================================================================
 -- PALETTE (sampled from the reference art)
@@ -200,7 +201,7 @@ local function MakeVert(x, y, z, nx, ny, nz, col, spec, ao, alpha, u, v)
         s = max(0, nx * HX + ny * HY + nz * HZ) ^ 18 * spec
     end
     local occ = 0.60 + 0.40 * (ao or 1)
-    local mul = (0.50 + hl * 0.52 + d2 + rim) * occ
+    local mul = (0.58 + hl * 0.47 + d2 + rim) * occ
     local r = floor(min(255, max(0, col[1] * mul + s * 230 + rim * 10)))
     local g = floor(min(255, max(0, col[2] * mul + s * 238 + rim * 16)))
     local b = floor(min(255, max(0, col[3] * mul + s * 250 + rim * 20)))
@@ -368,7 +369,7 @@ end
 -- Casts a star-shaped SDF into a smooth closed mesh.
 --   axis "x": poles at front/back (fur flows front -> back)   axis "z": poles top/bottom (fur flows downward)
 --   repU / repV: fur texture repeats around / along the part
-function SDF.Mesh(buf, f, colorFn, cx, cy, cz, nTheta, nPhi, rmax, axis, spec, aoScale, repU, repV)
+function SDF.Mesh(buf, f, colorFn, cx, cy, cz, nTheta, nPhi, rmax, axis, spec, aoScale, repU, repV, faceFade)
     repU, repV = repU or 0, repV or 0
     local rows = {}
     for i = 0, nPhi do
@@ -390,16 +391,25 @@ function SDF.Mesh(buf, f, colorFn, cx, cy, cz, nTheta, nPhi, rmax, axis, spec, a
             local ao = aoScale and SDF.AO(f, px, py, pz, nx, ny, nz, aoScale) or 1
             local col, sp2, flat = colorFn(px, py, pz, nx, ny, nz)
             local uu = (j / nTheta) * repU
+            local vvv = vv
+            if faceFade then
+                -- near the front pole (the face) blend toward one smooth bright texel: no streaks on the muzzle
+                local t = Smooth(faceFade[1], faceFade[2], i / nPhi)
+                uu  = FACE_UV[1] + (uu - FACE_UV[1]) * t
+                vvv = FACE_UV[2] + (vv - FACE_UV[2]) * t
+            end
             if flat then
-                local v = MakeVert(px, py, pz, 0.6, 0, 0.8, col, 0, 1, 255, uu, vv)
+                local v = MakeVert(px, py, pz, 0.6, 0, 0.8, col, 0, 1, 255, uu, vvv)
                 v[4], v[5], v[6] = nx, ny, nz
                 row[j] = v
             else
-                row[j] = MakeVert(px, py, pz, nx, ny, nz, col, sp2 or spec, ao, 255, uu, vv)
+                row[j] = MakeVert(px, py, pz, nx, ny, nz, col, sp2 or spec, ao, 255, uu, vvv)
             end
         end
         local c = row[0]
-        row[nTheta] = { c[1], c[2], c[3], c[4], c[5], c[6], c[7], c[8], c[9], c[10], repU, c[12] }
+        local seamU = repU
+        if faceFade then seamU = FACE_UV[1] + (repU - FACE_UV[1]) * Smooth(faceFade[1], faceFade[2], i / nPhi) end
+        row[nTheta] = { c[1], c[2], c[3], c[4], c[5], c[6], c[7], c[8], c[9], c[10], seamU, c[12] }
         rows[i] = row
         M.Yield()
     end
@@ -629,6 +639,9 @@ HeadTuft(6.9, 0.0, -7.6,   6.1,  0.0, -9.9,  1.15, "white")
 
 local HeadMuzzle = SDF.Cone(5.8, 0, -1.2, 12.1, 0, -3.10, 3.85, 2.20)
 
+-- Which mouth is being sculpted: closed smile (default) or open & panting
+local HEAD_MOUTH_OPEN = false
+
 local function HeadCarve(x, y, z)
     return SDF.Ell(x, y, z - y * y * 0.10, 10.6, 0, -6.05, 4.6, 3.55, 1.02)
 end
@@ -640,14 +653,21 @@ local function HeadBase(x, y, z)
     d = SDF.Smin(d, SDF.Ell(x, ay, z, 3.5, 4.4, -2.6, 4.9, 4.5, 4.3), 2.5)      -- full cheeks
     d = SDF.Smin(d, SDF.ConeD(HeadMuzzle, x, y / 1.18, z), 2.0)                 -- broad snout
     d = SDF.Smin(d, SDF.Ell(x, y, z, 6.3, 0, -6.4, 3.7, 3.6, 2.5), 1.8)         -- chin mass
-    d = SDF.Smin(d, SDF.Ell(x, y, z, 8.9, 0, -7.45, 4.0, 2.9, 1.40), 1.0)        -- lower jaw
+    if HEAD_MOUTH_OPEN then
+        d = SDF.Smin(d, SDF.Ell(x, y, z, 8.9, 0, -7.45, 4.0, 2.9, 1.40), 1.0)    -- lower jaw (open)
+    else
+        d = SDF.Smin(d, SDF.Ell(x, y, z, 9.2, 0, -6.15, 3.9, 2.7, 1.35), 1.4)    -- lower jaw (closed)
+    end
     return d
 end
 
 local function HeadSDF(x, y, z)
     local d = HeadBase(x, y, z)
     d = SDF.AddTufts(d, HeadTufts, x, abs(y), z, 0.75)
-    return SDF.Smax(d, -HeadCarve(x, y, z), 0.30)                               -- open smiling mouth
+    if HEAD_MOUTH_OPEN then
+        d = SDF.Smax(d, -HeadCarve(x, y, z), 0.30)                              -- open smiling mouth
+    end
+    return d
 end
 M.HeadSDF = HeadSDF
 
@@ -668,6 +688,7 @@ local function HeadMarkings(x, ay, z, nx, ny, nz)
     local ex, ez = (ay - 4.25) / 3.40, (z - 1.70) / 3.20
     local eyeD = ex * ex + ez * ez
     if x > 2.4 and eyeD < 1.0 then
+        if z < 1.7 then return PAL.white end   -- below the eyes stays pure white
         return Mix(PAL.white, PAL.furCyan, Smooth(0.80, 1.0, eyeD))
     end
     -- White muzzle sides, cheeks, chin & throat
@@ -689,7 +710,8 @@ end
 
 local function HeadColor(x, y, z, nx, ny, nz)
     local ay = abs(y)
-    if x > 6.0 and HeadCarve(x, y, z) < 0.16 then
+    local carve = HEAD_MOUTH_OPEN and x > 6.0 and HeadCarve(x, y, z) or 99
+    if carve < 0.16 or (z < -5.6 and carve < 0.55) then   -- mouth interior + dark lower lip rim
         return PAL.mouth, 0, true
     end
     local base = HeadBase(x, y, z)
@@ -752,8 +774,10 @@ end
 -- ----------------------------------------------------------------------------
 local NOSE_CX, NOSE_CY, NOSE_CZ = 13.95, 0, -2.50
 
+local NOSTRIL = SDF.Cone(15.62, 0.58, -2.72, 15.22, 1.30, -3.18, 0.34, 0.20)
+
 local function NoseNostril(x, ay, z)
-    return SDF.Ell(x, ay, z, 15.48, 0.95, -2.95, 0.60, 0.50, 0.40)
+    return SDF.ConeD(NOSTRIL, x, ay, z)
 end
 
 local function NoseSDF(x, y, z)
@@ -762,11 +786,13 @@ local function NoseSDF(x, y, z)
     local taper = 1 + max(0, -(z + 2.35)) * 0.38
     local d = SDF.Ell(x, ay * taper, z, 13.95, 0, -2.60, 1.95, 2.62, 1.80)
     d = SDF.Smin(d, SDF.Ell(x, y, z, 13.0, 0, -1.70, 1.5, 1.95, 1.10), 0.6)
-    return SDF.Smax(d, -NoseNostril(x, ay, z), 0.28)
+    return SDF.Smax(d, -NoseNostril(x, ay, z), 0.12)
 end
 
 local function NoseColor(x, y, z, nx, ny, nz)
-    if NoseNostril(x, abs(y), z) < 0.16 then return PAL.nostril, 0.2 end
+    local nd = NoseNostril(x, abs(y), z)
+    if nd < 0.05 then return PAL.nostril, 0.1 end
+    if nd < 0.25 then return Mix(PAL.nostril, PAL.nose, (nd - 0.05) / 0.20), 0.4 end
     local hi = Smooth(0.35, 0.95, nz) * Smooth(12.9, 14.3, x)
     return Mix(PAL.nose, PAL.noseHi, hi * 0.85), 0.75
 end
@@ -837,41 +863,56 @@ local function BackHair(buf, onHead)
     end
 end
 
-local function BuildHead()
+local function BuildHead(open)
+    HEAD_MOUTH_OPEN = open
     local P = NewPart()
-    SDF.Mesh(P.fur, HeadSDF, HeadColor, HEAD_CX, HEAD_CY, HEAD_CZ, 104, 84, 18, "x", 0.05, 0.9, 13, 7)
+    SDF.Mesh(P.fur, HeadSDF, HeadColor, HEAD_CX, HEAD_CY, HEAD_CZ, 104, 84, 18, "x", 0.05, 0.9, 13, 7, { 0.20, 0.42 })
     SDF.Mesh(P.plain, NoseSDF, NoseColor, NOSE_CX, NOSE_CY, NOSE_CZ, 48, 36, 5, "x", 0.75, nil)
-    local buf = P.plain   -- brows, smile lines, philtrum & teeth carry no fur texture
+    local buf = P.plain   -- brows, mouth lines & teeth carry no fur texture
 
     for _, s in ipairs({ 1, -1 }) do
         -- Thick dark arched eyebrows
         HeadRibbon(buf, {
             { 9.0, s * 1.65, 4.75 }, { 9.0, s * 3.25, 5.70 }, { 8.4, s * 4.95, 5.65 }, { 7.4, s * 6.35, 4.75 },
         }, { 0.38, 0.62, 0.56, 0.16 }, PAL.ink, 0.07, 8)
-        -- Smile line curling up from each mouth corner into the cheek
-        HeadRibbon(buf, {
-            { 9.6, s * 3.35, -4.95 }, { 8.6, s * 4.05, -4.15 }, { 7.6, s * 4.70, -3.20 }, { 6.8, s * 5.10, -2.40 },
-        }, { 0.17, 0.15, 0.12, 0.03 }, PAL.ink, 0.05, 6)
-    end
-    -- Philtrum groove from the nose to the upper lip
-    HeadRibbon(buf, { { 15.2, 0, -4.05 }, { 14.6, 0, -4.40 }, { 14.0, 0, -4.70 } }, { 0.10, 0.09, 0.05 }, PAL.ink, 0.04, 4)
-
-    -- Small neat upper teeth tucked just inside the upper lip, plus small canines
-    for _, ay in ipairs({ 0.55, 0.98, 1.38, 1.76, 2.12, 2.45 }) do
-        for _, s in ipairs({ 1, -1 }) do
-            Ellipsoid(buf, 12.85 - ay * ay * 0.36, s * ay, -5.10 + ay * ay * 0.10, 0.17, 0.19, 0.22, 8, 6, PAL.teeth, 0.30)
+        if open then
+            -- Smile line curling up from each mouth corner into the cheek
+            HeadRibbon(buf, {
+                { 9.6, s * 3.35, -4.95 }, { 8.6, s * 4.05, -4.15 }, { 7.6, s * 4.70, -3.20 }, { 6.8, s * 5.10, -2.40 },
+            }, { 0.17, 0.15, 0.12, 0.03 }, PAL.ink, 0.05, 6)
+        else
+            -- Closed, gentle smiling mouth line curving up into the cheeks
+            HeadRibbon(buf, {
+                { 13.6, 0, -5.30 }, { 12.7, s * 1.30, -5.35 }, { 11.3, s * 2.50, -5.10 },
+                { 9.9, s * 3.30, -4.60 }, { 8.8, s * 3.90, -3.90 }, { 8.0, s * 4.30, -3.15 },
+            }, { 0.13, 0.15, 0.15, 0.12, 0.08, 0.02 }, PAL.ink, 0.05, 6)
         end
     end
-    for _, ay in ipairs({ 1.55, 1.95 }) do
-        for _, s in ipairs({ 1, -1 }) do
-            Ellipsoid(buf, 12.30 - ay * ay * 0.36, s * ay, -6.95 + ay * ay * 0.10, 0.15, 0.17, 0.19, 8, 6, PAL.teeth, 0.30)
-        end
-    end
-    for _, s in ipairs({ 1, -1 }) do
-        Lock(buf, { { 10.70, s * 2.75, -4.30 }, { 10.77, s * 2.72, -4.75 }, { 10.70, s * 2.68, -5.10 } }, 0.21, 0.19, { 1, 0, 0 }, PAL.teeth, PAL.teeth, PAL.teeth, 0.35, 3, 8, 1.2)
-        Lock(buf, { { 11.05, s * 2.30, -6.95 }, { 11.12, s * 2.27, -6.52 }, { 11.05, s * 2.23, -6.20 } }, 0.19, 0.17, { 1, 0, 0 }, PAL.teeth, PAL.teeth, PAL.teeth, 0.35, 3, 8, 1.2)
+    -- Philtrum groove from the nose down to the upper lip
+    if open then
+        HeadRibbon(buf, { { 15.2, 0, -4.05 }, { 14.6, 0, -4.40 }, { 14.0, 0, -4.70 } }, { 0.10, 0.09, 0.05 }, PAL.ink, 0.04, 4)
+    else
+        HeadRibbon(buf, { { 15.0, 0, -4.30 }, { 14.4, 0, -4.80 }, { 13.7, 0, -5.25 } }, { 0.09, 0.09, 0.07 }, PAL.ink, 0.04, 4)
     end
 
+    if open then
+        -- A neat row of small upper teeth and two short canines (no spiky lower row)
+        for _, ay in ipairs({ 0.62, 1.10, 1.56, 2.00 }) do
+            for _, s in ipairs({ 1, -1 }) do
+                Ellipsoid(buf, 12.85 - ay * ay * 0.36, s * ay, -5.12 + ay * ay * 0.10, 0.16, 0.19, 0.18, 8, 6, PAL.teeth, 0.25)
+            end
+        end
+        for _, s in ipairs({ 1, -1 }) do
+            Lock(buf, { { 10.95, s * 2.60, -4.45 }, { 11.00, s * 2.58, -4.75 }, { 10.95, s * 2.55, -5.00 } }, 0.17, 0.15, { 1, 0, 0 }, PAL.teeth, PAL.teeth, PAL.teeth, 0.30, 3, 8, 1.2)
+        end
+    end
+    HEAD_MOUTH_OPEN = false
+    return CompilePart(P)
+end
+
+-- Hair crest + back-of-head fur (shared by both mouth versions)
+local function BuildHair()
+    local P = NewPart()
     for _, L in ipairs(HAIR_LOCKS) do
         Lock(P.fur, L[1], L[2], L[3], L[4], L[5], L[6], L[7], 0.16, 5, 10, 1.55)
     end
@@ -982,8 +1023,8 @@ end
 -- ----------------------------------------------------------------------------
 local function BuildTongue()
     local buf = {}
-    local ctrl = { { 8.6, 0, -6.30 }, { 10.6, 0, -6.45 }, { 12.30, 0, -6.75 }, { 13.10, 0, -7.65 }, { 13.30, 0, -8.80 }, { 13.05, 0, -9.65 } }
-    local widths = { 1.45, 1.85, 2.10, 2.25, 2.15, 1.55 }
+    local ctrl = { { 8.6, 0, -6.30 }, { 10.6, 0, -6.45 }, { 12.30, 0, -6.75 }, { 13.05, 0, -7.55 }, { 13.20, 0, -8.45 }, { 12.95, 0, -9.10 } }
+    local widths = { 1.40, 1.75, 1.95, 2.00, 1.85, 1.30 }
     local pts = Spline(ctrl, 4)
     local n = #pts
     local rings = {}
@@ -1596,7 +1637,9 @@ M.HAND_THUMB_R = 1
 function M.Build()
     local frame, lens = BuildGlasses()
     local meshes = {
-        Head       = BuildHead(),
+        HeadClosed = BuildHead(false),
+        HeadOpen   = BuildHead(true),
+        Hair       = BuildHair(),
         EyesOpen   = BuildEyesOpen(),
         EyesClosed = BuildEyesClosed(),
         Tongue     = BuildTongue(),

@@ -232,9 +232,9 @@ function ENT:Draw()
 
     -- Real-world light sampling
     local lCol = render.GetLightColor(basePos + Vector(0, 0, 38))
-    local lr = math.Clamp(0.58 + lCol.x * 0.50, 0.54, 1.14)
-    local lg = math.Clamp(0.58 + lCol.y * 0.50, 0.54, 1.14)
-    local lb = math.Clamp(0.60 + lCol.z * 0.50, 0.56, 1.16)
+    local lr = math.Clamp(0.70 + lCol.x * 0.45, 0.66, 1.12)
+    local lg = math.Clamp(0.70 + lCol.y * 0.45, 0.66, 1.12)
+    local lb = math.Clamp(0.71 + lCol.z * 0.45, 0.67, 1.13)
     render.SetColorModulation(lr, lg, lb)
 
     -- ========================================================================
@@ -288,11 +288,21 @@ function ENT:Draw()
 
     local hs = SKEL.HEAD_SCALE
     local headScale = Vector(hs, hs, hs)
-    DrawPart(meshes.Head, headAttachPos, headWorldAng, headScale)
+    -- Mouth stays closed in a gentle smile; it opens (tongue out) only when happy / being petted,
+    -- panting while running on all fours, or carrying something in it. Stays open briefly to avoid flicker.
+    local holdingSomething = self:GetHoldingGrenade() or self:GetHoldingProp()
+    if happy or holdingSomething or (q > 0.5 and spd > 80) then
+        self.MouthOpenUntil = now + 1.2
+    end
+    local mouthOpen = now < (self.MouthOpenUntil or 0)
+    DrawPart(mouthOpen and meshes.HeadOpen or meshes.HeadClosed, headAttachPos, headWorldAng, headScale)
+    DrawPart(meshes.Hair, headAttachPos, headWorldAng, headScale)
     DrawPart(eyesClosed and meshes.EyesClosed or meshes.EyesOpen, headAttachPos, headWorldAng, headScale)
 
     local tongueAng = headWorldAng + Angle((happy and math.sin(now * 10) * 4.0 or 0) + breath * 1.4, 0, 0)
-    DrawPart(meshes.Tongue, headAttachPos, tongueAng, headScale)
+    if mouthOpen and not holdingSomething then
+        DrawPart(meshes.Tongue, headAttachPos, tongueAng, headScale)
+    end
 
     -- Tall outward-tilted (~22°) concave wolf ears matching reference angle!
     local earPitch = Lerp(q, 0, -24) + (patting and -14 or 0) + (happy and 4 or 0)
