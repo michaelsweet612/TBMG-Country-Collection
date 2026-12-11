@@ -1023,8 +1023,9 @@ end
 -- ----------------------------------------------------------------------------
 local function BuildTongue()
     local buf = {}
-    local ctrl = { { 8.6, 0, -6.30 }, { 10.6, 0, -6.45 }, { 12.30, 0, -6.75 }, { 13.05, 0, -7.55 }, { 13.20, 0, -8.45 }, { 12.95, 0, -9.10 } }
-    local widths = { 1.40, 1.75, 1.95, 2.00, 1.85, 1.30 }
+    -- Little tongue tip poking out between the closed, smiling lips ("blep")
+    local ctrl = { { 12.0, 0, -5.25 }, { 13.25, 0, -5.38 }, { 13.95, 0, -5.80 }, { 14.05, 0, -6.55 }, { 13.75, 0, -7.25 } }
+    local widths = { 0.95, 1.10, 1.22, 1.20, 0.92 }
     local pts = Spline(ctrl, 4)
     local n = #pts
     local rings = {}
@@ -1038,7 +1039,7 @@ local function BuildTongue()
         local endRound = (t > 0.86) and sqrt(max(0.02, 1 - ((t - 0.86) / 0.14) ^ 2)) or 1
         rings[i] = {
             c = pts[i], u = { 0, 1, 0 }, v = { -tz, 0, tx },
-            ru = w * endRound, rv = 0.42 * endRound,
+            ru = w * endRound, rv = 0.34 * endRound,
             deform = function(ca, sa, ou, ov)
                 -- flatter top with a soft center groove
                 if sa > 0 then ov = ov * (0.75 + 0.25 * abs(ca)) - 0.10 * (1 - abs(ca)) ^ 4 end
@@ -1637,8 +1638,7 @@ M.HAND_THUMB_R = 1
 function M.Build()
     local frame, lens = BuildGlasses()
     local meshes = {
-        HeadClosed = BuildHead(false),
-        HeadOpen   = BuildHead(true),
+        Head       = BuildHead(false),
         Hair       = BuildHair(),
         EyesOpen   = BuildEyesOpen(),
         EyesClosed = BuildEyesClosed(),

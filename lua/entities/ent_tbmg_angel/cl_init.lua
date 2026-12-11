@@ -288,14 +288,14 @@ function ENT:Draw()
 
     local hs = SKEL.HEAD_SCALE
     local headScale = Vector(hs, hs, hs)
-    -- Mouth stays closed in a gentle smile; it opens (tongue out) only when happy / being petted,
-    -- panting while running on all fours, or carrying something in it. Stays open briefly to avoid flicker.
+    -- Mouth stays closed in a gentle smile; the tongue tip pokes out only when happy / being petted
+    -- or panting while running on all fours (never while carrying something). Lingers briefly to avoid flicker.
     local holdingSomething = self:GetHoldingGrenade() or self:GetHoldingProp()
     if happy or holdingSomething or (q > 0.5 and spd > 80) then
         self.MouthOpenUntil = now + 1.2
     end
     local mouthOpen = now < (self.MouthOpenUntil or 0)
-    DrawPart(mouthOpen and meshes.HeadOpen or meshes.HeadClosed, headAttachPos, headWorldAng, headScale)
+    DrawPart(meshes.Head, headAttachPos, headWorldAng, headScale)
     DrawPart(meshes.Hair, headAttachPos, headWorldAng, headScale)
     DrawPart(eyesClosed and meshes.EyesClosed or meshes.EyesOpen, headAttachPos, headWorldAng, headScale)
 
