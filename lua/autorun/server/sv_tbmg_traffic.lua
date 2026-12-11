@@ -1,0 +1,1353 @@
+--[[===========================================================================
+    TBMG Jeep Suspension Physics, Smart Road-Following, & Global Traffic System
+    ---------------------------------------------------------------------------
+    Part of "TbMg's Country Collection" (bundled inside npc_grigori_brother).
+    Powers:
+      1. Real 4-wheel spring-damper raycast suspension + curb-climb assist on
+         `models/buggy.mdl` (HL2 Jeep chassis) so police cruisers, fleeing
+         suspect cars, and civilian cars climb curbs & sidewalks smoothly!
+      2. Smart Road Detection (recognizes asphalt/street/road textures on maps
+         like gm_bigcity, rp_downtown, gm_construct) + automatic Virtual Road
+         Circuit fallback on open roadless maps (like gm_flatgrass)!
+      3. Global Traffic Manager (`tbmg_traffic_mode`: off / both / civilians /
+         police) to populate any map with ambient road-following traffic!
+===========================================================================--]]
+
+if not SERVER then return end
+
+TBMG_TRAFFIC = TBMG_TRAFFIC or {}
+
+-- ============================================================================
+-- 1. SURFACE / ROAD DETECTION & VIRTUAL ROAD CIRCUIT FALLBACK
+-- ============================================================================
+
+local ROAD_KEYWORDS = {
+    "road", "asphalt", "street", "highway", "pavement", "tarmac",
+    "blacktop", "freeway", "crosswalk", "lane", "parking", "driveway",
+    "asph", "roadway", "bitumen", "concretefloor033", "concretefloor028",
+    "concretefloor011", "concretefloor013", "concretefloor023",
+    "concretefloor037", "concretefloor039",
+}
+
+local NON_ROAD_KEYWORDS = {
+    "grass", "dirt", "sand", "mud", "wood", "brick", "carpet", "tile",
+    "sidewalk", "curb", "roof", "foliage", "water", "gravel", "snow",
+    "plaster", "wallpaper", "metal", "grate",
+}
+
+local function IsRoadTexture(texName, matType)
+    if not texName or texName == "" then return false end
+    local low = string.lower(texName)
+    for _, bad in ipairs(NON_ROAD_KEYWORDS) do
+        if string.find(low, bad, 1, true) then return false end
+    end
+    for _, good in ipairs(ROAD_KEYWORDS) do
+        if string.find(low, good, 1, true) then return true end
+    end
+    -- Generic concrete in city maps often serves as roadbed if flat & open
+    if matType == MAT_CONCRETE and string.find(low, "floor", 1, true) then
+        return true
+    end
+    return false
+end
+
+function TBMG_TRAFFIC.ProbeRoadSurface(worldPos, filterTbl)
+    local tr = util.TraceLine({
+        start  = worldPos + Vector(0, 0, 72),
+        endpos = worldPos - Vector(0, 0, 150),
+        filter = filterTbl or {},
+        mask   = MASK_SOLID_BRUSHONLY,
+    })
+    if not tr.Hit or tr.StartSolid then
+        return false, false, nil
+    end
+    local flat = tr.HitNormal.z >= 0.85
+    if not flat then
+        return false, false, tr.HitPos
+    end
+    local isRoad = IsRoadTexture(tr.HitTexture, tr.MatType)
+    return true, isRoad, tr.HitPos
+end
+
+-- Virtual Road Circuit cache (auto-generated when a map has no real roads!)
+TBMG_TRAFFIC.VirtualLoop     = nil
+TBMG_TRAFFIC.MapHasRealRoads = nil
+TBMG_TRAFFIC.NextRoadScan    = 0
+
+local function GetMapAnchorPos()
+    for _, ply in ipairs(player.GetAll()) do
+        if IsValid(ply) and ply:Alive() then
+            return ply:GetPos()
+        end
+    end
+    return Vector(0, 0, 64)
+end
+
+function TBMG_TRAFFIC.EnsureMapRoadAnalysis(force)
+    local now = CurTime()
+    if (not force) and TBMG_TRAFFIC.MapHasRealRoads ~= nil and now < (TBMG_TRAFFIC.NextRoadScan or 0) then
+        return TBMG_TRAFFIC.MapHasRealRoads
+    end
+    TBMG_TRAFFIC.NextRoadScan = now + 20.0
+
+    local anchor = GetMapAnchorPos()
+    local roadHits = 0
+    local openPoints = {}
+
+    for ring = 1, 3 do
+        local rad = ring * 650
+        for i = 0, 11 do
+            local a = (i / 12) * math.pi * 2
+            local p = anchor + Vector(math.cos(a) * rad, math.sin(a) * rad, 32)
+            local valid, isRoad, hitPos = TBMG_TRAFFIC.ProbeRoadSurface(p)
+            if valid and hitPos then
+                if isRoad then
+                    roadHits = roadHits + 1
+                end
+                if ring == 2 then
+                    openPoints[#openPoints + 1] = hitPos
+                end
+            end
+        end
+    end
+
+    TBMG_TRAFFIC.MapHasRealRoads = (roadHits >= 4)
+
+    -- Always keep a clean virtual road circuit ready as fallback on roadless maps!
+    if #openPoints >= 4 then
+        TBMG_TRAFFIC.VirtualLoop = openPoints
+    else
+        -- Compact fallback loop right around the anchor
+        local loop = {}
+        for i = 0, 7 do
+            local a = (i / 8) * math.pi * 2
+            local p = anchor + Vector(math.cos(a) * 520, math.sin(a) * 520, 32)
+            local valid, _, hitPos = TBMG_TRAFFIC.ProbeRoadSurface(p)
+            if valid and hitPos then
+                loop[#loop + 1] = hitPos
+            end
+        end
+        if #loop >= 3 then
+            TBMG_TRAFFIC.VirtualLoop = loop
+        end
+    end
+
+    return TBMG_TRAFFIC.MapHasRealRoads
+end
+
+local function TraceClearance(origin, dir, dist, filterTbl, brushOnly)
+    local tr = util.TraceHull({
+        start  = origin,
+        endpos = origin + dir * dist,
+        mins   = Vector(-22, -22, -8),
+        maxs   = Vector( 22,  22, 24),
+        filter = filterTbl,
+        mask   = brushOnly and MASK_SOLID_BRUSHONLY or MASK_SOLID,
+    })
+    return tr.Fraction, tr.Entity
+end
+
+local function IsTrafficObstacleEnt(ent)
+    if not IsValid(ent) or ent:IsWorld() then return false end
+    if ent:IsPlayer() or ent:IsNPC() or ent:IsVehicle() then return true end
+    if ent.IsSimfphyscar or ent.LVS or ent.IsGlideVehicle or ent.IsTBMGTruckPart then return true end
+    local cls = ent:GetClass()
+    return cls == "ent_tbmg_civilian_car"
+        or cls == "ent_tbmg_van"
+        or cls == "ent_tbmg_ambulance"
+        or cls == "ent_tbmg_firetruck"
+        or cls == "ent_tbmg_coroner_van"
+        or cls == "ent_mcpd_cruiser"
+        or cls == "ent_mcpd_swat_van"
+        or cls == "ent_mcpd_semi"
+        or cls == "ent_mcpd_suspect_car"
+        or cls == "ent_mcpd_apc"
+end
+
+--- Smart road-following steering with TRUE Right-Hand Lane Keeping & ZERO random U-turns for cars!
+--- Returns: desiredSteer (-1..+1, + = left, - = right), fCenter (0..1), shouldReverse (bool)
+--- brushOnly = true -> only map walls/buildings count as obstacles (TBMG Truck Driver ignores cars, props, NPCs & players!)
+function TBMG_TRAFFIC.ComputeRoadSteering(ent, pos, nose, carRight, filterTbl, pursuePos, isFleeing, brushOnly)
+    local eye = pos + Vector(0, 0, 46)
+    local hasRealRoads = TBMG_TRAFFIC.EnsureMapRoadAnalysis(false)
+
+    -- 5-direction clearance & road-surface fan
+    local dirs = {
+        { ang =   0, vec = nose,                                       steer =  0.00 },
+        { ang = -22, vec = (nose - carRight * 0.40):GetNormalized(),   steer =  0.48 }, -- Left
+        { ang =  22, vec = (nose + carRight * 0.40):GetNormalized(),   steer = -0.48 }, -- Right
+        { ang = -50, vec = (nose - carRight * 1.05):GetNormalized(),   steer =  0.90 }, -- Hard Left
+        { ang =  50, vec = (nose + carRight * 1.05):GetNormalized(),   steer = -0.90 }, -- Hard Right
+    }
+
+    local fCenter = 1.0
+    local brushCenter, brushLeft1, brushRight1 = 1.0, 1.0, 1.0
+    local bestScore = -9999
+    local bestSteer = 0
+
+    -- Determine goal vector (pursuit target OR virtual road waypoint when map has no real roads)
+    local goalDir = nil
+    if pursuePos then
+        local gd = pursuePos - pos
+        gd.z = 0
+        if gd:LengthSqr() > 4 then
+            gd:Normalize()
+            goalDir = isFleeing and -gd or gd
+        end
+    elseif (not hasRealRoads) and TBMG_TRAFFIC.VirtualLoop and #TBMG_TRAFFIC.VirtualLoop >= 3 then
+        local loop = TBMG_TRAFFIC.VirtualLoop
+        ent.VirtualRoadIdx = ent.VirtualRoadIdx or math.random(1, #loop)
+        local wp = loop[ent.VirtualRoadIdx]
+        if wp and pos:DistToSqr(wp) < (240 * 240) then
+            ent.VirtualRoadIdx = (ent.VirtualRoadIdx % #loop) + 1
+            wp = loop[ent.VirtualRoadIdx]
+        end
+        if wp then
+            local gd = wp - pos
+            gd.z = 0
+            if gd:LengthSqr() > 4 then
+                gd:Normalize()
+                goalDir = gd
+            end
+        end
+    end
+
+    -- TRUE RIGHT-HAND LANE KEEPING: probe road width to our LEFT vs RIGHT!
+    -- On any 2-lane road, driving on the RIGHT side means road is to our LEFT (oncoming lane)
+    -- and the curb/edge is close on our RIGHT. If road is to our RIGHT but NOT our LEFT,
+    -- we are on the WRONG (left) side of the road -> steer smoothly back RIGHT!
+    local _, onRoadNow = TBMG_TRAFFIC.ProbeRoadSurface(pos, filterTbl)
+    local laneRightUrgency = 0 -- negative steer = steer RIGHT
+    local atIntersection   = false
+    if hasRealRoads and onRoadNow and not pursuePos then
+        local _, roadL1 = TBMG_TRAFFIC.ProbeRoadSurface(pos - carRight * 105, filterTbl)
+        local _, roadL2 = TBMG_TRAFFIC.ProbeRoadSurface(pos - carRight * 220, filterTbl)
+        local _, roadR1 = TBMG_TRAFFIC.ProbeRoadSurface(pos + carRight * 105, filterTbl)
+        local _, roadR2 = TBMG_TRAFFIC.ProbeRoadSurface(pos + carRight * 220, filterTbl)
+
+        if roadL2 and roadR2 then
+            atIntersection = true
+        elseif roadR1 and not roadL1 then
+            -- Definitely drifting on the LEFT (wrong!) side of the road -> pull back RIGHT!
+            laneRightUrgency = 1.65
+        elseif roadR2 and not roadL2 then
+            -- Slightly left of center -> nudge gently right!
+            laneRightUrgency = 0.85
+        elseif roadL1 and not roadR1 then
+            -- Nicely positioned inside the right-hand lane -> stay straight & smooth!
+            laneRightUrgency = -0.05
+        end
+    end
+
+    for idx, d in ipairs(dirs) do
+        local dist = (idx == 1) and 400 or 310
+        -- Always trace BRUSH ONLY separately so cars/NPCs in the road NEVER trigger wall U-turns!
+        local bClr = TraceClearance(eye, d.vec, dist, filterTbl, true)
+        local clr, hitEnt = bClr, nil
+        if not brushOnly then
+            local dynClr, dynEnt = TraceClearance(eye, d.vec, dist, filterTbl, false)
+            if IsTrafficObstacleEnt(dynEnt) then
+                -- Vehicle/person in our lane: do NOT treat as a dead-end wall! Only gently prefer open lane!
+                clr = math.max(0.55, dynClr)
+                hitEnt = dynEnt
+            else
+                clr = math.min(bClr, dynClr)
+                hitEnt = dynEnt
+            end
+        end
+
+        if idx == 1 then
+            fCenter = clr
+            brushCenter = bClr
+        elseif idx == 2 then
+            brushLeft1 = bClr
+        elseif idx == 3 then
+            brushRight1 = bClr
+        end
+
+        local score = bClr * 2.5 + clr * 0.6
+
+        -- Road-following bonus: strongly prefer directions that stay on real asphalt/road!
+        if hasRealRoads then
+            local _, roadNear = TBMG_TRAFFIC.ProbeRoadSurface(pos + d.vec * 195, filterTbl)
+            local _, roadFar  = TBMG_TRAFFIC.ProbeRoadSurface(pos + d.vec * 370, filterTbl)
+            if roadNear then score = score + 1.55 end
+            if roadFar  then score = score + 1.25 end
+
+            -- Strong straight-ahead lane stability so cars don't zigzag or drift left on straightaways!
+            if onRoadNow and idx == 1 and bClr > 0.75 then
+                score = score + 1.05
+            end
+
+            -- Enforce right-hand lane keeping!
+            if laneRightUrgency > 0 then
+                if idx == 3 then score = score + laneRightUrgency * 1.15
+                elseif idx == 5 then score = score + laneRightUrgency * 0.45
+                elseif idx == 2 or idx == 4 then score = score - laneRightUrgency * 0.85 end
+            elseif laneRightUrgency < 0 then
+                -- Already snugly in right lane: avoid swerving left into oncoming traffic!
+                if idx == 2 or idx == 4 then score = score - 0.55 end
+            end
+        else
+            if idx == 1 then score = score + 0.55 end
+        end
+
+        -- Blend pursuit / virtual-road goal alignment (roads still guide turns when unobstructed!)
+        if goalDir then
+            local align = d.vec:Dot(goalDir)
+            local goalWeight = pursuePos and (isFleeing and 0.95 or 1.85) or 1.40
+            score = score + align * goalWeight
+        end
+
+        -- Only apply mild intersection turn bias AT genuine intersections or dead-ends (NEVER on straight roads!)
+        if atIntersection or brushCenter < 0.45 then
+            if idx == 2 or idx == 4 then
+                score = score + (ent.RoadTurnBias or 0) * 0.30
+            elseif idx == 3 or idx == 5 then
+                score = score - (ent.RoadTurnBias or 0) * 0.30
+            end
+        end
+
+        if score > bestScore then
+            bestScore = score
+            bestSteer = d.steer
+        end
+    end
+
+    -- Smooth direct pursuit steering when close and road/path ahead is clear
+    if pursuePos and (not isFleeing) and brushCenter > 0.65 and goalDir then
+        local noseYaw = nose:Angle().y
+        local goalYaw = goalDir:Angle().y
+        local yawDiff = math.AngleDifference(goalYaw, noseYaw)
+        local directSteer = math.Clamp(yawDiff / 38, -1, 1)
+        local distSq = pos:DistToSqr(pursuePos)
+        local blend = (distSq < (650 * 650)) and 0.85 or 0.55
+        bestSteer = Lerp(blend, bestSteer, directSteer)
+    end
+
+    -- Look-ahead curve anticipation (520u ahead!) so cars turn on their turn signal BEFORE corners & brake smoothly!
+    ent.UpcomingTurnDir = 0
+    if hasRealRoads and not pursuePos then
+        local _, roadFarAhead = TBMG_TRAFFIC.ProbeRoadSurface(pos + nose * 520, filterTbl)
+        if (not roadFarAhead) or brushCenter < 0.55 then
+            local _, roadAheadL = TBMG_TRAFFIC.ProbeRoadSurface(pos + nose * 360 - carRight * 230, filterTbl)
+            local _, roadAheadR = TBMG_TRAFFIC.ProbeRoadSurface(pos + nose * 360 + carRight * 230, filterTbl)
+            if roadAheadR and not roadAheadL then
+                ent.UpcomingTurnDir = 2 -- Right turn ahead!
+            elseif roadAheadL and not roadAheadR then
+                ent.UpcomingTurnDir = 1 -- Left turn ahead!
+            elseif bestSteer > 0.22 then
+                ent.UpcomingTurnDir = 1
+            elseif bestSteer < -0.22 then
+                ent.UpcomingTurnDir = 2
+            end
+        end
+    end
+
+    -- ONLY reverse for genuine solid world walls/dead ends — NEVER because another car is in the road!
+    local shouldReverse = (brushCenter < 0.22 and brushLeft1 < 0.30 and brushRight1 < 0.30)
+    return math.Clamp(bestSteer, -1, 1), fCenter, shouldReverse
+end
+
+-- ============================================================================
+-- 1B. REALISTIC EMERGENCY SIREN PULL-OVER, SMOOTH FOLLOW-DISTANCE, & SIGNALS!
+-- ============================================================================
+
+--- Detects ANY approaching police vehicle with active sirens (Cruiser, Crown Vic,
+--- Foot Explorer, Street Interceptor, or SWAT Van — AI OR player-driven!) within 1150u!
+--- Returns: yielding (bool), pullOverSteer (-1..1), targetSpeed, turnSignal (0..3), braking (bool)
+function TBMG_TRAFFIC.CheckEmergencySirenYield(veh, pos, nose, carRight)
+    local now = CurTime()
+    local sirenNear = false
+    local sirenDist = 99999
+
+    for _, cls in ipairs({ "ent_mcpd_cruiser", "ent_mcpd_swat_van", "ent_mcpd_semi", "ent_tbmg_ambulance", "ent_tbmg_firetruck" }) do
+        for _, cop in ipairs(ents.FindByClass(cls)) do
+            if IsValid(cop) and cop ~= veh and cop.GetSirenActive and cop:GetSirenActive() then
+                local cPos = cop:GetPos()
+                if math.abs(cPos.z - pos.z) <= 220 then
+                    local d2 = pos:DistToSqr(cPos)
+                    if d2 <= (1150 * 1150) then
+                        local d = math.sqrt(d2)
+                        -- React if close (< 780u) OR if siren car is approaching toward us!
+                        local toMe = (pos - cPos):GetNormalized()
+                        local copVel = cop:GetVelocity()
+                        local approaching = (d < 780) or (copVel:Length2D() > 70 and copVel:GetNormalized():Dot(toMe) > 0.25)
+                        if approaching then
+                            sirenNear = true
+                            if d < sirenDist then sirenDist = d end
+                        end
+                    end
+                end
+            end
+        end
+    end
+
+    if sirenNear then
+        veh.SirenYieldActive = true
+        veh.SirenYieldUntil  = now + 2.4
+    elseif veh.SirenYieldActive and now >= (veh.SirenYieldUntil or 0) then
+        -- Siren passed cleanly -> turn on LEFT blinker & smoothly merge back onto the road!
+        veh.SirenYieldActive     = false
+        veh.MergeBackSignalUntil = now + 2.2
+    end
+
+    if not veh.SirenYieldActive then
+        return false, 0, nil, 0, false
+    end
+
+    -- Check room to pull over onto the RIGHT curb/shoulder without slamming a wall
+    local rightWall = util.TraceHull({
+        start  = pos + Vector(0, 0, 38),
+        endpos = pos + Vector(0, 0, 38) + carRight * 96,
+        mins   = Vector(-22, -22, -8),
+        maxs   = Vector( 22,  22,  22),
+        filter = { veh },
+        mask   = MASK_SOLID_BRUSHONLY,
+    })
+    local _, roadRight = TBMG_TRAFFIC.ProbeRoadSurface(pos + carRight * 95, { veh })
+
+    local vel = veh:GetVelocity()
+    local curFwd = vel.x * nose.x + vel.y * nose.y
+
+    if (not rightWall.Hit) and roadRight and curFwd > 42 then
+        -- Pulling over smoothly to the right edge with RIGHT turn signal blinking!
+        return true, -0.58, 72, 2, true
+    else
+        -- Stopped cleanly out of the way on the shoulder -> hazards blinking + brake lights ON!
+        return true, 0, 0, 3, true
+    end
+end
+
+--- Smooth realistic following distance behind cars, trucks, or pedestrians (no jerky stop/go!).
+--- Returns: capSpeed (number or nil), isBraking (bool), hitClose (bool)
+function TBMG_TRAFFIC.ComputeTrafficFollowSpeed(veh, pos, nose, cruiseMax)
+    local filterTbl = { veh }
+    if IsValid(veh.Trailer) then filterTbl[2] = veh.Trailer end
+    local frontStart = veh.IsTBMGTruckCab and 164 or 106
+    local maxScan    = frontStart + 320
+
+    local tr = util.TraceHull({
+        start  = pos + Vector(0, 0, 38) + nose * frontStart,
+        endpos = pos + Vector(0, 0, 38) + nose * maxScan,
+        mins   = Vector(-34, -34, 0),
+        maxs   = Vector( 34,  34, 34),
+        filter = filterTbl,
+        mask   = MASK_SOLID,
+    })
+    if not tr.Hit or not IsValid(tr.Entity) then
+        return nil, false, false
+    end
+    if not IsTrafficObstacleEnt(tr.Entity) then
+        return nil, false, false
+    end
+
+    local gap      = tr.Fraction * 320
+    local otherVel = tr.Entity:GetVelocity()
+    local otherFwd = math.max(0, otherVel.x * nose.x + otherVel.y * nose.y)
+
+    -- If the vehicle ahead is already pulling away faster than us with comfortable room, don't brake!
+    if otherFwd >= cruiseMax * 0.92 and gap > 95 then
+        return nil, false, false
+    end
+
+    if gap <= 62 then
+        return 0, true, true
+    elseif gap <= 195 then
+        local frac = (gap - 62) / (195 - 62)
+        local desired = math.min(cruiseMax, math.max(otherFwd * 0.92, Lerp(frac, 55, cruiseMax)))
+        return desired, true, false
+    else
+        local desired = math.min(cruiseMax, math.max(otherFwd + 40, cruiseMax * 0.82))
+        return desired, (desired < cruiseMax * 0.88), false
+    end
+end
+
+--- Updates networked Turn Signals (0=off, 1=left, 2=right, 3=hazards), Brake Lights, & Reverse Lights!
+function TBMG_TRAFFIC.UpdateVehicleSignals(veh, desiredSteer, isBraking, isReversing, forcedSignal)
+    local now = CurTime()
+    local sig = 0
+    if forcedSignal and forcedSignal > 0 then
+        sig = forcedSignal
+    elseif now < (veh.MergeBackSignalUntil or 0) then
+        sig = 1 -- Left blinker while merging back into traffic after siren passes!
+    elseif not isReversing then
+        local up = veh.UpcomingTurnDir or 0
+        if desiredSteer > 0.24 or up == 1 then
+            sig = 1 -- Left turn signal
+        elseif desiredSteer < -0.24 or up == 2 then
+            sig = 2 -- Right turn signal
+        end
+    end
+
+    -- Smooth signal hold so blinkers don't flicker for 0.1s on tiny corrections
+    if sig ~= 0 and sig ~= 3 then
+        veh.LastActiveSig = sig
+        veh.SigHoldUntil  = now + 0.85
+    elseif sig == 0 and now < (veh.SigHoldUntil or 0) then
+        sig = veh.LastActiveSig or 0
+    end
+
+    veh:SetNWInt("TBMG_TurnSignal", sig)
+    veh:SetNWBool("TBMG_Braking", isBraking == true)
+    veh:SetNWBool("TBMG_Reversing", isReversing == true)
+end
+
+-- ============================================================================
+-- 2. REAL 4-WHEEL JEEP SUSPENSION & CURB-CLIMBING PHYSICS (`models/buggy.mdl`)
+--    NOTE: `models/buggy.mdl` nose is `+Y` (`-ent:GetRight()`), right is `+X` (`ent:GetForward()`)!
+-- ============================================================================
+
+local WHEEL_LOCAL_OFFSETS = {
+    Vector(-34,  66, 26), -- Front-Left
+    Vector( 34,  66, 26), -- Front-Right
+    Vector(-34, -66, 26), -- Rear-Left
+    Vector( 34, -66, 26), -- Rear-Right
+}
+
+local SUSPENSION_REST_LEN = 34.0 -- Target clearance from wheel mount (z=26) to ground -> glides over 16-22u curbs!
+local SUSPENSION_MAX_LEN  = 52.0
+
+function TBMG_TRAFFIC.GetJeepAxes(ent)
+    -- `models/buggy.mdl` faces +Y (`-ent:GetRight()`), right side is +X (`ent:GetForward()`)!
+    local nose = -ent:GetRight()
+    nose.z = 0
+    if nose:LengthSqr() > 0.01 then nose:Normalize() else nose = Vector(0, 1, 0) end
+
+    local carRight = ent:GetForward()
+    carRight.z = 0
+    if carRight:LengthSqr() > 0.01 then carRight:Normalize() else carRight = Vector(1, 0, 0) end
+
+    return nose, carRight
+end
+
+function TBMG_TRAFFIC.ApplyJeepSuspensionPhysics(ent, phys, dt, desiredSteer, desiredSpeed, isReversing)
+    local ang = ent:GetAngles()
+    -- Self-right smoothly ONLY if genuinely flipped onto roof/side
+    if math.abs(ang.p) > 58 or math.abs(ang.r) > 58 then
+        ent:SetAngles(Angle(0, ang.y, 0))
+        phys:SetAngleVelocity(Vector(0, 0, 0))
+        ang = ent:GetAngles()
+    end
+
+    local nose, carRight = TBMG_TRAFFIC.GetJeepAxes(ent)
+    local up = ent:GetUp()
+    local vel = phys:GetVelocity()
+    local mass = phys:GetMass()
+
+    -- 1. 4-Corner Spring-Damper Raycast Wheel Suspension!
+    local wheelsOnGround = 0
+    local filterTbl = { ent }
+    local springK = mass * 22.0
+    local damperC = mass * 3.8
+
+    for i = 1, 4 do
+        local wStart = ent:LocalToWorld(WHEEL_LOCAL_OFFSETS[i])
+        local wTr = util.TraceLine({
+            start  = wStart,
+            endpos = wStart - up * SUSPENSION_MAX_LEN,
+            filter = filterTbl,
+            mask   = MASK_SOLID_BRUSHONLY,
+        })
+        if wTr.Hit and not wTr.StartSolid then
+            wheelsOnGround = wheelsOnGround + 1
+            local dist = wTr.Fraction * SUSPENSION_MAX_LEN
+            local compression = SUSPENSION_REST_LEN - dist
+            if compression > -6 then
+                local ptVel = phys:GetVelocityAtPoint(wStart)
+                local vertSpd = ptVel:Dot(up)
+                local springForce = math.max(0, compression * springK - vertSpd * damperC)
+                phys:ApplyForceOffset(up * (springForce * dt), wStart)
+            end
+        end
+    end
+
+    -- 2. Curb-Climb Front Suspension Assist (glides effortlessly over 8u-22u city curbs & sidewalks!)
+    local fwdSpeed  = vel.x * nose.x + vel.y * nose.y
+    local sideSpeed = vel.x * carRight.x + vel.y * carRight.y
+    local absSpeed  = math.abs(fwdSpeed)
+
+    if wheelsOnGround >= 1 and (not isReversing) and desiredSpeed > 60 then
+        local frontLowStart  = ent:LocalToWorld(Vector(0, 96, 11))
+        local frontHighStart = ent:LocalToWorld(Vector(0, 96, 30))
+        local lowTr = util.TraceLine({
+            start  = frontLowStart,
+            endpos = frontLowStart + nose * 52,
+            filter = filterTbl,
+            mask   = MASK_SOLID_BRUSHONLY,
+        })
+        if lowTr.Hit and not lowTr.StartSolid then
+            local highTr = util.TraceLine({
+                start  = frontHighStart,
+                endpos = frontHighStart + nose * 64,
+                filter = filterTbl,
+                mask   = MASK_SOLID_BRUSHONLY,
+            })
+            if not highTr.Hit then
+                -- It's a curb or low step! Smoothly lift the front suspension right over it!
+                local frontMount = ent:LocalToWorld(Vector(0, 74, 24))
+                phys:ApplyForceOffset(Vector(0, 0, mass * 340 * dt), frontMount)
+                phys:ApplyForceCenter(Vector(0, 0, mass * 165 * dt))
+            end
+        end
+    end
+
+    -- Smooth steering wheel interpolation (silky realistic rate — zero twitchy zig-zagging!)
+    local steerLerpRate = (ent.IsCivilianTraffic) and 4.6 or 6.2
+    ent.SmoothSteer = Lerp(math.min(1, dt * steerLerpRate), ent.SmoothSteer or 0, math.Clamp(desiredSteer, -1, 1))
+    ent:SetNWFloat("TBMG_Steer", ent.SmoothSteer)
+
+    -- Engine pitch modulation
+    if ent.EnginePatch then
+        local targetPitch = math.Clamp(86 + (absSpeed / 680) * 58, 86, 146)
+        ent.CurEnginePitch = Lerp(math.min(1, dt * 5), ent.CurEnginePitch or 92, targetPitch)
+        ent.EnginePatch:ChangePitch(math.Round(ent.CurEnginePitch), 0.08)
+    end
+
+    if wheelsOnGround == 0 then
+        -- Gentle airborne level stabilization
+        phys:SetAngleVelocity(Vector(-ang.r * 1.2, -ang.p * 1.2, phys:GetAngleVelocity().z * 0.92))
+        return fwdSpeed
+    end
+
+    -- 3. Smooth Longitudinal Acceleration / Braking + Realistic Lateral Tire Grip
+    local isPlayerDriven = IsValid(ent.PlayerDriver)
+    local accelRate
+    if isPlayerDriven then
+        if ent.PlayerBraking then
+            accelRate = 820
+        elseif ent.PlayerCoasting then
+            accelRate = 135 -- Smooth realistic rolling coast when throttle is released!
+        else
+            accelRate = ent.PlayerBoosting and 680 or 520
+        end
+    elseif ent.IsCivilianTraffic then
+        accelRate = (math.abs(desiredSpeed) < absSpeed) and 580 or 370
+    else
+        accelRate = (math.abs(desiredSpeed) < absSpeed) and 800 or 490
+    end
+    local speedDiff = desiredSpeed - fwdSpeed
+    local clampedDelta = math.Clamp(speedDiff, -accelRate * dt, accelRate * dt)
+    local newFwd = fwdSpeed + clampedDelta
+
+    local lateralGrip
+    if isPlayerDriven then
+        lateralGrip = ent.PlayerHandbrake and 2.6 or ((absSpeed > 440 and math.abs(ent.SmoothSteer) > 0.65) and 4.8 or 8.4)
+    else
+        lateralGrip = (absSpeed > 420 and math.abs(ent.SmoothSteer) > 0.65) and 3.8 or 7.4
+    end
+    local newSide = sideSpeed * math.max(0, 1 - lateralGrip * dt)
+
+    local now = CurTime()
+    if now >= (ent.NextSkidSound or 0) and ((math.abs(sideSpeed) > 140 and absSpeed > 260) or (speedDiff < -240 and absSpeed > 320)) then
+        ent.NextSkidSound = now + 1.35
+        ent:EmitSound("vehicles/v8/skid_normalfriction.wav", 80, math.random(92, 108), 0.50, CHAN_AUTO)
+    end
+
+    local targetVelXY = nose * newFwd + carRight * newSide
+    local impulse = Vector(targetVelXY.x - vel.x, targetVelXY.y - vel.y, 0) * mass
+    phys:ApplyForceCenter(impulse)
+
+    -- 4. Speed-Coupled Ackermann Steering + Suspension Leveling
+    --    When parked (absSpeed < 12), player cars NEVER spin in place!
+    local speedRatio
+    if isPlayerDriven then
+        speedRatio = (absSpeed < 12) and 0 or math.Clamp(absSpeed / 145, 0.14, 1.0)
+    else
+        speedRatio = math.Clamp(absSpeed / 115, 0.08, 1.0)
+    end
+    local highSpdDamp = Lerp(math.Clamp((absSpeed - 280) / 520, 0, 1), 1.0, isPlayerDriven and 0.52 or 0.64)
+    local dirSign     = (fwdSpeed >= -12) and 1 or -1
+    local maxYawRate  = (isPlayerDriven and 106 or 114) * speedRatio * highSpdDamp
+    local yawVel      = ent.SmoothSteer * maxYawRate * dirSign
+
+    local curAngVel = phys:GetAngleVelocity()
+    local levelP = -ang.p * 3.8
+    local levelR = -ang.r * 3.8
+    phys:SetAngleVelocity(Vector(Lerp(0.45, curAngVel.x, levelR), Lerp(0.45, curAngVel.y, levelP), yawVel))
+
+    return fwdSpeed
+end
+
+-- ============================================================================
+-- 3. ROAD SPAWN FINDER & GLOBAL TRAFFIC MANAGER
+--    Modes (`tbmg_traffic_mode`):
+--      "off"       -> Disabled (default)
+--      "both"      -> Police & Civilians
+--      "civilians" -> Civilians Only
+--      "police"    -> Police Only
+-- ============================================================================
+
+local TrafficVehicles = {} -- [ent] = true
+
+function TBMG_TRAFFIC.FindTrafficSpawnTransform(preferRoad)
+    local players = player.GetAll()
+    if #players == 0 then return nil, 0 end
+    local anchorPly = players[math.random(1, #players)]
+    if not IsValid(anchorPly) then return nil, 0 end
+    local anchor = anchorPly:GetPos()
+
+    local hasRoads = TBMG_TRAFFIC.EnsureMapRoadAnalysis(false)
+    local bestPos, bestYaw = nil, 0
+
+    for attempt = 1, 24 do
+        local a = math.Rand(0, math.pi * 2)
+        local r = math.Rand(780, 2400)
+        local cand = anchor + Vector(math.cos(a) * r, math.sin(a) * r, 48)
+        local valid, isRoad, hitPos = TBMG_TRAFFIC.ProbeRoadSurface(cand)
+        if valid and hitPos then
+            local accept = (not hasRoads) or (not preferRoad) or isRoad or (attempt > 16)
+            if accept then
+                -- Ensure clear vehicle hull and not right next to another car or player
+                local hullTr = util.TraceHull({
+                    start  = hitPos + Vector(0, 0, 24),
+                    endpos = hitPos + Vector(0, 0, 88),
+                    mins   = Vector(-64, -64, 0),
+                    maxs   = Vector( 64,  64, 16),
+                    mask   = MASK_SOLID,
+                })
+                if not hullTr.Hit and not hullTr.StartSolid then
+                    local crowded = false
+                    for _, p in ipairs(players) do
+                        if IsValid(p) and p:GetPos():DistToSqr(hitPos) < (620 * 620) then
+                            crowded = true
+                            break
+                        end
+                    end
+                    if not crowded then
+                        for veh, _ in pairs(TrafficVehicles) do
+                            if IsValid(veh) and veh:GetPos():DistToSqr(hitPos) < (460 * 460) then
+                                crowded = true
+                                break
+                            end
+                        end
+                    end
+                    if not crowded then
+                        -- Pick the direction along the longest open road stretch!
+                        local bestDirYaw, bestDirScore = math.Rand(0, 360), -1
+                        for dIdx = 0, 7 do
+                            local dy = dIdx * 45
+                            local dv = Angle(0, dy, 0):Forward()
+                            local clr = TraceClearance(hitPos + Vector(0, 0, 42), dv, 420, {})
+                            local sc = clr
+                            if hasRoads then
+                                local _, rAhead = TBMG_TRAFFIC.ProbeRoadSurface(hitPos + dv * 220)
+                                if rAhead then sc = sc + 1.5 end
+                            end
+                            if sc > bestDirScore then
+                                bestDirScore = sc
+                                bestDirYaw = dy
+                            end
+                        end
+                        bestPos = hitPos + Vector(0, 0, 24)
+                        bestYaw = bestDirYaw
+                        break
+                    end
+                end
+            end
+        end
+    end
+
+    return bestPos, bestYaw
+end
+
+function TBMG_TRAFFIC.SpawnCivilianCar(pos, yaw, spawnerPly, isGlobalTraffic)
+    local car = ents.Create("ent_tbmg_civilian_car")
+    if not IsValid(car) then return NULL end
+    car:SetPos(pos + Vector(0, 0, 22))
+    -- `models/buggy.mdl` nose points at +Y -> yaw - 90 aligns nose with `yaw`!
+    car:SetAngles(Angle(0, (yaw or 0) - 90, 0))
+    car.IsGlobalTraffic = isGlobalTraffic and true or false
+    car:Spawn()
+    car:Activate()
+    if IsValid(spawnerPly) then
+        undo.Create("Civilian Car")
+            undo.AddEntity(car)
+            undo.SetPlayer(spawnerPly)
+        undo.Finish()
+    end
+    if isGlobalTraffic then
+        TrafficVehicles[car] = true
+    end
+    return car
+end
+
+--- Spawns an articulated TBMG Truck Driver semi (Aggressive bullbar plower OR Peaceful law-abiding trucker!).
+function TBMG_TRAFFIC.SpawnTruckDriver(pos, yaw, spawnerPly, isGlobalTraffic, isPeaceful)
+    if not pos then return NULL end
+    local groundTr = util.TraceLine({
+        start  = pos + Vector(0, 0, 80),
+        endpos = pos - Vector(0, 0, 260),
+        mask   = MASK_SOLID_BRUSHONLY,
+    })
+    local base = groundTr.Hit and groundTr.HitPos or pos
+
+    local function ClearScore(testYaw)
+        local fwd = Angle(0, testYaw, 0):Forward()
+        local origin = base + Vector(0, 0, 60)
+        local back = util.TraceHull({
+            start = origin, endpos = origin - fwd * 470,
+            mins = Vector(-40, -40, -20), maxs = Vector(40, 40, 50),
+            mask = MASK_SOLID_BRUSHONLY,
+        })
+        local front = util.TraceHull({
+            start = origin, endpos = origin + fwd * 200,
+            mins = Vector(-40, -40, -20), maxs = Vector(40, 40, 50),
+            mask = MASK_SOLID_BRUSHONLY,
+        })
+        if back.StartSolid then return 0 end
+        return back.Fraction * 0.7 + front.Fraction * 0.3
+    end
+
+    local baseYaw = yaw or 0
+    local bestYaw, bestScore = baseYaw, -1
+    for _, off in ipairs({ 0, 180, 90, -90, 45, -45, 135, -135 }) do
+        local s = ClearScore(baseYaw + off)
+        if off == 0 then s = s + 0.15 end
+        if s > bestScore then
+            bestScore = s
+            bestYaw = baseYaw + off
+        end
+    end
+    if bestScore < 0.55 and isGlobalTraffic then return NULL end
+
+    local truck = ents.Create("ent_tbmg_truck_driver")
+    if not IsValid(truck) then return NULL end
+    truck.InitialPeaceful = isPeaceful == true
+    truck:SetPos(base + Vector(0, 0, 2))
+    truck:SetAngles(Angle(0, bestYaw, 0))
+    truck.IsGlobalTraffic = isGlobalTraffic and true or false
+    truck:Spawn()
+    truck:Activate()
+
+    if IsValid(spawnerPly) then
+        undo.Create(isPeaceful and "Peaceful Truck Driver" or "Aggressive Truck Driver")
+            undo.AddEntity(truck)
+            undo.SetPlayer(spawnerPly)
+        undo.Finish()
+    end
+    if isGlobalTraffic then
+        TrafficVehicles[truck] = true
+    end
+    return truck
+end
+
+function TBMG_TRAFFIC.SpawnCivilianVan(pos, yaw, spawnerPly, isGlobalTraffic)
+    local van = ents.Create("ent_tbmg_van")
+    if not IsValid(van) then return NULL end
+    van:SetPos(pos + Vector(0, 0, 24))
+    van:SetAngles(Angle(0, (yaw or 0) - 90, 0))
+    van.IsGlobalTraffic = isGlobalTraffic and true or false
+    van:Spawn()
+    van:Activate()
+    if IsValid(spawnerPly) then
+        undo.Create("Civilian Van")
+            undo.AddEntity(van)
+            undo.SetPlayer(spawnerPly)
+        undo.Finish()
+    end
+    if isGlobalTraffic then
+        TrafficVehicles[van] = true
+    end
+    return van
+end
+
+function TBMG_TRAFFIC.SpawnSwatVan(pos, yaw, spawnerPly, target, isMilitary)
+    local van = ents.Create("ent_mcpd_swat_van")
+    if not IsValid(van) then return NULL end
+    van.InitialVariant = "swat_van"
+    van:SetPos(pos + Vector(0, 0, 24))
+    van:SetAngles(Angle(0, (yaw or 0) - 90, 0))
+    van.PatrolMode     = not IsValid(target)
+    van.IsMilitaryVan  = isMilitary == true
+    van:Spawn()
+    van:Activate()
+    if IsValid(target) then
+        van:SetPursuitTarget(target)
+    end
+    if IsValid(spawnerPly) then
+        undo.Create("MCPD SWAT Van")
+            undo.AddEntity(van)
+            undo.SetPlayer(spawnerPly)
+        undo.Finish()
+    end
+    return van
+end
+
+function TBMG_TRAFFIC.SpawnPoliceVan(pos, yaw, spawnerPly, isGlobalTraffic)
+    local van = ents.Create("ent_mcpd_swat_van")
+    if not IsValid(van) then return NULL end
+    van.InitialVariant  = "police_van"
+    van.PatrolMode      = true
+    van.IsGlobalTraffic = isGlobalTraffic and true or false
+    van:SetPos(pos + Vector(0, 0, 24))
+    van:SetAngles(Angle(0, (yaw or 0) - 90, 0))
+    van:Spawn()
+    van:Activate()
+    if IsValid(spawnerPly) then
+        undo.Create("MCPD Police Van")
+            undo.AddEntity(van)
+            undo.SetPlayer(spawnerPly)
+        undo.Finish()
+        if TBMG_NotifyEvent then TBMG_NotifyEvent(spawnerPly, "[MCPD] MCPD Police Van deployed!") end
+    end
+    if isGlobalTraffic then
+        TrafficVehicles[van] = true
+    end
+    return van
+end
+
+function TBMG_TRAFFIC.SpawnPoliceSemi(pos, yaw, spawnerPly, isGlobalTraffic)
+    if not pos then return NULL end
+    local groundTr = util.TraceLine({
+        start  = pos + Vector(0, 0, 80),
+        endpos = pos - Vector(0, 0, 260),
+        mask   = MASK_SOLID_BRUSHONLY,
+    })
+    local base = groundTr.Hit and groundTr.HitPos or pos
+
+    local semi = ents.Create("ent_mcpd_semi")
+    if not IsValid(semi) then return NULL end
+    semi:SetPos(base + Vector(0, 0, 2))
+    semi:SetAngles(Angle(0, yaw or 0, 0))
+    semi.IsGlobalTraffic = isGlobalTraffic and true or false
+    semi:Spawn()
+    semi:Activate()
+
+    if IsValid(spawnerPly) then
+        undo.Create("MCPD Police Semi Truck")
+            undo.AddEntity(semi)
+            undo.SetPlayer(spawnerPly)
+        undo.Finish()
+        if TBMG_NotifyEvent then TBMG_NotifyEvent(spawnerPly, "[MCPD] MCPD Police Semi Truck deployed!") end
+    end
+    if isGlobalTraffic then
+        TrafficVehicles[semi] = true
+    end
+    return semi
+end
+
+-- ============================================================================
+-- 4. UNIVERSAL STEALABLE VEHICLE DRIVING (Civilian Cars, Cop Cars, Vans, SWAT Vans, & Semi!)
+--    Press [E] to hijack & drive with W/A/S/D/Space, [R] for Siren/Horn, [E] to exit!
+-- ============================================================================
+
+function TBMG_TRAFFIC.EnterStolenVehicle(veh, ply, seatLocalPos, seatLocalAng, hintMsg)
+    if not IsValid(veh) or not IsValid(ply) or not ply:IsPlayer() or not ply:Alive() then return false end
+    if IsValid(veh.PlayerDriver) or ply:InVehicle() then return false end
+    local now = CurTime()
+    if now < (ply.TBMG_NextVehEnter or 0) then return false end
+    ply.TBMG_NextVehEnter = now + 0.6
+
+    if IsValid(veh.PlayerSeat) then
+        veh.PlayerSeat:Remove()
+        veh.PlayerSeat = nil
+    end
+
+    local seat = ents.Create("prop_vehicle_prisoner_pod")
+    if not IsValid(seat) then return false end
+    seat:SetModel("models/nova/airboat_seat.mdl")
+    seat:SetKeyValue("vehiclescript", "scripts/vehicles/prisoner_pod.txt")
+    seat:SetPos(veh:LocalToWorld(seatLocalPos or Vector(-15, -10, 20)))
+    seat:SetAngles(veh:LocalToWorldAngles(seatLocalAng or Angle(0, 0, 0)))
+    seat:Spawn()
+    seat:Activate()
+    seat:SetNoDraw(true)
+    seat:DrawShadow(false)
+    seat:SetSolid(SOLID_NONE)
+    seat:SetCollisionGroup(COLLISION_GROUP_IN_VEHICLE)
+    seat:SetParent(veh)
+    seat.DoNotDuplicate     = true
+    seat.TBMG_ParentVehicle = veh
+    seat:SetNWBool("TBMG_IsTBMGSeat", true)
+    seat:SetNWEntity("TBMG_ParentVehicle", veh)
+
+    veh.PlayerSeat   = seat
+    veh.PlayerDriver = ply
+    veh:SetNWBool("TBMG_PlayerDriven", true)
+
+    -- Unfreeze/switch to slick tire material if vehicle was parked!
+    local phys = veh:GetPhysicsObject()
+    if IsValid(phys) then
+        phys:SetMaterial("gmod_ice")
+        phys:Wake()
+    end
+
+    ply:EnterVehicle(seat)
+    if hintMsg and TBMG_SendGuide then
+        TBMG_SendGuide(ply, hintMsg)
+    end
+    return true
+end
+
+function TBMG_TRAFFIC.DriveStolenJeep(veh, phys, dt, maxFwdSpd)
+    local ply = veh.PlayerDriver
+    if not IsValid(ply) or not ply:Alive() or not ply:InVehicle() then
+        veh.PlayerDriver = NULL
+        veh:SetNWBool("TBMG_PlayerDriven", false)
+        return false
+    end
+
+    local nose = TBMG_TRAFFIC.GetJeepAxes(veh)
+    local vel  = phys:GetVelocity()
+    local fwdSpd = vel.x * nose.x + vel.y * nose.y
+
+    local throttle = 0
+    if ply:KeyDown(IN_FORWARD) then throttle = throttle + 1 end
+    if ply:KeyDown(IN_BACK)    then throttle = throttle - 1 end
+
+    local steer = 0
+    if ply:KeyDown(IN_MOVELEFT)  then steer = steer + 1 end
+    if ply:KeyDown(IN_MOVERIGHT) then steer = steer - 1 end
+
+    local handbrake = ply:KeyDown(IN_JUMP)
+    local boosting  = ply:KeyDown(IN_SPEED) and (throttle > 0) and (not handbrake)
+    local topSpd    = (maxFwdSpd or 680) * (boosting and 1.22 or 1.0)
+
+    local isBraking  = handbrake
+    local isReversing = false
+    local isCoasting  = false
+    local targetSpd   = 0
+
+    if handbrake then
+        targetSpd = 0
+        local v = phys:GetVelocity()
+        phys:SetVelocity(Vector(v.x * 0.90, v.y * 0.90, v.z))
+    elseif throttle > 0 then
+        if fwdSpd < -25 then
+            -- Pressing W while reversing smoothly brakes to 0 first!
+            isBraking = true
+            targetSpd = 0
+        else
+            targetSpd = topSpd
+        end
+    elseif throttle < 0 then
+        if fwdSpd > 28 then
+            -- Pressing S while driving forward applies smooth brakes BEFORE shifting to Reverse!
+            isBraking = true
+            targetSpd = 0
+        else
+            isReversing = true
+            targetSpd   = -265
+        end
+    else
+        -- Smooth rolling coast when neither W nor S is pressed!
+        isCoasting = true
+        targetSpd  = 0
+    end
+
+    veh.PlayerBraking   = isBraking
+    veh.PlayerCoasting  = isCoasting
+    veh.PlayerBoosting  = boosting
+    veh.PlayerHandbrake = handbrake
+
+    local sig = (steer > 0.3) and 1 or ((steer < -0.3) and 2 or 0)
+    veh:SetNWInt("TBMG_TurnSignal", sig)
+    veh:SetNWBool("TBMG_Braking", isBraking)
+    veh:SetNWBool("TBMG_Reversing", isReversing)
+
+    TBMG_TRAFFIC.ApplyJeepSuspensionPhysics(veh, phys, dt, steer, targetSpd, isReversing)
+    return true
+end
+
+-- ============================================================================
+-- 4B. Q -> VEHICLES TAB SPAWNER (ALL TBMG VEHICLE TYPES PARKED & READY TO DRIVE!)
+-- ============================================================================
+
+local function MarkVehicleReadyForPlayer(veh, ply, label)
+    if not IsValid(veh) then return end
+    veh.BailedOut  = true
+    veh.Dismounted = true
+    if veh.SetEngineActive then veh:SetEngineActive(false) end
+    if veh.StopSiren then veh:StopSiren() end
+    if veh.StopFlashers then veh:StopFlashers() end
+    local phys = veh:GetPhysicsObject()
+    if IsValid(phys) then phys:SetMaterial("metalvehicle") end
+    if IsValid(ply) then
+        undo.Create(label or "TBMG Vehicle")
+            undo.AddEntity(veh)
+            if IsValid(veh.Trailer) then undo.AddEntity(veh.Trailer) end
+            undo.SetPlayer(ply)
+        undo.Finish()
+        ply:ChatPrint("[" .. (label or "TBMG Vehicle") .. "] Spawned & ready! Press [E] to drive, [CTRL] or [V] to toggle 1st/3rd person.")
+    end
+end
+
+hook.Add("PlayerSpawnedVehicle", "TBMG_ConvertSpawnmenuVehicles", function(ply, vehPod)
+    if not IsValid(vehPod) then return end
+    local kv = vehPod:GetKeyValues()
+    local vType = kv and kv.tbmg_vehicle_type
+    if not vType or vType == "" then return end
+
+    local pos = vehPod:GetPos()
+    local yaw = IsValid(ply) and ply:EyeAngles().y or vehPod:GetAngles().y
+    vehPod:Remove()
+
+    local spawnAng = Angle(0, yaw - 90, 0)
+    local spawnPos = pos + Vector(0, 0, 22)
+
+    local function SpawnSimple(cls, label, variant)
+        local e = ents.Create(cls)
+        if not IsValid(e) then return NULL end
+        if variant then e.InitialVariant = variant end
+        e.PatrolMode = false
+        e:SetPos(spawnPos)
+        e:SetAngles(spawnAng)
+        e:Spawn()
+        e:Activate()
+        MarkVehicleReadyForPlayer(e, ply, label)
+        return e
+    end
+
+    if vType == "tbmg_veh_civilian_car" then
+        SpawnSimple("ent_tbmg_civilian_car", "Civilian Sedan")
+    elseif vType == "tbmg_veh_civilian_van" then
+        SpawnSimple("ent_tbmg_van", "Civilian Cargo Van")
+    elseif vType == "tbmg_veh_ambulance" then
+        SpawnSimple("ent_tbmg_ambulance", "EMS Ambulance")
+    elseif vType == "tbmg_veh_firetruck" then
+        SpawnSimple("ent_tbmg_firetruck", "Fire Truck (Engine 01)")
+    elseif vType == "tbmg_veh_coroner_van" then
+        SpawnSimple("ent_tbmg_coroner_van", "The Coroner (MCPD Van)")
+    elseif vType == "tbmg_veh_suspect_car" then
+        SpawnSimple("ent_mcpd_suspect_car", "Fugitive Getaway Car")
+    elseif vType == "tbmg_veh_mcpd_cruiser" then
+        SpawnSimple("ent_mcpd_cruiser", "MCPD Patrol Cruiser", "cruiser")
+    elseif vType == "tbmg_veh_mcpd_crown_vic" then
+        SpawnSimple("ent_mcpd_cruiser", "MCPD Crown Vic", "crown_vic")
+    elseif vType == "tbmg_veh_mcpd_explorer" then
+        SpawnSimple("ent_mcpd_cruiser", "MCPD Foot Explorer SUV", "foot_explorer")
+    elseif vType == "tbmg_veh_mcpd_interceptor" then
+        SpawnSimple("ent_mcpd_cruiser", "MCPD Street Interceptor", "interceptor")
+    elseif vType == "tbmg_veh_mcpd_pink_interceptor" then
+        SpawnSimple("ent_mcpd_cruiser", "MCPD Pink Interceptor", "pink_interceptor")
+    elseif vType == "tbmg_veh_mcpd_parking" then
+        SpawnSimple("ent_mcpd_cruiser", "MCPD Parking Enforcement", "parking_enforce")
+    elseif vType == "tbmg_veh_mcpd_police_van" then
+        SpawnSimple("ent_mcpd_swat_van", "MCPD Police Transport Van", "police_van")
+    elseif vType == "tbmg_veh_mcpd_swat_van" then
+        SpawnSimple("ent_mcpd_swat_van", "MCPD SWAT BearCat Van", "swat_van")
+    elseif vType == "tbmg_veh_mcpd_apc" then
+        SpawnSimple("ent_mcpd_apc", "MCPD Armored APC")
+    elseif vType == "tbmg_veh_mcpd_semi" then
+        local semi = TBMG_TRAFFIC.SpawnPoliceSemi(pos, yaw, nil, false)
+        MarkVehicleReadyForPlayer(semi, ply, "MCPD Police Semi Truck")
+    elseif vType == "tbmg_veh_truck_driver" then
+        local trk = TBMG_TRAFFIC.SpawnTruckDriver(pos, yaw, nil, false, true)
+        MarkVehicleReadyForPlayer(trk, ply, "Semi-Truck & Trailer")
+    end
+end)
+
+hook.Add("PlayerLeaveVehicle", "TBMG_StolenVehExit", function(ply, seat)
+    if not IsValid(seat) or not IsValid(seat.TBMG_ParentVehicle) then return end
+    local veh = seat.TBMG_ParentVehicle
+    veh.PlayerDriver       = NULL
+    veh.LastDriverExitTime = CurTime()
+    veh:SetNWBool("TBMG_PlayerDriven", false)
+    ply.TBMG_NextVehEnter  = CurTime() + 0.6
+
+    -- Place player cleanly outside the driver's door so they never clip inside the body!
+    local exitLeft
+    if veh.IsTBMGTruckCab then
+        exitLeft = veh:GetRight() * -78 -- Left side of +X-nose semi cab
+    else
+        local _, carRight = TBMG_TRAFFIC.GetJeepAxes(veh)
+        exitLeft = -carRight * 76
+    end
+    local goal = veh:GetPos() + exitLeft + Vector(0, 0, 14)
+    local tr = util.TraceHull({
+        start  = veh:GetPos() + Vector(0, 0, 42),
+        endpos = goal,
+        mins   = Vector(-16, -16, 0),
+        maxs   = Vector(16, 16, 72),
+        filter = { veh, seat, ply, veh.Trailer },
+        mask   = MASK_PLAYERSOLID,
+    })
+    timer.Simple(0, function()
+        if IsValid(ply) and ply:Alive() then
+            ply:SetPos(tr.Hit and (veh:GetPos() - exitLeft + Vector(0, 0, 14)) or goal)
+        end
+        if IsValid(seat) then seat:Remove() end
+    end)
+
+    if veh.OnPlayerExitVehicle then
+        veh:OnPlayerExitVehicle(ply)
+    end
+end)
+
+hook.Add("KeyPress", "TBMG_StolenVehHornSiren", function(ply, key)
+    if key ~= IN_RELOAD and key ~= IN_ATTACK then return end
+    if not IsValid(ply) or not ply:Alive() or not ply:InVehicle() then return end
+    local seat = ply:GetVehicle()
+    if not IsValid(seat) or not IsValid(seat.TBMG_ParentVehicle) then return end
+    local veh = seat.TBMG_ParentVehicle
+    if veh.OnPlayerHornOrSiren then
+        veh:OnPlayerHornOrSiren(ply, key)
+    end
+end)
+
+function TBMG_TRAFFIC.ClearAllTraffic()
+    local removed = 0
+    for veh, _ in pairs(TrafficVehicles) do
+        if IsValid(veh) then
+            veh:Remove()
+            removed = removed + 1
+        end
+    end
+    TrafficVehicles = {}
+    return removed
+end
+
+concommand.Add("tbmg_traffic_set", function(ply, cmd, args)
+    if IsValid(ply) and not (TBMG_IsServerOwner and TBMG_IsServerOwner(ply)) then return end
+    local mode = string.lower(tostring(args[1] or "off"))
+    if mode ~= "off" and mode ~= "both" and mode ~= "civilians" and mode ~= "police" then
+        mode = "off"
+    end
+    RunConsoleCommand("tbmg_traffic_mode", mode)
+
+    if mode == "off" then
+        local n = TBMG_TRAFFIC.ClearAllTraffic()
+        if IsValid(ply) and TBMG_NotifyAdmin then
+            TBMG_NotifyAdmin(ply, "[TBMG Global Traffic] Traffic stopped & cleared (" .. n .. " vehicles removed).")
+        end
+    else
+        -- Clear vehicles that don't match the new mode
+        for veh, _ in pairs(TrafficVehicles) do
+            if IsValid(veh) then
+                local cls = veh:GetClass()
+                if (mode == "civilians" and (cls == "ent_mcpd_cruiser" or cls == "ent_mcpd_swat_van" or cls == "ent_mcpd_semi")) or (mode == "police" and (cls == "ent_tbmg_civilian_car" or cls == "ent_tbmg_van" or cls == "ent_tbmg_truck_driver")) then
+                    veh:Remove()
+                    TrafficVehicles[veh] = nil
+                end
+            end
+        end
+        local labels = {
+            both      = "Police & Civilians",
+            civilians = "Civilians Only",
+            police    = "Police Only",
+        }
+        if IsValid(ply) and TBMG_NotifyAdmin then
+            TBMG_NotifyAdmin(ply, "[TBMG Global Traffic] Mode set to: " .. (labels[mode] or mode) .. " (Works best on Big City!)")
+        end
+    end
+end)
+
+concommand.Add("tbmg_traffic_clear", function(ply)
+    if IsValid(ply) and not (TBMG_IsServerOwner and TBMG_IsServerOwner(ply)) then return end
+    RunConsoleCommand("tbmg_traffic_mode", "off")
+    local n = TBMG_TRAFFIC.ClearAllTraffic()
+    if IsValid(ply) and TBMG_NotifyAdmin then
+        TBMG_NotifyAdmin(ply, "[TBMG Global Traffic] Cleared all traffic (" .. n .. " vehicles removed).")
+    end
+end)
+
+local nextTrafficTick = 0
+hook.Add("Think", "TBMG_GlobalTrafficManager", function()
+    local now = CurTime()
+    if now < nextTrafficTick then return end
+    nextTrafficTick = now + 2.2
+
+    local cvMode = GetConVar("tbmg_traffic_mode")
+    local mode = cvMode and string.lower(cvMode:GetString() or "off") or "off"
+
+    -- Prune dead/removed or ultra-far traffic vehicles
+    local players = player.GetAll()
+    local activeCount = 0
+    for veh, _ in pairs(TrafficVehicles) do
+        if not IsValid(veh) or (veh.Dismounted and not IsValid(veh.PlayerDriver)) or (veh.BailedOut and not IsValid(veh.PlayerDriver)) then
+            TrafficVehicles[veh] = nil
+        else
+            local tooFar = (#players > 0) and (not IsValid(veh.PlayerDriver))
+            for _, p in ipairs(players) do
+                if IsValid(p) and p:GetPos():DistToSqr(veh:GetPos()) < (5200 * 5200) then
+                    tooFar = false
+                    break
+                end
+            end
+            if (tooFar or mode == "off") and not IsValid(veh.PlayerDriver) then
+                veh:Remove()
+                TrafficVehicles[veh] = nil
+            else
+                activeCount = activeCount + 1
+            end
+        end
+    end
+
+    if mode == "off" or #players == 0 or (TBMG_IsAIDisabled and TBMG_IsAIDisabled()) then return end
+
+    local cvMax = GetConVar("tbmg_traffic_max")
+    local maxVehs = math.Clamp(cvMax and cvMax:GetInt() or 6, 2, 14)
+    if activeCount >= maxVehs then return end
+
+    -- Spawn up to 2 vehicles per tick until reaching cap so the city fills in smoothly!
+    local toSpawn = math.min(2, maxVehs - activeCount)
+    for _ = 1, toSpawn do
+        local pos, yaw = TBMG_TRAFFIC.FindTrafficSpawnTransform(true)
+        if not pos then break end
+
+        local civilWar = MCPD_POLICE and MCPD_POLICE.IsCivilWarActive and MCPD_POLICE.IsCivilWarActive() or false
+        local spawnPolice = (not civilWar) and ((mode == "police") or (mode == "both" and math.random() < 0.35))
+        if civilWar and mode == "police" then continue end
+        if spawnPolice then
+            local canCop  = (not MCPD_POLICE or not MCPD_POLICE.CanSpawnVehicleType) or MCPD_POLICE.CanSpawnVehicleType("cop_car")
+            local canPVan = (not MCPD_POLICE or not MCPD_POLICE.CanSpawnVehicleType) or MCPD_POLICE.CanSpawnVehicleType("police_van")
+            local canSemi = (not MCPD_POLICE or not MCPD_POLICE.CanSpawnVehicleType) or MCPD_POLICE.CanSpawnVehicleType("police_semi")
+            local canPark = (not MCPD_POLICE or not MCPD_POLICE.CanSpawnVehicleType) or MCPD_POLICE.CanSpawnVehicleType("parking_car")
+
+            local roll = math.random()
+            if roll < 0.14 and canPVan then
+                TBMG_TRAFFIC.SpawnPoliceVan(pos, yaw, nil, true)
+            elseif roll < 0.22 and canSemi then
+                TBMG_TRAFFIC.SpawnPoliceSemi(pos, yaw, nil, true)
+            elseif roll < 0.34 and canPark then
+                local cr = ents.Create("ent_mcpd_cruiser")
+                if IsValid(cr) then
+                    cr.InitialVariant  = "parking_enforce"
+                    cr:SetPos(pos)
+                    cr:SetAngles(Angle(0, yaw - 90, 0))
+                    cr.PatrolMode      = true
+                    cr.IsGlobalTraffic = true
+                    cr:Spawn()
+                    cr:Activate()
+                    TrafficVehicles[cr] = true
+                end
+            elseif canCop then
+                local cr = ents.Create("ent_mcpd_cruiser")
+                if IsValid(cr) then
+                    local variants = { "cruiser", "crown_vic", "foot_explorer", "interceptor", "pink_interceptor" }
+                    cr.InitialVariant  = variants[math.random(1, #variants)]
+                    cr:SetPos(pos)
+                    cr:SetAngles(Angle(0, yaw - 90, 0))
+                    cr.PatrolMode      = true
+                    cr.IsGlobalTraffic = true
+                    cr:Spawn()
+                    cr:Activate()
+                    TrafficVehicles[cr] = true
+                end
+            end
+        else
+            -- Civilian Traffic Mix (respects tbmg_traffic_trucks & tbmg_traffic_vans ConVars!)
+            local cvTrucks = GetConVar("tbmg_traffic_trucks")
+            local cvVans   = GetConVar("tbmg_traffic_vans")
+            local allowTrucks = (not cvTrucks) or cvTrucks:GetBool()
+            local allowVans   = (not cvVans) or cvVans:GetBool()
+
+            local truckCount = 0
+            for veh, _ in pairs(TrafficVehicles) do
+                if IsValid(veh) and veh:GetClass() == "ent_tbmg_truck_driver" then truckCount = truckCount + 1 end
+            end
+            local roll = math.random()
+            local spawned = false
+            if allowTrucks and truckCount < 2 and roll < 0.24 then
+                local spawnPeaceful = (math.random() < 0.55)
+                spawned = IsValid(TBMG_TRAFFIC.SpawnTruckDriver(pos, yaw, nil, true, spawnPeaceful))
+            elseif allowVans and roll < 0.50 then
+                spawned = IsValid(TBMG_TRAFFIC.SpawnCivilianVan(pos, yaw, nil, true))
+            end
+            if not spawned then
+                TBMG_TRAFFIC.SpawnCivilianCar(pos, yaw, nil, true)
+            end
+        end
+    end
+end)

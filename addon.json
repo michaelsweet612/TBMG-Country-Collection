@@ -1,0 +1,15 @@
+{
+  "title": "npc_grigori_brother",
+  "type": "npc",
+  "tags": [
+    "fun",
+    "realism"
+  ],
+  "ignore": [
+    "*.psd",
+    "*.vcproj",
+    "*.svn*",
+    "*.git*",
+    "*.m4a"
+  ]
+}

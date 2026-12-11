@@ -1,0 +1,9 @@
+AddCSLuaFile()
+
+ENT.Type        = "anim"
+ENT.Base        = "base_gmodentity"
+ENT.PrintName   = "MCPD Prison Food"
+ENT.Author      = "TbMg's Country Collection"
+ENT.Category    = "TbMg's Country Collection"
+ENT.Spawnable   = true
+ENT.AdminOnly   = false
