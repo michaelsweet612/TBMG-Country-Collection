@@ -96,15 +96,26 @@ local function EnsureClientAssets(ent, driverModel, hasDriver)
         end
     end
     if hasDriver and not IsValid(ent.DriverMdl) then
+        -- Seated driver: models without a driving/sitting animation would T-pose, so fall back to a player model
+        local function TrySeat(mdl)
+            for _, name in ipairs({ "drive_jeep", "drive_airboat", "sit_rollercoaster", "sit" }) do
+                local seq = mdl:LookupSequence(name)
+                if seq and seq >= 0 then
+                    mdl:ResetSequence(seq)
+                    mdl:SetCycle(0.5)
+                    return true
+                end
+            end
+            return false
+        end
         ent.DriverMdl = ClientsideModel(driverModel or "models/player/police.mdl", RENDERGROUP_OPAQUE)
+        if IsValid(ent.DriverMdl) and not TrySeat(ent.DriverMdl) then
+            ent.DriverMdl:Remove()
+            ent.DriverMdl = ClientsideModel("models/player/police.mdl", RENDERGROUP_OPAQUE)
+            if IsValid(ent.DriverMdl) then TrySeat(ent.DriverMdl) end
+        end
         if IsValid(ent.DriverMdl) then
             ent.DriverMdl:SetNoDraw(true)
-            local seq = ent.DriverMdl:LookupSequence("drive_jeep")
-            if seq < 0 then seq = ent.DriverMdl:LookupSequence("drive_airboat") end
-            if seq >= 0 then
-                ent.DriverMdl:ResetSequence(seq)
-                ent.DriverMdl:SetCycle(0.5)
-            end
         end
     end
     if hasDriver and not IsValid(ent.WheelMdl) then

@@ -5,7 +5,7 @@ local CORONER_COL = Color(28, 32, 38)
 function ENT:Draw()
     if TBMG_JEEP_BODY and TBMG_JEEP_BODY.DrawFilledJeep then
         local hasDriver = self:GetEngineActive() and not self:GetNWBool("TBMG_PlayerDriven", false)
-        TBMG_JEEP_BODY.DrawFilledJeep(self, "coroner_van", CORONER_COL, "models/police.mdl", hasDriver, self:GetSirenActive())
+        TBMG_JEEP_BODY.DrawFilledJeep(self, "coroner_van", CORONER_COL, "models/player/police.mdl", hasDriver, self:GetSirenActive())
     else
         self:DrawModel()
     end
