@@ -349,9 +349,16 @@ function TBMG_JEEP_BODY.DrawFilledJeep(ent, variant, bodyCol, driverModel, hasDr
         b = (bodyCol and bodyCol.b or 52) / 255
     end
 
+    -- New sculpted body shell (cl_tbmg_vehicle_mesh.lua). While it is still being built in the
+    -- background (or if it ever fails) the old block body below is used as a fallback.
+    local VM = TBMG_VEHMESH and TBMG_VEHMESH.Get(variant)
     render.MaterialOverride(WhiteMat)
 
-    if isSwat then
+    if VM then
+        render.MaterialOverride(nil)
+        TBMG_VEHMESH.Draw(ent, VM, variant, r, g, b, sirenOn)
+        TBMG_VEHMESH.DrawGlass(ent, VM)
+    elseif isSwat then
         -- ====================================================================
         -- REDESIGNED MCPD SWAT VAN — MATTE-BLACK ARMORED BEARCAT (IMAGE 6!)
         --   • Angular raised armored engine hood + slotted tactical grille
@@ -928,7 +935,111 @@ local function DrawBadge(x, y, sz)
     surface.DrawTexturedRect(x - sz * 0.5, y - sz * 0.5, sz, sz)
 end
 
+-- Livery for the sculpted bodies: every anchor comes from the body's own layout table
+-- (TBMG_VEHMESH.Spec(variant).dec), so badges and text always sit on real surfaces.
+local function DrawLiveryOnMesh(ent, variant, D)
+    local d  = D.dec
+    local sc = d.scale
+    local sideX = D.hw + 0.2
+    local isAmb, isFire, isCor = (variant == "ambulance"), (variant == "fire_truck"), (variant == "coroner_van")
+    local isSwat, isPVan  = (variant == "swat_van"), (variant == "police_van")
+    local isParking, isPink = (variant == "parking_enforce"), (variant == "pink_interceptor")
+    local isCop = (variant == "police" or variant == "crown_vic" or variant == "foot_explorer" or variant == "interceptor"
+        or isPink or isParking or isPVan or isSwat)
+    if not (isCop or isAmb or isFire or isCor) then return end
+
+    local textCol = isSwat and COL_SWAT_BLUE or COL_NYPD_BLUE
+    local fenderBg = isPink and COL_PINK_BG or COL_WHITE_BG
+    local colGold, colSub = Color(246, 206, 72, 255), Color(216, 224, 236, 255)
+
+    for _, sd in ipairs({ -1, 1 }) do
+        local sPos = ent:LocalToWorld(Vector(sd * sideX, 0, d.z))
+        local sAng = ent:LocalToWorldAngles(Angle(0, sd * 90, 90))
+        local function X(yw) return sd * yw / sc end          -- world Y -> 2D x (reads nose-to-tail correctly on both sides)
+        local function Yv(zw) return (d.z - zw) / sc end      -- world Z -> 2D y
+        cam.Start3D2D(sPos, sAng, sc)
+            if isCop then
+                DrawBadge(X(d.shieldY), Yv(d.shieldZ), d.shieldS / sc)
+                if isParking then
+                    draw.SimpleText("MCPD", "TBMG_MCPD_DoorBig", X(d.mcpdY), 0, textCol, TEXT_ALIGN_CENTER, TEXT_ALIGN_CENTER)
+                    draw.SimpleText("PARKING", "TBMG_MCPD_Motto", X(d.stackY), -14, textCol, TEXT_ALIGN_CENTER, TEXT_ALIGN_CENTER)
+                    draw.SimpleText("ENFORCEMENT", "TBMG_MCPD_Motto", X(d.stackY), 18, textCol, TEXT_ALIGN_CENTER, TEXT_ALIGN_CENTER)
+                else
+                    draw.SimpleText("MCPD", "TBMG_MCPD_DoorBig", X(d.mcpdY), Yv(d.z), textCol, TEXT_ALIGN_CENTER, TEXT_ALIGN_CENTER)
+                    draw.SimpleText("CONTAIN",     "TBMG_MCPD_Motto", X(d.stackY), -26, textCol, TEXT_ALIGN_CENTER, TEXT_ALIGN_CENTER)
+                    draw.SimpleText("PROSECUTION", "TBMG_MCPD_Motto", X(d.stackY),   2, textCol, TEXT_ALIGN_CENTER, TEXT_ALIGN_CENTER)
+                    draw.SimpleText("RESISTING",   "TBMG_MCPD_Motto", X(d.stackY),  30, textCol, TEXT_ALIGN_CENTER, TEXT_ALIGN_CENTER)
+                end
+                if d.fenderY then
+                    local fy = Yv(d.fenderZ)
+                    draw.RoundedBox(2, X(d.fenderY) - 74, fy - 17, 148, 34, fenderBg)
+                    draw.SimpleText(isParking and "TRAFFIC" or "POLICE", "TBMG_MCPD_Fender", X(d.fenderY), fy, textCol, TEXT_ALIGN_CENTER, TEXT_ALIGN_CENTER)
+                end
+            elseif isAmb then
+                DrawMedicalCross(X(d.crossY), Yv(d.crossZ), d.crossS / sc, COL_EMS_RED)
+                draw.SimpleText("AMBULANCE", "TBMG_MCPD_DoorMed", X(d.textY), Yv(d.textZ), COL_EMS_RED, TEXT_ALIGN_CENTER, TEXT_ALIGN_CENTER)
+                draw.SimpleText("TBMG EMS  •  911", "TBMG_MCPD_Fender", X(d.textY), Yv(d.subZ), Color(22, 62, 138), TEXT_ALIGN_CENTER, TEXT_ALIGN_CENTER)
+            elseif isFire then
+                draw.SimpleText("TBMG FIRE DEPT", "TBMG_MCPD_DoorMed", X(d.titleY), Yv(d.titleZ), COL_FIRE_GOLD, TEXT_ALIGN_CENTER, TEXT_ALIGN_CENTER)
+                draw.SimpleText("ENGINE 01  •  RESCUE", "TBMG_MCPD_Motto", X(d.titleY), Yv(d.subZ), COL_WHITE_BG, TEXT_ALIGN_CENTER, TEXT_ALIGN_CENTER)
+            elseif isCor then
+                DrawBadge(X(d.shieldY), Yv(d.shieldZ), d.shieldS / sc)
+                draw.SimpleText("THE CORONER", "TBMG_MCPD_DoorMed", X(d.textY), Yv(d.textZ), colGold, TEXT_ALIGN_CENTER, TEXT_ALIGN_CENTER)
+                draw.SimpleText("Cleaning up scenes and crime scenes for MCPD", "TBMG_Coroner_Slogan", X(d.textY), Yv(d.subZ), colSub, TEXT_ALIGN_CENTER, TEXT_ALIGN_CENTER)
+            end
+        cam.End3D2D()
+    end
+
+    -- Hood marking: lies exactly on the hood surface (height + slope taken from the body)
+    if not isSwat then
+        local hy = d.hoodY
+        local z0, z1 = TBMG_VEHMESH.TopZ(D, hy + 3), TBMG_VEHMESH.TopZ(D, hy - 3)
+        local roll = -math.deg(math.atan2(z0 - z1, 6))
+        local hoodPos = ent:LocalToWorld(Vector(0, hy, (z0 + z1) * 0.5 + 0.25))
+        local hoodAng = ent:LocalToWorldAngles(Angle(0, 180, roll))
+        cam.Start3D2D(hoodPos, hoodAng, 0.14)
+            local txt, col = "POLICE", textCol
+            if isAmb then txt, col = "AMBULANCE", COL_EMS_RED
+            elseif isFire then txt, col = "FIRE DEPT", COL_FIRE_GOLD
+            elseif isCor then txt, col = "THE CORONER", colGold
+            elseif isParking then txt = "PARKING" end
+            draw.SimpleText(txt, "TBMG_MCPD_Rear", 0, 0, col, TEXT_ALIGN_CENTER, TEXT_ALIGN_CENTER)
+        cam.End3D2D()
+    end
+
+    -- Rear marking on the flat rear face
+    local rearPos = ent:LocalToWorld(Vector(0, D.y0 - 0.25, d.rearZ))
+    local rearAng = ent:LocalToWorldAngles(Angle(0, 0, 90))
+    cam.Start3D2D(rearPos, rearAng, 0.12)
+        if isSwat then
+            draw.SimpleText("MCPD", "TBMG_MCPD_Rear", 0, -30, textCol, TEXT_ALIGN_CENTER, TEXT_ALIGN_CENTER)
+            draw.SimpleText("TACTICAL", "TBMG_MCPD_Motto", 0, 0, textCol, TEXT_ALIGN_CENTER, TEXT_ALIGN_CENTER)
+            DrawBadge(0, 52, 80)
+        elseif isParking then
+            draw.SimpleText("MCPD TRAFFIC", "TBMG_MCPD_Fender", 0, -10, textCol, TEXT_ALIGN_CENTER, TEXT_ALIGN_CENTER)
+            DrawBadge(0, 34, 48)
+        elseif isAmb then
+            DrawMedicalCross(0, 6, 90, COL_EMS_RED)
+            draw.SimpleText("EMS 911", "TBMG_MCPD_Rear", 0, -70, COL_EMS_RED, TEXT_ALIGN_CENTER, TEXT_ALIGN_CENTER)
+        elseif isFire then
+            draw.SimpleText("TBMG FIRE", "TBMG_MCPD_Rear", 0, -50, COL_FIRE_GOLD, TEXT_ALIGN_CENTER, TEXT_ALIGN_CENTER)
+            draw.SimpleText("KEEP BACK 200 FT", "TBMG_MCPD_Motto", 0, -10, COL_WHITE_BG, TEXT_ALIGN_CENTER, TEXT_ALIGN_CENTER)
+        elseif isCor then
+            DrawBadge(0, -50, 72)
+            draw.SimpleText("THE CORONER", "TBMG_MCPD_Rear", 0, 8, colGold, TEXT_ALIGN_CENTER, TEXT_ALIGN_CENTER)
+        else
+            draw.SimpleText("MCPD", "TBMG_MCPD_Rear", -38, 0, textCol, TEXT_ALIGN_CENTER, TEXT_ALIGN_CENTER)
+            DrawBadge(56, 0, 54)
+        end
+    cam.End3D2D()
+end
+
 local function DrawMCPDLivery(ent, variant)
+    local vm = TBMG_VEHMESH and TBMG_VEHMESH.Ready and TBMG_VEHMESH.Ready(variant)
+    if vm and vm.sp and vm.sp.dec then
+        DrawLiveryOnMesh(ent, variant, vm.sp)
+        return
+    end
     local isAmbulance  = (variant == "ambulance")
     local isFireTruck  = (variant == "fire_truck")
     local isCoroner    = (variant == "coroner_van")
@@ -1141,6 +1252,8 @@ function TBMG_JEEP_BODY.DrawLights(ent, hasDriver, sirenOn, variant)
     local isExplorer   = (variant == "foot_explorer")
     local isParkingCar = (variant == "parking_enforce")
     local active       = hasDriver or ent:GetNWBool("TBMG_PlayerDriven", false)
+    local vmReady      = TBMG_VEHMESH and TBMG_VEHMESH.Ready and TBMG_VEHMESH.Ready(variant)
+    local D            = vmReady and vmReady.sp or nil
 
     if active then
         local spd = ent:GetVelocity():Length2D()
@@ -1155,15 +1268,21 @@ function TBMG_JEEP_BODY.DrawLights(ent, hasDriver, sirenOn, variant)
         local tailZ = isExplorer and 48 or (isVan and 46 or 36)
         local tailY = isVan and -110.5 or -106
         local headY = isVan and 104.5 or 102
+        local hxo, txo = 29, 32
+        if D then
+            headZ, tailZ, headY, tailY = D.headZ, D.tailZ, D.y1 + 1.5, D.y0 - 1.5
+            hxo, txo = D.hw * 0.64, D.hw * 0.62
+        end
 
-        render.DrawSprite(ent:LocalToWorld(Vector(-29, headY, headZ)), 32, 32, Color(255, 248, 215, 225))
-        render.DrawSprite(ent:LocalToWorld(Vector( 29, headY, headZ)), 32, 32, Color(255, 248, 215, 225))
-        render.DrawSprite(ent:LocalToWorld(Vector(-32, tailY, tailZ)), tailSz, tailSz, Color(255, 30, 26, tailA))
-        render.DrawSprite(ent:LocalToWorld(Vector( 32, tailY, tailZ)), tailSz, tailSz, Color(255, 30, 26, tailA))
+        render.DrawSprite(ent:LocalToWorld(Vector(-hxo, headY, headZ)), 32, 32, Color(255, 248, 215, 225))
+        render.DrawSprite(ent:LocalToWorld(Vector( hxo, headY, headZ)), 32, 32, Color(255, 248, 215, 225))
+        render.DrawSprite(ent:LocalToWorld(Vector(-txo, tailY, tailZ)), tailSz, tailSz, Color(255, 30, 26, tailA))
+        render.DrawSprite(ent:LocalToWorld(Vector( txo, tailY, tailZ)), tailSz, tailSz, Color(255, 30, 26, tailA))
 
         if braking then
             local thirdZ = isVan and 85 or (isExplorer and 76 or 66)
             local thirdY = isVan and -110 or (isExplorer and -101 or -58)
+            if D then thirdY, thirdZ = D.y0 - 1.5, D.tailZ + 6 end
             render.DrawSprite(ent:LocalToWorld(Vector(0, thirdY, thirdZ)), 24, 16, Color(255, 35, 30, 235))
         end
         if reversing then
@@ -1195,7 +1314,34 @@ function TBMG_JEEP_BODY.DrawLights(ent, hasDriver, sirenOn, variant)
     end
 
     -- Emergency Strobe Sprites (Blue Left / Red Right on Police; Blue Left / AMBER Right on Parking; Red/White on EMS & Fire!)
-    if sirenOn then
+    if sirenOn and vmReady and vmReady.lb then
+        local lb = vmReady.lb
+        local flashRight = (math.floor(CurTime() * (isSwat and 9.0 or 8.5)) % 2 == 0)
+        local colL, colR = Color(45, 128, 255, 245), (isParkingCar and Color(255, 185, 25, 245) or Color(255, 45, 45, 245))
+        local colC = Color(255, 250, 238, 240)
+        if isCoroner then colL, colR = Color(255, 178, 24, 248), Color(255, 178, 24, 248)
+        elseif isAmbulance or isFireTruck then colL, colR = Color(255, 38, 38, 248), Color(255, 38, 38, 248) end
+        local both = isCoroner or isAmbulance or isFireTruck
+        if both then
+            if flashRight then
+                render.DrawSprite(ent:LocalToWorld(Vector(-lb.hx, lb.y, lb.z)), 64, 64, colL)
+                render.DrawSprite(ent:LocalToWorld(Vector( lb.hx, lb.y, lb.z)), 64, 64, colR)
+            else
+                render.DrawSprite(ent:LocalToWorld(Vector(0, lb.y, lb.z)), 58, 58, colC)
+            end
+        elseif flashRight then
+            render.DrawSprite(ent:LocalToWorld(Vector( lb.hx, lb.y, lb.z)), 60, 60, colR)
+        else
+            render.DrawSprite(ent:LocalToWorld(Vector(-lb.hx, lb.y, lb.z)), 60, 60, colL)
+        end
+        -- grille / bumper strobes
+        local gz = D and (D.grilleZ + 1) or 34
+        if flashRight then
+            render.DrawSprite(ent:LocalToWorld(Vector( 14, (D and D.y1 or 106) + 2, gz)), 28, 28, both and colL or colR)
+        else
+            render.DrawSprite(ent:LocalToWorld(Vector(-14, (D and D.y1 or 106) + 2, gz)), 28, 28, both and colC or colL)
+        end
+    elseif sirenOn then
         local flashRight = (math.floor(CurTime() * (isSwat and 9.0 or 8.5)) % 2 == 0)
         local colBlue  = Color(45, 128, 255, 245)
         local colRight = isParkingCar and Color(255, 185, 25, 245) or Color(255, 45, 45, 245)
