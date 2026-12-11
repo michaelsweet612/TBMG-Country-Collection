@@ -3,6 +3,9 @@ AddCSLuaFile("cl_model.lua")
 AddCSLuaFile("shared.lua")
 include("shared.lua")
 
+-- Fur detail texture used by the client-side model (cl_model.lua)
+resource.AddSingleFile("materials/tbmg/angel_fur.png")
+
 -- ============================================================================
 -- ANGEL — Friendly Blue Wolf Companion & MCPD K-9 Partner (`ent_tbmg_angel`)
 --   • Organic, non-robotic companion AI (50 Hz physics-smoothed momentum,
@@ -169,10 +172,10 @@ function ENT:Initialize()
     self:SetModel("models/hunter/blocks/cube05x05x05.mdl")
     self:SetNoDraw(false)
     self:DrawShadow(false)
-    self:PhysicsInitBox(Vector(-14, -14, 0), Vector(14, 14, 68))
+    self:PhysicsInitBox(Vector(-14, -14, 0), Vector(14, 14, 82))
     self:SetSolid(SOLID_BBOX)
     self:SetMoveType(MOVETYPE_NONE)
-    self:SetCollisionBounds(Vector(-14, -14, 0), Vector(14, 14, 68))
+    self:SetCollisionBounds(Vector(-14, -14, 0), Vector(14, 14, 82))
     self:SetCollisionGroup(COLLISION_GROUP_NPC)
     self:SetUseType(SIMPLE_USE)
 
@@ -657,12 +660,12 @@ function ENT:Use(activator)
     end
 
     local tr = activator:GetEyeTrace()
-    local headMinZ = self:GetPos().z + (self:GetIsQuadruped() and 24 or 46)
+    local headMinZ = self:GetPos().z + (self:GetIsQuadruped() and 23 or 61)
     local hitHead = false
     if tr.Entity == self and tr.HitPos.z >= headMinZ then
         hitHead = true
     else
-        local headPos = self:GetPos() + Vector(0, 0, self:GetIsQuadruped() and 34 or 60)
+        local headPos = self:GetPos() + Vector(0, 0, self:GetIsQuadruped() and 32 or 71)
         local aimDir = activator:GetAimVector()
         local toHead = (headPos - activator:EyePos()):GetNormalized()
         if aimDir:Dot(toHead) > 0.965 and activator:EyePos():Distance(headPos) < 125 then
@@ -685,9 +688,9 @@ end
 function ENT:GetMouthWorldPos()
     local fwd = Angle(0, self.WalkYaw or 0, 0):Forward()
     if self:GetIsQuadruped() then
-        return self:GetPos() + fwd * 30 + Vector(0, 0, 32)
+        return self:GetPos() + fwd * 31 + Vector(0, 0, 24.5)
     end
-    return self:GetPos() + fwd * 18 + Vector(0, 0, 56)
+    return self:GetPos() + fwd * 12 + Vector(0, 0, 63.5)
 end
 
 function ENT:DropHeldObject(atOwner)

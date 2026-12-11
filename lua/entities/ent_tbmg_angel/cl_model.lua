@@ -3,16 +3,21 @@
     ---------------------------------------------------------------------------
     Part of "TbMg's Country Collection".
 
-    Built ONCE, then shared by every Angel on the client:
-      • Head, nose, torso & paws are sculpted as smooth signed-distance shapes
-        (skull + cheeks + snout + jaw + fluffy cheek tufts all blended into ONE
-        seamless surface), then cast into a mesh with soft ambient occlusion.
+    Matches the Angel reference art (portrait + full body). Built once, then
+    shared by every Angel on the client:
+      • Head, torso, neck, limbs, paws & tail are sculpted as smooth signed-
+        distance shapes (muscles, fluffy fur tufts & markings blended into ONE
+        seamless surface per part), then cast into meshes with soft ambient
+        occlusion baked into the vertex colors.
       • Eyes, eyebrows & smile lines are wrapped exactly onto the face surface.
-      • Ears, hair locks, glasses, tongue, limbs & tail are smooth lofts.
-    Colors are sampled straight from the Angel reference portrait.
+      • Ears, hair, fingers, claws, glasses & tongue are smooth lofts.
+      • Fur parts carry UVs for a tiling fur-strand detail texture
+        (materials/tbmg/angel_fur.png) that runs along the fur's flow.
+      • Can be built incrementally inside a coroutine (M.Yield) so the game
+        never freezes while the model is being made.
 
-    TBMG_ANGEL_MODEL.Build() -> { Head = {IMesh...}, EyesOpen = {...}, ... }
-    TBMG_ANGEL_MODEL.EAR_*    -> ear mount pose used by cl_init.lua Draw()
+    TBMG_ANGEL_MODEL.Build() -> { PartName = { fur = {IMesh...}, plain = {IMesh...} }, ... }
+    TBMG_ANGEL_MODEL.SKEL    -> skeleton / pose constants used by cl_init.lua Draw()
 ===========================================================================--]]
 
 TBMG_ANGEL_MODEL = TBMG_ANGEL_MODEL or {}
@@ -20,6 +25,7 @@ local M = TBMG_ANGEL_MODEL
 
 local sqrt, abs, min, max = math.sqrt, math.abs, math.min, math.max
 local sin, cos, pi, floor = math.sin, math.cos, math.pi, math.floor
+local atan2 = math.atan2
 
 -- Ear mount (head-local), mirrored by side in Draw()
 M.EAR_X, M.EAR_Y, M.EAR_Z = -1.3, 5.2, 5.2
@@ -27,8 +33,65 @@ M.EAR_YAW, M.EAR_ROLL     = 14, 22
 -- Where a caught prop sits in the mouth (head-local)
 M.MOUTH_HOLD = { 12.8, 0, -6.2 }
 
+-- Skeleton & pose constants (proportions measured from the full-body reference)
+M.SKEL = {
+    TORSO_Z          = 43.1,   -- standing torso pivot height (feet exactly on the ground)
+    TORSO_Z_SIT      = 14.2,
+    TORSO_X_SIT      = -3.5,
+    TORSO_PITCH_SIT  = -6,
+    TORSO_Z_QUAD     = 24.7,
+    TORSO_X_QUAD     = -1.0,
+    TORSO_PITCH_QUAD = 95,
+
+    HEAD_SCALE       = 0.82,   -- head size vs body (full-body reference proportions)
+    NECK_BASE        = { 0.4, 0, 16.0 },
+    NECK_PITCH_QUAD  = -52,
+    HEAD_ATTACH      = { 0.8, 0, 10.2 },
+
+    SHOULDER         = { 0.4, 8.6, 13.8 },
+    SHOULDER_Q       = { 1.6, 6.8, 13.8 },
+    UPPER_ARM        = 11.6,
+    FOREARM          = 10.3,
+    HAND_PITCH       = 80,
+    HAND_ROLL        = -90,
+    HAND_PITCH_Q     = 0,
+    Q_SHOULDER       = -110,
+    Q_ELBOW          = 46,
+
+    HIP              = { -0.4, 4.9, -10.6 },
+    THIGH            = 13.0,
+    SHIN             = 9.8,
+    HOCK             = 7.4,
+    FOOT_TOE_OUT     = 8,
+    SIT_THIGH        = -124,
+    SIT_KNEE         = 145,
+    SIT_HOCK         = -117,
+    Q_THIGH          = -140,
+    Q_KNEE           = 92,
+    Q_HOCK           = -70,
+
+    TAIL_ROOT        = { -5.0, 0, -10.4 },
+    TAIL_STEP        = 5.4,
+    TAIL_PITCH       = -55,
+    TAIL_PITCH_SIT   = 18,
+    TAIL_PITCH_Q     = -58,
+    TAIL_DP          = { 14, 26, 30, 26, 18 },
+    TAIL_YAW         = -60,     -- idle tail sweeps out to his left like the reference
+
+    BELLY            = { 4.6, 0, -3.0 },
+    HOLSTER_Z        = -5.4,
+    VEST_TEXT_FRONT  = { 6.40, 0, 1.8 },
+    VEST_TEXT_BACK   = { -5.60, 0, 1.8 },
+}
+
+-- Fur detail texture: one repeat every FUR_TILE units; vertex colors are boosted to
+-- cancel the texture's average darkening (its mean brightness is ~0.931).
+M.FUR_TEXTURE = "tbmg/angel_fur.png"
+local FUR_TILE = 4.2
+local FUR_GAIN = 1 / 0.931
+
 -- ============================================================================
--- PALETTE (sampled from the reference portrait)
+-- PALETTE (sampled from the reference art)
 -- ============================================================================
 local PAL = {
     furCyan    = {  40, 172, 212 },
@@ -64,7 +127,10 @@ local PAL = {
     glassesHi  = {  84, 120, 236 },
     glassesEdge= {  20,  34, 130 },
     pin        = { 192, 214, 246 },
-    pawPad     = {  40,  44,  66 },
+    pad        = {  42,  62, 127 },
+    padHi      = {  76, 100, 170 },
+    claw       = {  30,  42,  86 },
+    clawHi     = {  80, 102, 160 },
     vest       = {  20,  30,  54 },
     vestStrap  = {  36,  48,  74 },
     gold       = { 248, 204,  62 },
@@ -90,6 +156,32 @@ local function Norm3(x, y, z)
 end
 local function Cross(ax, ay, az, bx, by, bz) return ay * bz - az * by, az * bx - ax * bz, ax * by - ay * bx end
 
+-- Deterministic 0..1 hash (so every client builds the exact same fur)
+local function Hash(i, k)
+    local h = sin(i * 12.9898 + k * 78.233) * 43758.5453
+    return h - floor(h)
+end
+
+-- Piecewise-linear lookup in a { {key, value}, ... } table sorted by ascending key
+local function Curve(tbl, k)
+    if k <= tbl[1][1] then return tbl[1][2] end
+    for i = 2, #tbl do
+        local a, b = tbl[i - 1], tbl[i]
+        if k <= b[1] then
+            return a[2] + (b[2] - a[2]) * ((k - a[1]) / (b[1] - a[1]))
+        end
+    end
+    return tbl[#tbl][2]
+end
+
+-- Cooperative build: when running inside M._co, give the frame back once the budget is used
+function M.Yield()
+    local co = M._co
+    if co and coroutine.running() == co and SysTime() > (M._deadline or 0) then
+        coroutine.yield()
+    end
+end
+
 -- ============================================================================
 -- SHADING (baked into vertex colors: key + fill + rim + specular + AO)
 -- ============================================================================
@@ -97,7 +189,8 @@ local LKX, LKY, LKZ = Norm3(0.55, 0.25, 0.78)
 local LFX, LFY, LFZ = Norm3(-0.62, -0.40, 0.35)
 local HX, HY, HZ    = Norm3(LKX + 0.78, LKY + 0.14, LKZ + 0.34)
 
-local function MakeVert(x, y, z, nx, ny, nz, col, spec, ao, alpha)
+-- Vertex record: { x, y, z, nx, ny, nz, r, g, b, a, u, v }
+local function MakeVert(x, y, z, nx, ny, nz, col, spec, ao, alpha, u, v)
     local d1  = (nx * LKX + ny * LKY + nz * LKZ) * 0.5 + 0.5
     local hl  = d1 ^ 1.2
     local d2  = max(0, nx * LFX + ny * LFY + nz * LFZ) * 0.20
@@ -111,7 +204,7 @@ local function MakeVert(x, y, z, nx, ny, nz, col, spec, ao, alpha)
     local r = floor(min(255, max(0, col[1] * mul + s * 230 + rim * 10)))
     local g = floor(min(255, max(0, col[2] * mul + s * 238 + rim * 16)))
     local b = floor(min(255, max(0, col[3] * mul + s * 250 + rim * 20)))
-    return { x, y, z, nx, ny, nz, r, g, b, alpha or 255 }
+    return { x, y, z, nx, ny, nz, r, g, b, alpha or 255, u or 0, v or 0 }
 end
 
 local function Tri(buf, a, b, c)
@@ -123,27 +216,34 @@ local function Quad(buf, a, b, c, d)
     Tri(buf, a, c, d)
 end
 
--- Compiles a vertex buffer into one or more IMeshes (<= 60000 verts each)
-local function Compile(buf)
+-- Compiles a vertex buffer into IMesh chunks (<= 30000 verts each). gain brightens colors
+-- (used for fur parts to cancel the detail texture's darkening).
+local function Compile(buf, gain)
+    gain = gain or 1
     local list, total, i = {}, #buf, 1
     while i <= total do
-        local cnt = min(60000, total - i + 1)
+        local cnt = min(30000, total - i + 1)
         local m = Mesh()
         mesh.Begin(m, MATERIAL_TRIANGLES, floor(cnt / 3))
         for k = i, i + cnt - 1 do
             local v = buf[k]
             mesh.Position(Vector(v[1], v[2], v[3]))
             mesh.Normal(Vector(v[4], v[5], v[6]))
-            mesh.TexCoord(0, 0, 0)
-            mesh.Color(v[7], v[8], v[9], v[10])
+            mesh.TexCoord(0, v[11] or 0, v[12] or 0)
+            mesh.Color(min(255, floor(v[7] * gain)), min(255, floor(v[8] * gain)), min(255, floor(v[9] * gain)), v[10])
             mesh.AdvanceVertex()
         end
         mesh.End()
         list[#list + 1] = m
         i = i + cnt
+        M.Yield()
     end
     return list
 end
+
+-- A model part = fur meshes (drawn with the fur detail texture) + plain meshes
+local function NewPart() return { fur = {}, plain = {} } end
+local function CompilePart(P) return { fur = Compile(P.fur, FUR_GAIN), plain = Compile(P.plain, 1) } end
 
 -- ============================================================================
 -- SIGNED-DISTANCE SCULPTING
@@ -266,13 +366,16 @@ function SDF.AO(f, x, y, z, nx, ny, nz, s)
 end
 
 -- Casts a star-shaped SDF into a smooth closed mesh.
---   axis "x": poles at front/back (dense around the face)   axis "z": poles at top/bottom
-function SDF.Mesh(buf, f, colorFn, cx, cy, cz, nTheta, nPhi, rmax, axis, spec, aoScale)
+--   axis "x": poles at front/back (fur flows front -> back)   axis "z": poles top/bottom (fur flows downward)
+--   repU / repV: fur texture repeats around / along the part
+function SDF.Mesh(buf, f, colorFn, cx, cy, cz, nTheta, nPhi, rmax, axis, spec, aoScale, repU, repV)
+    repU, repV = repU or 0, repV or 0
     local rows = {}
     for i = 0, nPhi do
         local phi = (i / nPhi) * pi
         local sp, cp = sin(phi), cos(phi)
         local row = {}
+        local vv = (i / nPhi) * repV
         for j = 0, nTheta - 1 do
             local th = (j / nTheta) * pi * 2
             local dx, dy, dz
@@ -286,35 +389,98 @@ function SDF.Mesh(buf, f, colorFn, cx, cy, cz, nTheta, nPhi, rmax, axis, spec, a
             local nx, ny, nz = SDF.Normal(f, px, py, pz)
             local ao = aoScale and SDF.AO(f, px, py, pz, nx, ny, nz, aoScale) or 1
             local col, sp2, flat = colorFn(px, py, pz, nx, ny, nz)
+            local uu = (j / nTheta) * repU
             if flat then
-                local v = MakeVert(px, py, pz, 0.6, 0, 0.8, col, 0, 1, 255)
+                local v = MakeVert(px, py, pz, 0.6, 0, 0.8, col, 0, 1, 255, uu, vv)
                 v[4], v[5], v[6] = nx, ny, nz
                 row[j] = v
             else
-                row[j] = MakeVert(px, py, pz, nx, ny, nz, col, sp2 or spec, ao, 255)
+                row[j] = MakeVert(px, py, pz, nx, ny, nz, col, sp2 or spec, ao, 255, uu, vv)
             end
         end
+        local c = row[0]
+        row[nTheta] = { c[1], c[2], c[3], c[4], c[5], c[6], c[7], c[8], c[9], c[10], repU, c[12] }
         rows[i] = row
+        M.Yield()
     end
     for i = 0, nPhi - 1 do
         local r1, r2 = rows[i], rows[i + 1]
         for j = 0, nTheta - 1 do
-            local j2 = (j + 1) % nTheta
-            Quad(buf, r1[j], r1[j2], r2[j2], r2[j])
+            Quad(buf, r1[j], r1[j + 1], r2[j + 1], r2[j])
         end
     end
+end
+
+-- Tuft list helpers shared by every fluffy part
+local function AddTuft(list, ax, ay, az, bx, by, bz, r1, tag, r2)
+    local c = SDF.Cone(ax, ay, az, bx, by, bz, r1, r2 or 0.10)
+    c.tag = tag
+    list[#list + 1] = c
+    return c
+end
+
+local function TuftColor(c, x, y, z)
+    local t = SDF.ConeT(c, x, y, z)
+    local tag = c.tag
+    if tag == "white" then
+        return Mix(PAL.white, PAL.whiteSh, 0.08 + t * 0.30)
+    elseif tag == "cyan" then
+        return Mix(PAL.furCyan, PAL.furSky, t * 0.85)
+    elseif tag == "sky" then
+        return Mix(PAL.furSky, PAL.furBright, t)
+    elseif tag == "deep" then
+        return Mix(PAL.furDeep, PAL.furCyan, t)
+    end
+    return PAL.furCyan
+end
+
+-- Base distance + tufts (mirror = evaluate tufts with |y| for left/right symmetric parts)
+local function SDFPart(base, tufts, mirror, k)
+    return function(x, y, z)
+        return SDF.AddTufts(base(x, y, z), tufts, x, mirror and abs(y) or y, z, k or 0.7)
+    end
+end
+
+-- Color: points on a tuft take the tuft's color, everything else uses markings()
+local function PartColor(base, tufts, mirror, markings)
+    return function(x, y, z, nx, ny, nz)
+        local yy = mirror and abs(y) or y
+        local t, td = SDF.NearestTuft(tufts, x, yy, z)
+        if t and td < base(x, y, z) then
+            return TuftColor(t, x, yy, z)
+        end
+        return markings(x, y, z, nx, ny, nz)
+    end
+end
+
+-- Snow-white fur that cools to soft lavender-grey on surfaces facing away from the light
+local function WhiteFur(nx, ny, nz)
+    return Mix(PAL.white, PAL.whiteSh, Clamp01(0.15 - nx * 0.45 - nz * 0.35) * 0.75)
+end
+
+-- Turquoise body fur with gentle painterly tone variation (front/top lighter, back/under deeper)
+local function CyanFur(nx, ny, nz)
+    local c = Mix(PAL.furDeep, PAL.furCyan, Clamp01(0.62 + nx * 0.32 + nz * 0.20 - abs(ny) * 0.22))
+    return Mix(c, PAL.furSky, Clamp01(nz * 0.55 + nx * 0.25 - 0.15) * 0.40)
 end
 
 -- ============================================================================
 -- LOFT / TUBE HELPERS
 -- ============================================================================
 
--- rings: { c = {x,y,z}, u = {x,y,z}, v = {x,y,z}, ru, rv, deform = fn(ca,sa)->ou,ov, col = fn(ca,sa)->color | color }
-local function Loft(buf, rings, sides, capStart, capEnd, spec, alpha)
+-- rings: { c = {x,y,z}, u = {x,y,z}, v = {x,y,z}, ru, rv, deform = fn(ca,sa,ou,ov)->ou,ov, col = fn(ca,sa,ri,n) | color }
+-- repU / tileLen: fur texture repeats around the tube / units per repeat along it
+local function Loft(buf, rings, sides, capStart, capEnd, spec, alpha, repU, tileLen)
+    repU = repU or 0
     local P = {}
+    local vAcc, prevC = 0, nil
     for ri = 1, #rings do
         local rg = rings[ri]
         local c, u, v = rg.c, rg.u, rg.v
+        if tileLen and prevC then
+            vAcc = vAcc + sqrt((c[1] - prevC[1]) ^ 2 + (c[2] - prevC[2]) ^ 2 + (c[3] - prevC[3]) ^ 2) / tileLen
+        end
+        prevC = c
         local row = {}
         for si = 0, sides do
             local a = (si / sides) * pi * 2
@@ -329,7 +495,7 @@ local function Loft(buf, rings, sides, capStart, capEnd, spec, alpha)
             if rg.nb then nx, ny, nz = Norm3(nx + rg.nb[1], ny + rg.nb[2], nz + rg.nb[3]) end
             local col = rg.col
             if type(col) == "function" then col = col(ca, sa, ri, #rings) end
-            row[si] = MakeVert(px, py, pz, nx, ny, nz, col, spec, rg.ao, alpha)
+            row[si] = MakeVert(px, py, pz, nx, ny, nz, col, spec, rg.ao, alpha, (si / sides) * repU, vAcc)
         end
         P[ri] = row
     end
@@ -343,7 +509,7 @@ local function Loft(buf, rings, sides, capStart, capEnd, spec, alpha)
         local o = rings[other].c
         local nx, ny, nz = Norm3(c[1] - o[1], c[2] - o[2], c[3] - o[3])
         local col = P[ri][0]
-        local cv = { c[1], c[2], c[3], nx, ny, nz, col[7], col[8], col[9], col[10] }
+        local cv = { c[1], c[2], c[3], nx, ny, nz, col[7], col[8], col[9], col[10], col[11], col[12] }
         for si = 0, sides - 1 do
             Tri(buf, cv, P[ri][si + 1], P[ri][si])
         end
@@ -375,7 +541,7 @@ local function Spline(ctrl, per)
     return out
 end
 
--- Tapered curved fur lock / tuft along a spline (elliptical cross-section)
+-- Tapered curved fur lock / finger / claw along a spline (elliptical cross-section)
 --   up = reference "thickness" direction; w0 = half-width at root, t0 = half-thickness at root
 local function Lock(buf, ctrl, w0, t0, up, cRoot, cMid, cTip, spec, per, sides, taperPow, nb)
     local pts = Spline(ctrl, per or 4)
@@ -399,11 +565,12 @@ local function Lock(buf, ctrl, w0, t0, up, cRoot, cMid, cTip, spec, per, sides, 
             col = col, nb = nb,
         }
     end
-    Loft(buf, rings, sides or 9, true, true, spec or 0.10, 255)
+    local repU = max(1, floor(2 * pi * w0 / FUR_TILE + 0.5))
+    Loft(buf, rings, sides or 9, true, true, spec or 0.10, 255, repU, FUR_TILE)
 end
 
--- UV ellipsoid (teeth, toes, badge, hinge blocks...)
-local function Ellipsoid(buf, cx, cy, cz, rx, ry, rz, segU, segV, colFn, spec)
+-- UV ellipsoid (teeth, pads, badge, hinge blocks...)
+local function Ellipsoid(buf, cx, cy, cz, rx, ry, rz, segU, segV, colFn, spec, repU, repV)
     local G = {}
     for iv = 0, segV do
         local ph = (iv / segV - 0.5) * pi
@@ -415,7 +582,7 @@ local function Ellipsoid(buf, cx, cy, cz, rx, ry, rz, segU, segV, colFn, spec)
             local lx, ly, lz = cp * ct * rx, cp * st * ry, sp * rz
             local nx, ny, nz = Norm3(cp * ct / rx, cp * st / ry, sp / rz)
             local col = type(colFn) == "function" and colFn(lx, ly, lz) or colFn
-            G[iv][iu] = MakeVert(cx + lx, cy + ly, cz + lz, nx, ny, nz, col, spec, 1, 255)
+            G[iv][iu] = MakeVert(cx + lx, cy + ly, cz + lz, nx, ny, nz, col, spec, 1, 255, (iu / segU) * (repU or 0), (iv / segV) * (repV or 0))
         end
     end
     for iv = 0, segV - 1 do
@@ -450,6 +617,12 @@ HeadTuft(1.2, 7.0,  2.4,  -0.2,  9.9,  2.8,  1.25, "sky")
 HeadTuft(-1.2, 6.6, -3.2, -2.2, 10.0, -5.8,  1.45, "deep")
 HeadTuft(-2.8, 5.8, -3.8, -4.2,  7.6, -6.8,  1.45, "deep")
 HeadTuft(-0.6, 6.8,  0.6, -1.8, 10.4,  0.2,  1.30, "cyan")
+-- Back-of-head mane flowing down toward the nape
+HeadTuft(-5.8, 2.6,  2.0,  -8.4,  3.2, -1.8,  1.60, "deep")
+HeadTuft(-6.4, 0.0,  1.0,  -8.8,  0.0, -2.6,  1.70, "deep")
+HeadTuft(-4.6, 4.6,  3.6,  -7.0,  5.6,  0.6,  1.50, "cyan")
+HeadTuft(-6.8, 1.4, -2.2,  -8.4,  1.8, -5.8,  1.50, "deep")
+HeadTuft(-3.2, 5.8,  5.6,  -5.6,  6.8,  3.2,  1.35, "cyan")
 -- Chin / throat fluff
 HeadTuft(6.6, 1.3, -7.4,   5.6,  1.9, -9.6,  1.10, "white")
 HeadTuft(6.9, 0.0, -7.6,   6.1,  0.0, -9.9,  1.15, "white")
@@ -607,15 +780,7 @@ local HAIR_LOCKS = {
     { { { 1.2, -0.6, 7.4 }, { 2.4, 1.2, 10.2 }, { 2.6, 3.6, 11.4 }, { 2.0, 6.0, 11.8 }, { 1.2, 7.8, 12.8 } }, 2.10, 1.50, { 0, 0, 1 }, PAL.hairRoot, PAL.furCyan, PAL.hairMid },
     { { { 3.8, -0.2, 6.4 }, { 5.6, 1.5, 7.8 }, { 6.2, 3.8, 8.2 }, { 5.8, 6.2, 8.4 }, { 4.8, 8.0, 9.4 } }, 1.80, 1.25, { 0, 0, 1 }, PAL.hairRoot, PAL.hairMid, PAL.hairTop },
     { { { 0.4, -2.0, 7.0 }, { 0.8, -2.6, 9.6 }, { 1.4, -2.6, 11.6 } }, 2.20, 1.40, { 1, 0, 0 }, PAL.hairRoot, PAL.furCyan, PAL.hairMid },
-    { { { -3.6, 0.2, 6.4 }, { -5.2, 0.9, 7.6 }, { -6.6, 1.7, 7.0 } }, 2.10, 1.30, { 0, 1, 0 }, PAL.furDeep, PAL.furCyan, PAL.furSky },
-    { { { -3.0, -2.8, 6.4 }, { -4.6, -4.0, 7.0 }, { -5.6, -5.2, 6.0 } }, 1.90, 1.20, { 0, 1, 0 }, PAL.furDeep, PAL.furCyan, PAL.furSky },
-    { { { -3.0, 2.8, 6.4 }, { -4.4, 4.2, 7.2 }, { -5.2, 5.6, 6.4 } }, 1.90, 1.20, { 0, 1, 0 }, PAL.furDeep, PAL.furCyan, PAL.furSky },
 }
-
-local function Hash(i, k)
-    local h = sin(i * 12.9898 + k * 78.233) * 43758.5453
-    return h - floor(h)
-end
 
 -- Tousled mop of thin strands: upright spikes on Angel's right (-Y), sweeping over to
 -- his left (+Y) with tips flicking up, exactly like the reference crest.
@@ -649,10 +814,34 @@ local function HairStrands(buf, onHead)
     end
 end
 
+-- Fur flowing back over the crown and down the back of the head
+local function BackHair(buf, onHead)
+    for i = 1, 26 do
+        local rx = -6.4 + Hash(i, 11) * 5.4
+        local ry = -5.0 + Hash(i, 12) * 10.0
+        local sx, sy, sz, nx, ny, nz = onHead(rx, ry, 12)
+        if sz > 2.5 then
+            local root = { sx - nx * 0.6, sy - ny * 0.6, sz - nz * 0.6 }
+            local len = 3.6 + Hash(i, 13) * 2.4
+            local fy = ry * 0.10
+            local ctrl = {
+                root,
+                { root[1] - len * 0.35, root[2] + fy, root[3] + len * 0.22 },
+                { root[1] - len * 0.72, root[2] + fy * 1.8, root[3] + len * 0.05 },
+                { root[1] - len * 0.95, root[2] + fy * 2.4, root[3] - len * 0.35 },
+            }
+            local shade = Hash(i, 14)
+            Lock(buf, ctrl, 1.0 + shade * 0.4, 0.55, { 0, 0, 1 }, PAL.furDeep,
+                (shade < 0.5) and PAL.furCyan or PAL.hairMid, (shade < 0.5) and PAL.furSky or PAL.hairTop, 0.12, 4, 8, 1.5)
+        end
+    end
+end
+
 local function BuildHead()
-    local buf = {}
-    SDF.Mesh(buf, HeadSDF, HeadColor, HEAD_CX, HEAD_CY, HEAD_CZ, 104, 84, 18, "x", 0.05, 0.9)
-    SDF.Mesh(buf, NoseSDF, NoseColor, NOSE_CX, NOSE_CY, NOSE_CZ, 48, 36, 5, "x", 0.75, nil)
+    local P = NewPart()
+    SDF.Mesh(P.fur, HeadSDF, HeadColor, HEAD_CX, HEAD_CY, HEAD_CZ, 104, 84, 18, "x", 0.05, 0.9, 13, 7)
+    SDF.Mesh(P.plain, NoseSDF, NoseColor, NOSE_CX, NOSE_CY, NOSE_CZ, 48, 36, 5, "x", 0.75, nil)
+    local buf = P.plain   -- brows, smile lines, philtrum & teeth carry no fur texture
 
     for _, s in ipairs({ 1, -1 }) do
         -- Thick dark arched eyebrows
@@ -684,10 +873,11 @@ local function BuildHead()
     end
 
     for _, L in ipairs(HAIR_LOCKS) do
-        Lock(buf, L[1], L[2], L[3], L[4], L[5], L[6], L[7], 0.16, 5, 10, 1.55)
+        Lock(P.fur, L[1], L[2], L[3], L[4], L[5], L[6], L[7], 0.16, 5, 10, 1.55)
     end
-    HairStrands(buf, OnHead)
-    return Compile(buf)
+    HairStrands(P.fur, OnHead)
+    BackHair(P.fur, OnHead)
+    return CompilePart(P)
 end
 
 -- ----------------------------------------------------------------------------
@@ -775,7 +965,7 @@ local function BuildEyesOpen()
         -- Thick upper lash line
         EyeArc(buf, F, 0, 0.06, 2.30, 2.46, pi * 0.08, pi * 0.92, 0.32, 0.09, PAL.ink)
     end
-    return Compile(buf)
+    return { fur = {}, plain = Compile(buf) }
 end
 
 local function BuildEyesClosed()
@@ -784,7 +974,7 @@ local function BuildEyesClosed()
         local F = EyeFrame(s)
         EyeArc(buf, F, 0, -0.55, 1.95, 1.25, pi * 0.12, pi * 0.88, 0.36, 0.09, PAL.ink)
     end
-    return Compile(buf)
+    return { fur = {}, plain = Compile(buf) }
 end
 
 -- ----------------------------------------------------------------------------
@@ -821,7 +1011,7 @@ local function BuildTongue()
         }
     end
     Loft(buf, rings, 22, true, true, 0.42, 255)
-    return Compile(buf)
+    return { fur = {}, plain = Compile(buf) }
 end
 
 -- ----------------------------------------------------------------------------
@@ -872,7 +1062,7 @@ local function BuildEar(side)
             end,
         }
     end
-    Loft(buf, rings, 20, true, true, 0.09, 255)
+    Loft(buf, rings, 20, true, true, 0.09, 255, 3, FUR_TILE)
 
     -- Soft wispy inner-ear fur lying across the lower scoop
     for k = 0, 10 do
@@ -889,7 +1079,7 @@ local function BuildEar(side)
     -- Cyan fur blending the base into the head
     Lock(buf, { { 0.2, side * 2.4, 0.4 }, { 0.0, side * 3.6, 1.6 }, { -0.3, side * 4.2, 2.9 } }, 1.10, 0.75, { 1, 0, 0 }, PAL.furCyan, PAL.furSky, PAL.earMid, 0.06, 3, 8)
     Lock(buf, { { -1.0, side * -0.6, 0.3 }, { -1.3, side * 0.2, 1.9 }, { -1.2, side * 0.7, 3.4 } }, 1.40, 0.80, { 1, 0, 0 }, PAL.furDeep, PAL.furCyan, PAL.furCyan, 0.06, 3, 8)
-    return Compile(buf)
+    return { fur = Compile(buf, FUR_GAIN), plain = {} }
 end
 
 -- ----------------------------------------------------------------------------
@@ -980,241 +1170,432 @@ local function BuildGlasses()
     local a, b = innerTop[-1], innerTop[1]
     local mid = { (a[1] + b[1]) * 0.5 + 0.30, 0, (a[3] + b[3]) * 0.5 + 0.05 }
     FlatBar(frame, { a, mid, b }, 0.37, 0.24, false, { 1, 0, 0 }, -99)
-    return Compile(frame), Compile(lens)
+    return { fur = {}, plain = Compile(frame) }, { fur = {}, plain = Compile(lens) }
 end
 
 -- ============================================================================
--- BODY
+-- BODY (full-body reference: slim athletic build, white front blaze, white
+-- forearms/hands/feet, navy pads & claws, big two-tone plume tail)
 -- ============================================================================
-local TorsoTufts = {}
-local function TorsoTuft(ax, ay, az, bx, by, bz, r1, tag)
-    local c = SDF.Cone(ax, ay, az, bx, by, bz, r1, 0.12)
-    c.tag = tag
-    TorsoTufts[#TorsoTufts + 1] = c
+local BODY = {}
+
+-- ----------------------------------------------------------------------------
+-- TORSO: chest & abs, white front blaze, spiky white chest ruff, fluffy flanks,
+-- shoulders & tail root, white groin fluff
+-- ----------------------------------------------------------------------------
+local TORSO_TUFTS = {}
+for _, y in ipairs({ 0, 1.5, 3.0, 4.4 }) do
+    AddTuft(TORSO_TUFTS, 4.0, y, 13.2, 6.3, y * 1.14, 7.4 + y * 0.32, 1.6, "white")
 end
--- Soft full chest volume (the individual fur locks are added as lofts in BuildTorso)
-TorsoTuft(4.8, 0.0, 11.6,  6.4, 0.0,  6.0, 2.6, "white")
--- Turquoise shoulder & collar fluff
-TorsoTuft(1.2, 6.0, 11.4,  1.4, 9.2,  9.6, 1.7, "cyan")
-TorsoTuft(-0.8, 6.2, 10.8, -1.2, 9.4, 8.6, 1.6, "deep")
-TorsoTuft(-3.6, 3.6, 11.6, -5.2, 4.6, 9.4, 1.6, "deep")
+for _, y in ipairs({ 0.75, 2.25, 3.8 }) do
+    AddTuft(TORSO_TUFTS, 4.7, y, 11.0, 6.6, y * 1.12, 5.9 + y * 0.34, 1.45, "white")
+end
+AddTuft(TORSO_TUFTS, 5.0, 0, 9.6, 6.3, 0, 3.8, 1.35, "white")
+AddTuft(TORSO_TUFTS, 5.2, 1.4, 8.6, 6.4, 1.7, 3.6, 1.1, "white")
+AddTuft(TORSO_TUFTS, -0.6, 6.4, 3.5, -1.0, 7.5, 0.6, 1.2, "cyan")
+AddTuft(TORSO_TUFTS, -0.2, 5.6, -1.2, -0.6, 6.6, -4.0, 1.1, "cyan")
+AddTuft(TORSO_TUFTS, -0.4, 6.2, -5.2, -0.8, 7.3, -8.0, 1.15, "deep")
+AddTuft(TORSO_TUFTS, 0.2, 8.4, 12.8, 0.0, 10.4, 11.2, 1.3, "cyan")
+AddTuft(TORSO_TUFTS, -1.8, 8.0, 12.4, -2.4, 9.8, 10.6, 1.2, "deep")
+AddTuft(TORSO_TUFTS, 2.4, 0, -12.8, 2.1, 0, -16.8, 1.7, "white")
+AddTuft(TORSO_TUFTS, 2.0, 1.5, -12.6, 1.7, 2.1, -15.8, 1.3, "white")
+AddTuft(TORSO_TUFTS, -4.6, 0, -9.6, -6.2, 0, -11.6, 1.3, "deep")
+AddTuft(TORSO_TUFTS, -4.2, 0, 12.2, -5.0, 0, 8.4, 1.5, "deep")
+AddTuft(TORSO_TUFTS, -4.4, 1.8, 10.4, -5.0, 2.2, 6.6, 1.3, "deep")
+AddTuft(TORSO_TUFTS, -4.6, 0, 7.4, -5.1, 0, 3.6, 1.3, "deep")
+
+local TORSO_ABS_Z = { 3.0, 0.8, -1.4 }
+
+-- The upper torso is sculpted in compact coordinates and stretched 1.25x above the waist,
+-- giving the longer chest of the full-body reference (distances stay conservative).
+local function TorsoZ(z)
+    if z > 4 then return 4 + (z - 4) / 1.25 end
+    return z
+end
 
 local function TorsoBase(x, y, z)
     local ay = abs(y)
-    local d = SDF.Ell(x, y, z, 0.6, 0, 6.0, 6.4, 7.9, 6.8)                      -- chest / rib cage
-    d = SDF.Smin(d, SDF.Ell(x, y, z, 0.2, 0, -2.6, 5.0, 5.9, 6.0), 3.0)        -- waist
-    d = SDF.Smin(d, SDF.Ell(x, y, z, -0.2, 0, -8.4, 5.7, 6.8, 4.6), 3.0)       -- hips
-    d = SDF.Smin(d, SDF.Ell(x, ay, z, -0.2, 6.6, 9.2, 4.2, 3.8, 3.6), 2.5)     -- shoulders
-    d = SDF.Smin(d, SDF.Ell(x, y, z, 0.4, 0, 11.6, 4.0, 4.3, 2.6), 2.0)        -- neck base
-    return d
+    local d = SDF.Ell(x, y, z, 0.4, 0, 6.6, 5.0, 7.6, 7.4)                       -- rib cage
+    d = SDF.Smin(d, SDF.Ell(x, ay, z, 3.0, 3.3, 8.6, 2.5, 3.5, 2.6), 1.6)        -- pecs
+    d = SDF.Smin(d, SDF.Ell(x, ay, z, -1.2, 5.0, 6.6, 3.6, 3.4, 5.2), 2.0)       -- lats
+    d = SDF.Smin(d, SDF.Ell(x, ay, z, -0.2, 7.3, 10.6, 3.4, 3.2, 3.0), 2.4)      -- shoulder caps
+    d = SDF.Smin(d, SDF.Ell(x, y, z, -0.6, 0, 12.4, 3.8, 5.0, 2.7), 2.4)         -- trapezius
+    d = SDF.Smin(d, SDF.Ell(x, y, z, 0.3, 0, 13.6, 3.4, 3.8, 2.2), 1.8)          -- neck base
+    d = SDF.Smin(d, SDF.Ell(x, y, z, 0.4, 0, -2.6, 4.2, 4.9, 6.2), 3.0)          -- abdomen
+    d = SDF.Smin(d, SDF.Ell(x, ay, z, 0.0, 4.0, -3.2, 3.0, 1.7, 4.2), 2.2)       -- obliques
+    for i = 1, #TORSO_ABS_Z do
+        d = SDF.Smin(d, SDF.Ell(x, ay, z, 4.05, 1.25, TORSO_ABS_Z[i], 0.8, 1.15, 1.0), 0.8)
+    end
+    d = SDF.Smin(d, SDF.Ell(x, y, z, -0.2, 0, -8.8, 4.9, 6.6, 4.6), 3.0)         -- pelvis
+    d = SDF.Smin(d, SDF.Ell(x, ay, z, -3.2, 2.7, -10.0, 2.9, 3.2, 3.2), 2.0)     -- glutes
+    d = SDF.Smin(d, SDF.Ell(x, y, z, 2.0, 0, -11.8, 2.4, 2.8, 2.4), 1.8)         -- groin
+    d = SDF.Smin(d, SDF.Ell(x, ay, z, -0.2, 4.6, -10.4, 3.2, 2.6, 3.2), 2.0)     -- hip joints
+    return SDF.Smax(d, -SDF.Ell(x, y, z, 4.45, 0, -4.4, 0.35, 0.28, 0.42), 0.2) -- navel
 end
 
-local function TorsoSDF(x, y, z)
-    return SDF.AddTufts(TorsoBase(x, y, z), TorsoTufts, x, abs(y), z, 0.8)
-end
+-- White front blaze half-width by height (throat -> chest -> belly -> groin), from the reference
+local TORSO_WHITE = { { -15, 2.6 }, { -12, 3.8 }, { -9, 4.4 }, { -6, 4.4 }, { -3, 4.3 }, { 0, 4.5 }, { 3, 5.0 }, { 6, 6.4 }, { 9, 6.6 }, { 12, 4.9 }, { 13.6, 3.4 }, { 16, 2.6 } }
 
-local function TorsoColor(x, y, z, nx, ny, nz)
+local function TorsoMarkings(x, y, z, nx, ny, nz)
     local ay = abs(y)
-    local base = TorsoBase(x, y, z)
-    local tuft, td = SDF.NearestTuft(TorsoTufts, x, ay, z)
-    if tuft and td < base then
-        local t = SDF.ConeT(tuft, x, ay, z)
-        if tuft.tag == "white" then return Mix(PAL.white, PAL.whiteSh, t * 0.30) end
-        if tuft.tag == "cyan" then return Mix(PAL.furCyan, PAL.furSky, t * 0.8) end
-        return Mix(PAL.furDeep, PAL.furCyan, t)
+    local halfW = Curve(TORSO_WHITE, z) + 0.35 * sin(z * 2.9) + 0.22 * sin(z * 6.1 + 1.3)
+    local frontX = (z < -9) and -1.6 or 0.9
+    if x > frontX and ay < halfW then
+        return Mix(WhiteFur(nx, ny, nz), PAL.whiteSh, Smooth(halfW - 0.6, halfW, ay) * 0.22)
     end
-    -- White chest & belly blaze
-    local halfW = (z > 2) and (4.6 + (z - 2) * 0.12) or max(2.4, 4.6 + (z - 2) * 0.22)
-    if x > 1.2 and ay < halfW and z > -9.5 then
-        return Mix(PAL.white, PAL.furCyan, Smooth(halfW - 0.9, halfW, ay))
-    end
-    local c = Mix(PAL.furDeep, PAL.furCyan, Clamp01((x + 5.5) / 6.0))
-    return Mix(c, PAL.furSky, Clamp01((z - 6) / 8) * 0.25)
+    return CyanFur(nx, ny, nz)
 end
 
-local function BuildTorso()
-    local buf = {}
-    SDF.Mesh(buf, TorsoSDF, TorsoColor, 0.3, 0, 1.0, 80, 72, 17, "z", 0.05, 1.2)
+function BODY.Torso()
+    local P = NewPart()
+    local f = SDFPart(TorsoBase, TORSO_TUFTS, true, 1.0)
+    local colorFn = PartColor(TorsoBase, TORSO_TUFTS, true, TorsoMarkings)
+    SDF.Mesh(P.fur, function(x, y, z) return f(x, y, TorsoZ(z)) end,
+        function(x, y, z, nx, ny, nz) return colorFn(x, y, TorsoZ(z), nx, ny, nz) end,
+        0.4, 0, 1.4, 84, 84, 23, "z", 0.05, 0.75, 10, 9)
+    return CompilePart(P)
+end
 
-    -- Layered fluffy white chest fur locks flowing downward (staggered rows)
-    local rowsDef = {
-        { z = 12.2, ys = { -4.9, -3.3, -1.65, 0, 1.65, 3.3, 4.9 }, w = 1.15, len = 3.8 },
-        { z = 10.6, ys = { -4.1, -2.45, -0.8, 0.8, 2.45, 4.1 }, w = 1.15, len = 3.9 },
-        { z = 8.9,  ys = { -4.4, -2.9, -1.45, 0, 1.45, 2.9, 4.4 }, w = 1.10, len = 3.6 },
-        { z = 7.2,  ys = { -3.5, -2.1, -0.7, 0.7, 2.1, 3.5 }, w = 1.05, len = 3.4 },
-        { z = 5.5,  ys = { -2.6, -1.3, 0, 1.3, 2.6 }, w = 1.00, len = 3.1 },
-        { z = 3.9,  ys = { -1.6, 0, 1.6 }, w = 0.95, len = 2.8 },
+-- ----------------------------------------------------------------------------
+-- NECK: thick column, white throat with fluffy ruff, turquoise sides & nape
+-- ----------------------------------------------------------------------------
+local NECK_TUFTS = {}
+for _, y in ipairs({ 0, 1.4, 2.6 }) do
+    AddTuft(NECK_TUFTS, 3.4, y, 5.6, 4.7, y * 1.1, 1.2, 1.3, "white")
+end
+AddTuft(NECK_TUFTS, 0.8, 3.5, 5.2, 1.0, 5.6, 1.6, 1.4, "cyan")
+AddTuft(NECK_TUFTS, -1.6, 3.2, 5.6, -2.2, 5.2, 2.0, 1.35, "deep")
+AddTuft(NECK_TUFTS, -3.2, 0, 6.2, -4.6, 0, 2.6, 1.4, "deep")
+local NECK_COL = SDF.Cone(0.3, 0, -0.8, 0.9, 0, 9.6, 4.3, 3.5)
+
+local function NeckBase(x, y, z)
+    local d = SDF.ConeD(NECK_COL, x, y, z)
+    return SDF.Smin(d, SDF.Ell(x, y, z, 2.4, 0, 3.6, 2.2, 3.0, 3.8), 1.5)
+end
+
+local function NeckMarkings(x, y, z, nx, ny, nz)
+    if x > 0.9 and abs(y) < 2.9 + 0.3 * sin(z * 3.1) then return WhiteFur(nx, ny, nz) end
+    return CyanFur(nx, ny, nz)
+end
+
+function BODY.Neck()
+    local P = NewPart()
+    SDF.Mesh(P.fur, SDFPart(NeckBase, NECK_TUFTS, true, 0.7), PartColor(NeckBase, NECK_TUFTS, true, NeckMarkings),
+        0.6, 0, 4.4, 48, 40, 11, "z", 0.05, 0.9, 7, 3)
+    return CompilePart(P)
+end
+
+-- ----------------------------------------------------------------------------
+-- ARMS: turquoise upper arm with fluffy elbow tufts; forearm turns white below
+-- the elbow (jagged fur line) with a soft wrist fluff
+-- ----------------------------------------------------------------------------
+local UARM_TUFTS = {}
+AddTuft(UARM_TUFTS, -1.4, 0, -8.4, -3.1, 0, -11.3, 1.25, "cyan")
+AddTuft(UARM_TUFTS, -1.2, 1.1, -7.6, -2.6, 1.8, -10.2, 1.0, "cyan")
+local UARM_BONE = SDF.Cone(0, 0, -0.5, 0, 0, -11.0, 2.65, 1.95)
+
+local function UArmBase(x, y, z)
+    local d = SDF.ConeD(UARM_BONE, x, y, z)
+    d = SDF.Smin(d, SDF.Ell(x, y, z, 0.2, 0, -2.6, 2.7, 2.8, 3.0), 2.5)          -- deltoid
+    d = SDF.Smin(d, SDF.Ell(x, y, z, 0.8, 0, -6.0, 2.2, 2.2, 3.2), 2.5)          -- biceps
+    return SDF.Smin(d, SDF.Ell(x, y, z, -0.6, 0, -5.6, 2.2, 2.3, 3.4), 2.5)      -- triceps
+end
+
+function BODY.UpperArm()
+    local P = NewPart()
+    SDF.Mesh(P.fur, SDFPart(UArmBase, UARM_TUFTS, true, 0.6),
+        PartColor(UArmBase, UARM_TUFTS, true, function(x, y, z, nx, ny, nz) return CyanFur(nx, ny, nz) end),
+        0, 0, -5.9, 40, 44, 10.5, "z", 0.05, 0.8, 5, 3)
+    return CompilePart(P)
+end
+
+local FARM_TUFTS = {}
+AddTuft(FARM_TUFTS, 0.2, 1.4, -8.5, 0.2, 2.2, -10.4, 0.8, "white")
+AddTuft(FARM_TUFTS, -1.2, 0, -8.7, -1.9, 0, -10.5, 0.8, "white")
+
+local FARM_BONE = SDF.Cone(0, 0, -0.5, 0, 0, -9.8, 2.0, 1.6)
+
+local function FArmBase(x, y, z)
+    local d = SDF.ConeD(FARM_BONE, x, y, z)
+    return SDF.Smin(d, SDF.Ell(x, y, z, 0.35, 0, -3.0, 2.1, 2.1, 3.0), 2.5)      -- forearm muscle
+end
+
+local function FArmMarkings(x, y, z, nx, ny, nz)
+    local zb = -1.3 + 0.50 * sin(atan2(y, x) * 5)
+    return Mix(WhiteFur(nx, ny, nz), CyanFur(nx, ny, nz), Smooth(zb - 0.3, zb + 0.3, z))
+end
+
+function BODY.ForeArm()
+    local P = NewPart()
+    SDF.Mesh(P.fur, SDFPart(FArmBase, FARM_TUFTS, true, 0.5), PartColor(FArmBase, FARM_TUFTS, true, FArmMarkings),
+        0, 0, -5.2, 36, 44, 9.5, "z", 0.05, 0.7, 4, 3)
+    return CompilePart(P)
+end
+
+-- ----------------------------------------------------------------------------
+-- HANDS: white paw-hands — palm, three fingers & a thumb, navy trilobed palm pad,
+-- fingertip pads & curved navy claws. Fingers along +X, palm faces -Z.
+--   ts = which side (+Y / -Y) the thumb is on (mirrored for the two hands)
+-- ----------------------------------------------------------------------------
+local function PalmBase(x, y, z)
+    local d = SDF.Ell(x, y, z, 2.0, 0, 0, 2.35, 2.25, 1.15)
+    d = SDF.Smin(d, SDF.Ell(x, y, z, 0.2, 0, 0.1, 1.55, 1.75, 1.25), 1.0)
+    return SDF.Smin(d, SDF.Ell(x, y, z, 3.6, 0, 0.05, 0.9, 2.15, 0.95), 0.8)
+end
+
+function BODY.Hand(ts)
+    local P = NewPart()
+    SDF.Mesh(P.fur, PalmBase, function(x, y, z, nx, ny, nz)
+        return (nz < -0.45) and Mix(PAL.white, PAL.whiteSh, 0.30) or WhiteFur(nx, ny, nz)
+    end, 1.8, 0, 0, 36, 26, 6, "x", 0.04, 0.6, 3, 2)
+
+    local digits = {
+        { b = { 3.55, ts * 1.45, -0.05 }, len = 1.00, r = 0.64 },
+        { b = { 3.70, 0.00, 0.00 },       len = 1.10, r = 0.68 },
+        { b = { 3.55, -ts * 1.45, -0.05 }, len = 0.88, r = 0.62 },
+        { b = { 1.50, ts * 1.85, -0.35 }, len = 0.86, r = 0.70, thumb = true },
     }
-    for ri, row in ipairs(rowsDef) do
-        for _, y in ipairs(row.ys) do
-            local dx, dy, dz = Norm3(1, y * 0.05, 0)
-            local r = SDF.Cast(TorsoSDF, 0.3, y, row.z, dx, 0, 0, 14)
-            local sx = 0.3 + r
-            local spread = y * 0.10
-            local h = sin(ri * 12.9898 + y * 78.233) * 43758.5453
-            h = h - floor(h)                                         -- deterministic 0..1 jitter
-            local wob = (h - 0.5) * 0.9
-            local len = row.len * (0.80 + h * 0.40)
-            Lock(buf, {
-                { sx - 0.50, y, row.z + 0.4 },
-                { sx + 0.25, y + spread * 0.6 + wob * 0.4, row.z - len * 0.45 },
-                { sx + 0.10, y + spread + wob, row.z - len },
-            }, row.w * (0.9 + h * 0.2), 0.40, { 1, 0, 0 }, PAL.white, PAL.white, PAL.white, 0.03, 4, 8, 1.5, { 2.2, 0, 0.4 })
+    for _, d in ipairs(digits) do
+        local b = d.b
+        local m, t
+        if d.thumb then
+            m = { b[1] + 1.15, b[2] + ts * 0.75, b[3] - 0.50 }
+            t = { b[1] + 2.25, b[2] + ts * 1.05, b[3] - 1.00 }
+        else
+            m = { b[1] + 1.7 * d.len, b[2] * 1.06, b[3] - 0.35 }
+            t = { b[1] + 3.0 * d.len, b[2] * 1.10, b[3] - 0.95 }
+        end
+        Lock(P.fur, { b, m, t }, d.r, d.r * 0.92, { 0, 0, 1 }, PAL.white, PAL.white, PAL.white, 0.05, 4, 10, 6)
+        local dx, dy, dz = Norm3(t[1] - m[1], t[2] - m[2], t[3] - m[3])
+        -- fingertip pad (palm side)
+        Ellipsoid(P.plain, t[1] - dx * 0.35, t[2] - dy * 0.35, t[3] - 0.42, 0.58, 0.46, 0.28, 10, 8, PAL.pad, 0.45)
+        -- curved navy claw growing from the top of the fingertip
+        Lock(P.plain, {
+            { t[1] + dx * 0.15, t[2] + dy * 0.15, t[3] + 0.30 },
+            { t[1] + dx * 0.75, t[2] + dy * 0.75, t[3] + 0.06 },
+            { t[1] + dx * 1.20, t[2] + dy * 1.20, t[3] - 0.45 },
+        }, 0.27, 0.22, { 0, 0, 1 }, PAL.claw, PAL.claw, PAL.clawHi, 0.6, 3, 8, 1.3)
+    end
+    -- trilobed palm pad
+    Ellipsoid(P.plain, 2.55, ts * 0.85, -1.00, 0.92, 0.85, 0.32, 12, 8, PAL.pad, 0.45)
+    Ellipsoid(P.plain, 2.55, -ts * 0.85, -1.00, 0.92, 0.85, 0.32, 12, 8, PAL.pad, 0.45)
+    Ellipsoid(P.plain, 1.50, 0, -1.02, 0.95, 1.05, 0.32, 12, 8, PAL.pad, 0.45)
+    return CompilePart(P)
+end
+
+-- ----------------------------------------------------------------------------
+-- LEGS: thick turquoise thighs with white inner-thigh fur & long white fluff,
+-- calves, metatarsus, and big white four-toed feet with navy soles & claws
+-- ----------------------------------------------------------------------------
+function BODY.Thigh(s)
+    local tufts = {}
+    AddTuft(tufts, -3.0, 0, -5.2, -4.2, 0, -8.8, 1.4, "deep")
+    AddTuft(tufts, -2.6, s * 1.8, -7.8, -3.5, s * 2.4, -10.8, 1.2, "cyan")
+    AddTuft(tufts, 0.0, s * 3.3, -2.8, -0.3, s * 4.3, -6.4, 1.3, "cyan")
+    AddTuft(tufts, 0.6, -s * 3.0, -3.2, 0.4, -s * 3.6, -11.0, 1.6, "white")
+    AddTuft(tufts, -0.8, -s * 3.0, -4.0, -1.0, -s * 3.5, -10.2, 1.4, "white")
+    local bone = SDF.Cone(0, 0, -0.6, 0.5, 0, -12.2, 3.4, 2.45)
+    local function base(x, y, z)
+        local d = SDF.ConeD(bone, x, y, z)
+        d = SDF.Smin(d, SDF.Ell(x, y, z, 1.0, 0, -4.8, 3.6, 3.5, 5.0), 3.0)      -- quadriceps
+        d = SDF.Smin(d, SDF.Ell(x, y, z, -1.0, 0, -5.4, 3.4, 3.4, 5.0), 3.0)     -- hamstring
+        return SDF.Smin(d, SDF.Ell(x, y, z, 0, s * 0.5, -4.4, 3.0, 3.1, 4.6), 3.0) -- outer thigh
+    end
+    local function markings(x, y, z, nx, ny, nz)
+        if -y * s > 1.5 + 0.35 * sin(z * 2.5) and x < 2.2 + 0.4 * sin(z * 1.7) and z > -9.0 + 0.6 * sin(x * 2.0) then
+            return WhiteFur(nx, ny, nz)
+        end
+        return CyanFur(nx, ny, nz)
+    end
+    local P = NewPart()
+    SDF.Mesh(P.fur, SDFPart(base, tufts, false, 0.7), PartColor(base, tufts, false, markings),
+        0.2, 0, -6.2, 48, 48, 12, "z", 0.05, 0.9, 6, 4)
+    return CompilePart(P)
+end
+
+local SHIN_TUFTS = {}
+AddTuft(SHIN_TUFTS, -2.5, 0, -2.6, -3.5, 0, -5.4, 1.1, "deep")
+local SHIN_BONE = SDF.Cone(0.3, 0, -0.4, 0, 0, -9.2, 2.45, 2.05)
+
+local function ShinBase(x, y, z)
+    local d = SDF.ConeD(SHIN_BONE, x, y, z)
+    return SDF.Smin(d, SDF.Ell(x, y, z, -1.0, 0, -3.2, 2.4, 2.3, 3.4), 2.5)      -- calf
+end
+
+function BODY.Shin()
+    local P = NewPart()
+    SDF.Mesh(P.fur, SDFPart(ShinBase, SHIN_TUFTS, true, 0.6),
+        PartColor(ShinBase, SHIN_TUFTS, true, function(x, y, z, nx, ny, nz) return CyanFur(nx, ny, nz) end),
+        0, 0, -4.8, 36, 40, 9, "z", 0.05, 0.8, 4, 3)
+    return CompilePart(P)
+end
+
+local HOCK_TUFTS = {}
+AddTuft(HOCK_TUFTS, -1.6, 0, -0.4, -2.4, 0, -2.4, 0.9, "deep")
+local HOCK_BONE = SDF.Cone(0, 0, -0.3, 0.3, 0, -7.0, 2.05, 1.95)
+
+local function HockBase(x, y, z)
+    return SDF.ConeD(HOCK_BONE, x, y, z)
+end
+
+function BODY.Hock()
+    local P = NewPart()
+    SDF.Mesh(P.fur, SDFPart(HockBase, HOCK_TUFTS, true, 0.5),
+        PartColor(HockBase, HOCK_TUFTS, true, function(x, y, z, nx, ny, nz) return CyanFur(nx, ny, nz) end),
+        0.2, 0, -3.7, 32, 32, 7, "z", 0.05, 0.7, 3, 2)
+    return CompilePart(P)
+end
+
+-- Foot: origin at the ankle, toes along +X, flat sole at z = -3.3
+local FOOT_TOES = { { 4.9, 1.2, -2.0, 2.0, 1.2, 1.35 }, { 4.2, 3.05, -2.25, 1.75, 1.0, 1.1 } }
+
+local function FootBase(x, y, z)
+    local ay = abs(y)
+    local d = SDF.Ell(x, y, z, 1.5, 0, -1.6, 3.5, 3.0, 1.8)                      -- foot body
+    d = SDF.Smin(d, SDF.Ell(x, y, z, -1.3, 0, -1.9, 1.9, 2.2, 1.45), 1.2)        -- heel
+    d = SDF.Smin(d, SDF.Ell(x, y, z, 0, 0, -0.2, 1.8, 1.95, 1.6), 1.2)           -- ankle
+    for i = 1, #FOOT_TOES do
+        local t = FOOT_TOES[i]
+        d = SDF.Smin(d, SDF.Ell(x, ay, z, t[1], t[2], t[3], t[4], t[5], t[6]), 0.35)
+    end
+    return SDF.Smax(d, -3.3 - z, 0.3)                                            -- flat sole
+end
+
+local function FootColor(x, y, z, nx, ny, nz)
+    if nz < -0.72 then return PAL.pad, 0.25 end
+    local jag = 0.45 * sin(y * 3.1) + 0.25 * sin(y * 7.3 + 1.1)
+    local cyan = Smooth(1.0 + jag, 0.6 + jag, x) * Smooth(-2.5 + jag * 0.5, -2.0 + jag * 0.5, z)
+    return Mix(WhiteFur(nx, ny, nz), CyanFur(nx, ny, nz), cyan)
+end
+
+function BODY.Foot()
+    local P = NewPart()
+    SDF.Mesh(P.fur, FootBase, FootColor, 1.8, 0, -1.7, 48, 36, 9, "x", 0.05, 0.6, 5, 3)
+    for i = 1, #FOOT_TOES do
+        local t = FOOT_TOES[i]
+        local tipX = t[1] + t[4] * 0.92
+        for _, s in ipairs({ 1, -1 }) do
+            local y = s * t[2]
+            Lock(P.plain, {
+                { tipX - 0.35, y, t[3] + 0.20 },
+                { tipX + 0.40, y, t[3] - 0.45 },
+                { tipX + 0.62, y, -3.22 },
+            }, 0.36, 0.30, { 0, 0, 1 }, PAL.claw, PAL.claw, PAL.clawHi, 0.6, 3, 8, 1.3)
         end
     end
-    -- Turquoise collar locks sweeping off the shoulders
-    for _, s in ipairs({ 1, -1 }) do
-        for _, d in ipairs({ { 2.2, 5.6, 12.0, 8.6 }, { 0.4, 6.6, 11.6, 9.6 }, { -1.8, 6.4, 11.2, 9.2 }, { 1.4, 8.2, 10.4, 7.6 }, { -0.8, 8.6, 9.8, 7.2 }, { -3.4, 5.4, 11.4, 9.0 } }) do
-            Lock(buf, {
-                { d[1], s * d[2], d[3] },
-                { d[1] + 0.2, s * (d[2] + 1.8), d[3] - 1.2 },
-                { d[1] + 0.1, s * (d[2] + 3.0), d[4] - 1.0 },
-            }, 1.50, 0.60, { 1, 0, 0 }, PAL.furCyan, PAL.furCyan, PAL.furSky, 0.05, 4, 8, 1.35)
+    return CompilePart(P)
+end
+
+-- ----------------------------------------------------------------------------
+-- TAIL: five plush segments forming one big brush — cyan base, white tip and a
+-- white underside fringe, layered fur tufts flowing toward the tip
+-- ----------------------------------------------------------------------------
+local TAIL_R   = { { 0, 2.4 }, { 3, 3.3 }, { 7, 4.4 }, { 11, 5.0 }, { 15, 5.2 }, { 19, 4.7 }, { 23, 3.4 }, { 26, 1.6 }, { 27.4, 0.2 } }
+local TAIL_LEN = 27.4
+
+function BODY.TailSeg(k)
+    local step = M.SKEL.TAIL_STEP
+    local s0 = (k - 1) * step
+    local s1 = min(TAIL_LEN, k * step + ((k < 5) and 1.6 or 0))
+    local sa = max(0, s0 - 0.8)
+
+    local cones = {}
+    local n = max(2, floor((s1 - sa) / 1.6 + 0.5))
+    for i = 0, n - 1 do
+        local a = sa + (s1 - sa) * (i / n)
+        local b = sa + (s1 - sa) * ((i + 1) / n)
+        cones[#cones + 1] = SDF.Cone(-(a - s0), 0, 0, -(b - s0), 0, 0, max(0.15, Curve(TAIL_R, a) * 0.80), max(0.12, Curve(TAIL_R, b) * 0.80))
+    end
+
+    local tufts = {}
+    for row = 0, 2 do
+        local sb = s0 + 0.5 + row * 1.8
+        if sb < TAIL_LEN - 1.0 then
+            local rb = Curve(TAIL_R, sb)
+            local st = min(TAIL_LEN, sb + 4.2)
+            local rt = Curve(TAIL_R, st)
+            for j = 0, 7 do
+                local a = (j / 8) * pi * 2 + k * 0.45 + row * 0.39
+                local a2 = a + 0.20
+                local out = 1.06 + 0.10 * Hash(k * 31 + row * 7 + j, 3)
+                AddTuft(tufts, -(sb - s0), cos(a) * rb * 0.55, sin(a) * rb * 0.55,
+                    -(st - s0), cos(a2) * rt * out, sin(a2) * rt * out, 0.27 * rb + 0.40, "tail")
+            end
         end
     end
-    return Compile(buf)
-end
 
--- Tapered limb with soft fur clumping; z runs 0 -> -10
-local function BuildLimb(colTop, colBot, rTop, rMid, rBot, fluff)
-    local buf = {}
-    local prof = {
-        { 0.0, rTop * 0.92, 0.0 }, { -2.2, rTop, 0.1 }, { -5.5, rMid, 0.45 }, { -8.6, rBot * 1.05, 0.9 }, { -10.0, rBot * 0.85, 1.0 },
-    }
-    local rings = {}
-    for i, p in ipairs(prof) do
-        local col = Mix(colTop, colBot, p[3])
-        local z = p[1]
-        rings[i] = {
-            c = { 0, 0, z }, u = { 1, 0, 0 }, v = { 0, 1, 0 }, ru = p[2], rv = p[2] * 0.96,
-            deform = function(ca, sa, ou, ov)
-                local a = math.atan2(sa, ca)
-                local k = 1 + (fluff or 0.06) * sin(a * 6 + z * 0.9) * ((i > 1 and i < #prof) and 1 or 0.3)
-                return ou * k, ov * k
-            end,
-            col = col,
-        }
-    end
-    Loft(buf, rings, 18, true, true, 0.05, 255)
-    return Compile(buf)
-end
-
-local function PawSDF(x, y, z)
-    local d = SDF.Ell(x, y, z, 1.5, 0, 1.3, 3.3, 2.7, 1.5)
-    for _, t in ipairs({ { 3.9, -1.85, 0.88 }, { 4.6, -0.64, 0.96 }, { 4.6, 0.64, 0.96 }, { 3.9, 1.85, 0.88 } }) do
-        d = SDF.Smin(d, SDF.Ell(x, y, z, t[1], t[2], 1.05, 1.42, t[3], 1.02), 0.45)
-    end
-    return d
-end
-
-local function BuildPaw()
-    local buf = {}
-    SDF.Mesh(buf, PawSDF, function(x, y, z, nx, ny, nz)
-        if nz < -0.55 then return PAL.pawPad, 0.15 end
-        return PAL.white
-    end, 2.0, 0, 1.2, 40, 30, 7, "x", 0.04, 0.5)
-    return Compile(buf)
-end
-
--- Plush tail segment along -X with fur clumping
-local function BuildTailSeg(colA, colB, rA, rB, tipTaper)
-    local buf = {}
-    local prof = tipTaper
-        and { { 0.5, rA * 0.95, 0 }, { -1.4, rA * 1.02, 0.25 }, { -3.4, rA * 0.82, 0.55 }, { -5.0, rA * 0.45, 0.85 }, { -5.9, rB, 1 } }
-        or  { { 0.5, rA * 0.92, 0 }, { -1.4, rA + (rB - rA) * 0.4, 0.3 }, { -3.6, rA + (rB - rA) * 0.8, 0.65 }, { -5.8, rB, 1 } }
-    local rings = {}
-    for i, p in ipairs(prof) do
-        local x = p[1]
-        rings[i] = {
-            c = { x, 0, 0 }, u = { 0, 1, 0 }, v = { 0, 0, 1 }, ru = p[2], rv = p[2],
-            deform = function(ca, sa, ou, ov)
-                local a = math.atan2(sa, ca)
-                local k = 1 + 0.10 * sin(a * 7 + x * 1.3)
-                return ou * k, ov * k
-            end,
-            col = Mix(colA, colB, p[3]),
-        }
-    end
-    Loft(buf, rings, 18, true, true, 0.06, 255)
-    return Compile(buf)
-end
-
-local function BuildNeck()
-    local buf = {}
-    local rings = {}
-    local prof = { { 0, 3.6 }, { -2.5, 3.75 }, { -5.5, 3.95 }, { -8.6, 4.4 }, { -10.0, 4.0 } }
-    for i, p in ipairs(prof) do
-        local z = p[1]
-        rings[i] = {
-            c = { 0, 0, z }, u = { 1, 0, 0 }, v = { 0, 1, 0 }, ru = p[2], rv = p[2] * 1.04,
-            deform = function(ca, sa, ou, ov)
-                local k = 1 + 0.07 * sin(math.atan2(sa, ca) * 7 + z)
-                return ou * k, ov * k
-            end,
-            col = function(ca, sa)
-                if ca > 0.20 then return Mix(PAL.furCyan, PAL.white, Smooth(0.20, 0.50, ca)) end
-                return Mix(PAL.furCyan, PAL.furDeep, Clamp01(-ca) * 0.5)
-            end,
-        }
-    end
-    Loft(buf, rings, 20, true, true, 0.05, 255)
-    -- Fluffy neck ruff: white down the throat, turquoise around the sides & back
-    for i = 0, 13 do
-        local a = (i / 14) * pi * 2
-        local ca, sa = cos(a), sin(a)
-        for _, z in ipairs({ -2.6, -5.6 }) do
-            local r0 = 3.6
-            local col = (ca > 0.25) and PAL.white or ((ca > -0.2) and PAL.furSky or PAL.furCyan)
-            local colTip = (ca > 0.25) and PAL.white or PAL.furSky
-            Lock(buf, {
-                { ca * r0 * 0.8, sa * r0 * 0.8, z + 0.6 },
-                { ca * (r0 + 1.0), sa * (r0 + 1.0), z - 1.4 },
-                { ca * (r0 + 1.5), sa * (r0 + 1.6), z - 3.4 },
-            }, 1.25, 0.45, { ca, sa, 0 }, col, col, colTip, 0.04, 3, 8, 1.5)
+    local function base(x, y, z)
+        local d = SDF.ConeD(cones[1], x, y, z)
+        for i = 2, #cones do
+            d = SDF.Smin(d, SDF.ConeD(cones[i], x, y, z), 1.2)
         end
+        return d
     end
-    return Compile(buf)
+
+    local function color(x, y, z, nx, ny, nz)
+        local s = s0 - x
+        local r = max(0.3, Curve(TAIL_R, s))
+        local a = atan2(z, y)
+        local whiteTip = s > 15.8 + 1.4 * sin(a * 3 + s * 0.7)
+        local whiteUnder = (z < -0.42 * r) and (s > 9.0 + 1.0 * sin(s * 2.1 + a))
+        if whiteTip or whiteUnder then
+            return WhiteFur(nx, ny, nz)
+        end
+        local c = Mix(PAL.furDeep, PAL.furCyan, Clamp01(0.45 + 0.30 * (z / r + 1) + nx * 0.1))
+        if s > 13 then c = Mix(c, PAL.furSky, Clamp01((s - 13) / 4) * 0.25) end
+        return c
+    end
+
+    local P = NewPart()
+    SDF.Mesh(P.fur, SDFPart(base, tufts, false, 0.5), color, -step * 0.5, 0, 0, 52, 44, 14, "x", 0.05, 0.8, 8, 3)
+    return CompilePart(P)
 end
 
-local function BuildBelly()
-    local buf = {}
-    Ellipsoid(buf, 0, 0, 0, 5.6, 5.8, 5.8, 18, 14, function(_, _, z)
+-- ----------------------------------------------------------------------------
+-- EXTRAS: belly bulge, MCPD K-9 vest & drop-leg holster (fitted to the new torso)
+-- ----------------------------------------------------------------------------
+function BODY.Belly()
+    local P = NewPart()
+    Ellipsoid(P.fur, 0, 0, 0, 5.6, 5.8, 5.8, 20, 16, function(_, _, z)
         return (z < -1.5) and PAL.whiteSh or PAL.white
-    end, 0.04)
-    return Compile(buf)
+    end, 0.04, 8, 4)
+    return CompilePart(P)
 end
 
-local function BuildVest()
-    local buf = {}
+function BODY.Vest()
+    local P = NewPart()
     local rings = {}
-    for i, p in ipairs({ { -4.2, 6.2, 7.2, PAL.vest }, { 1.5, 7.0, 8.0, PAL.vest }, { 6.6, 8.0, 8.9, PAL.vest }, { 9.4, 7.0, 7.6, PAL.vestStrap } }) do
-        rings[i] = { c = { 0.5, 0, p[1] }, u = { 1, 0, 0 }, v = { 0, 1, 0 }, ru = p[2], rv = p[3], col = p[4] }
+    for i, p in ipairs({ { -6.0, 5.3, 6.5 }, { -1.0, 5.0, 6.3 }, { 4.0, 6.5, 7.9 }, { 9.8, 7.0, 8.2 }, { 13.3, 5.7, 7.3 } }) do
+        rings[i] = { c = { 0.4, 0, p[1] }, u = { 1, 0, 0 }, v = { 0, 1, 0 }, ru = p[2], rv = p[3], col = (i == 5) and PAL.vestStrap or PAL.vest }
     end
-    Loft(buf, rings, 20, true, true, 0.14, 255)
+    Loft(P.plain, rings, 24, true, true, 0.14, 255)
     for _, s in ipairs({ 1, -1 }) do
-        Lock(buf, { { 3.4, s * 4.9, 8.6 }, { 0.4, s * 5.3, 12.4 }, { -3.2, s * 4.9, 8.6 } }, 1.45, 0.65, { 0, 1, 0 }, PAL.vestStrap, PAL.vestStrap, PAL.vestStrap, 0.12, 4, 8, 50)
+        Lock(P.plain, { { 3.6, s * 5.2, 12.0 }, { 0.4, s * 5.6, 17.4 }, { -3.6, s * 5.2, 12.0 } }, 1.45, 0.65, { 0, 1, 0 }, PAL.vestStrap, PAL.vestStrap, PAL.vestStrap, 0.12, 4, 8, 50)
     end
-    Ellipsoid(buf, 8.15, 3.6, 4.8, 0.48, 1.32, 1.62, 12, 10, PAL.gold, 0.62)
-    return Compile(buf)
+    Ellipsoid(P.plain, 7.25, 3.4, 6.8, 0.48, 1.32, 1.62, 12, 10, PAL.gold, 0.62)
+    return CompilePart(P)
 end
 
-local function BuildHolster()
-    local buf = {}
-    Loft(buf, {
-        { c = { 0, 0, 1.2 }, u = { 1, 0, 0 }, v = { 0, 1, 0 }, ru = 4.4, rv = 4.4, col = PAL.vestStrap },
-        { c = { 0, 0, -1.2 }, u = { 1, 0, 0 }, v = { 0, 1, 0 }, ru = 4.3, rv = 4.3, col = PAL.vestStrap },
-    }, 14, true, true, 0.12, 255)
-    Ellipsoid(buf, 0.4, -4.7, -0.5, 2.1, 1.35, 3.6, 12, 10, PAL.holster, 0.18)
-    Lock(buf, { { 0.4, -4.8, 2.2 }, { -1.4, -4.9, 4.4 }, { -2.6, -4.9, 5.2 } }, 1.0, 0.65, { 0, 1, 0 }, PAL.gunMetal, PAL.holster, PAL.gunMetal, 0.25, 3, 8, 50)
-    return Compile(buf)
+function BODY.Holster()
+    local P = NewPart()
+    Loft(P.plain, {
+        { c = { 0, 0, 1.2 }, u = { 1, 0, 0 }, v = { 0, 1, 0 }, ru = 4.6, rv = 4.6, col = PAL.vestStrap },
+        { c = { 0, 0, -1.2 }, u = { 1, 0, 0 }, v = { 0, 1, 0 }, ru = 4.5, rv = 4.5, col = PAL.vestStrap },
+    }, 16, true, true, 0.12, 255)
+    Ellipsoid(P.plain, 0.4, -4.9, -0.5, 2.1, 1.35, 3.6, 12, 10, PAL.holster, 0.18)
+    Lock(P.plain, { { 0.4, -5.0, 2.2 }, { -1.4, -5.1, 4.4 }, { -2.6, -5.1, 5.2 } }, 1.0, 0.65, { 0, 1, 0 }, PAL.gunMetal, PAL.holster, PAL.gunMetal, 0.25, 3, 8, 50)
+    return CompilePart(P)
 end
 
 -- ============================================================================
--- BUILD EVERYTHING (once per client)
+-- BUILD EVERYTHING (once per client; safe to run inside a coroutine)
 -- ============================================================================
+M.HAND_THUMB_L = -1
+M.HAND_THUMB_R = 1
+
 function M.Build()
     local frame, lens = BuildGlasses()
-    return {
+    local meshes = {
         Head       = BuildHead(),
         EyesOpen   = BuildEyesOpen(),
         EyesClosed = BuildEyesClosed(),
@@ -1223,19 +1604,23 @@ function M.Build()
         EarR       = BuildEar(-1),
         GlassFrame = frame,
         GlassLens  = lens,
-        Torso      = BuildTorso(),
-        Neck       = BuildNeck(),
-        UpperArm   = BuildLimb(PAL.furCyan, PAL.furCyan, 2.75, 2.45, 2.15, 0.07),
-        ForeArm    = BuildLimb(PAL.furCyan, PAL.white, 2.15, 1.95, 1.75, 0.06),
-        Thigh      = BuildLimb(PAL.furCyan, PAL.furCyan, 3.85, 3.35, 2.55, 0.07),
-        Shin       = BuildLimb(PAL.furCyan, PAL.white, 2.55, 2.15, 1.75, 0.06),
-        Hock       = BuildLimb(PAL.white, PAL.white, 1.75, 1.55, 1.45, 0.04),
-        Paw        = BuildPaw(),
-        TailBase   = BuildTailSeg(PAL.furCyan, PAL.furSky, 2.8, 3.8, false),
-        TailMid    = BuildTailSeg(PAL.furSky, PAL.furCyan, 3.8, 4.2, false),
-        TailTip    = BuildTailSeg(PAL.white, PAL.white, 3.9, 0.30, true),
-        BellyBulge = BuildBelly(),
-        Vest       = BuildVest(),
-        Holster    = BuildHolster(),
+        Torso      = BODY.Torso(),
+        Neck       = BODY.Neck(),
+        UpperArm   = BODY.UpperArm(),
+        ForeArm    = BODY.ForeArm(),
+        HandL      = BODY.Hand(M.HAND_THUMB_L),
+        HandR      = BODY.Hand(M.HAND_THUMB_R),
+        ThighL     = BODY.Thigh(1),
+        ThighR     = BODY.Thigh(-1),
+        Shin       = BODY.Shin(),
+        Hock       = BODY.Hock(),
+        Foot       = BODY.Foot(),
+        BellyBulge = BODY.Belly(),
+        Vest       = BODY.Vest(),
+        Holster    = BODY.Holster(),
     }
+    for k = 1, 5 do
+        meshes["Tail" .. k] = BODY.TailSeg(k)
+    end
+    return meshes
 end

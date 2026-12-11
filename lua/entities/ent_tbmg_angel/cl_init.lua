@@ -2,21 +2,28 @@ include("shared.lua")
 
 -- ============================================================================
 -- ANGEL — CLIENT RENDERING & FLUID PROCEDURAL ANIMATION
---   The model itself is built from scratch in cl_model.lua (smooth sculpted
---   head/torso/paws, wrapped eyes & brows, lofted ears, hair, glasses, tongue,
---   limbs & tail) to match the Angel reference portrait. This file animates
---   and draws it.
+--   The model itself is built from scratch in cl_model.lua to match the Angel
+--   reference art (portrait + full body). This file builds it in the
+--   background (no freeze), animates the skeleton and draws every part.
 -- ============================================================================
 
 local SparkleMat = Material("sprites/light_glow02_add")
 
-local AngelFurMat = CreateMaterial("tbmg_angel_sculpt_opaque_v5", "UnlitGeneric", {
+-- Fur parts: vertex colors x a tiling fur-strand detail texture
+local AngelFurMat = CreateMaterial("tbmg_angel_fur_v6", "UnlitGeneric", {
     ["$basetexture"] = "color/white",
     ["$vertexcolor"] = "1",
     ["$nocull"]      = "1",
 })
 
-local AngelGlassMat = CreateMaterial("tbmg_angel_sculpt_glass_v5", "UnlitGeneric", {
+-- Eyes, nose, pads, claws, glasses frame & tongue: vertex colors only
+local AngelPlainMat = CreateMaterial("tbmg_angel_plain_v6", "UnlitGeneric", {
+    ["$basetexture"] = "color/white",
+    ["$vertexcolor"] = "1",
+    ["$nocull"]      = "1",
+})
+
+local AngelGlassMat = CreateMaterial("tbmg_angel_glass_v6", "UnlitGeneric", {
     ["$basetexture"] = "color/white",
     ["$vertexcolor"] = "1",
     ["$vertexalpha"] = "1",
@@ -30,34 +37,84 @@ surface.CreateFont("TBMG_Angel_HUDSub",   { font = "Roboto", size = 13, weight =
 
 include("cl_model.lua")
 
-local AngelModel   = TBMG_ANGEL_MODEL
-local ANGEL_MESHES = nil
-local ANGEL_FAILED = false
+local AngelModel = TBMG_ANGEL_MODEL
+local SKEL       = AngelModel.SKEL
 
--- Builds the shared Angel meshes once per client (safe: a build error never spams every frame)
-local function EnsureAngelMeshes()
-    if ANGEL_MESHES or ANGEL_FAILED then return ANGEL_MESHES end
-    local ok, res = pcall(AngelModel.Build)
-    if ok and istable(res) then
-        ANGEL_MESHES = res
-    else
-        ANGEL_FAILED = true
+-- Fur detail texture (if it is ever missing, Angel simply renders without it)
+local furPng = Material(AngelModel.FUR_TEXTURE, "noclamp smooth mips")
+if furPng and not furPng:IsError() then
+    local furTex = furPng:GetTexture("$basetexture")
+    if furTex then AngelFurMat:SetTexture("$basetexture", furTex) end
+end
+
+-- ----------------------------------------------------------------------------
+-- Background model build: the shared meshes are made inside a coroutine a few
+-- milliseconds per frame, so spawning Angel never freezes the game.
+-- ----------------------------------------------------------------------------
+local ANGEL_MESHES, ANGEL_FAILED = nil, false
+local AngelBuildCo   = nil
+local AngelLastStep  = { draw = -1, think = -1 }
+
+local function StepAngelBuild(who, budget)
+    if ANGEL_MESHES or ANGEL_FAILED then return end
+    local fn = FrameNumber()
+    if AngelLastStep[who] == fn then return end
+    AngelLastStep[who] = fn
+    if not AngelBuildCo then
+        AngelBuildCo   = coroutine.create(AngelModel.Build)
+        AngelModel._co = AngelBuildCo
+    end
+    AngelModel._deadline = SysTime() + budget
+    local ok, res = coroutine.resume(AngelBuildCo)
+    if not ok then
+        ANGEL_FAILED   = true
+        AngelModel._co = nil
         ErrorNoHalt("[Angel] Model build failed: " .. tostring(res) .. "\n")
+    elseif coroutine.status(AngelBuildCo) == "dead" then
+        AngelModel._co = nil
+        if istable(res) then ANGEL_MESHES = res else ANGEL_FAILED = true end
+    end
+end
+
+local function EnsureAngelMeshes()
+    if not ANGEL_MESHES and not ANGEL_FAILED then
+        StepAngelBuild("draw", 0.010)
     end
     return ANGEL_MESHES
 end
 
--- Draws one model part (a list of IMesh chunks) with a world transform
-local function DrawSculptMesh(list, worldPos, worldAng, scaleVec, mat)
-    if not list then return end
+-- Quietly start building as soon as any Angel exists, before it is even on screen
+local nextPrebuildCheck = 0
+hook.Add("Think", "TBMG_Angel_PrebuildModel", function()
+    if ANGEL_MESHES or ANGEL_FAILED then
+        hook.Remove("Think", "TBMG_Angel_PrebuildModel")
+        return
+    end
+    if not AngelBuildCo then
+        local now = CurTime()
+        if now < nextPrebuildCheck then return end
+        nextPrebuildCheck = now + 1
+        if #ents.FindByClass("ent_tbmg_angel*") == 0 then return end
+    end
+    StepAngelBuild("think", 0.004)
+end)
+
+-- Draws one model part (fur chunks with the fur material, plain chunks without)
+local function DrawPart(part, worldPos, worldAng, scaleVec, overrideMat)
+    if not part then return end
     local mtx = Matrix()
     mtx:Translate(worldPos)
     mtx:Rotate(worldAng)
     if scaleVec then mtx:Scale(scaleVec) end
-    render.SetMaterial(mat or AngelFurMat)
     cam.PushModelMatrix(mtx)
-        for i = 1, #list do
-            list[i]:Draw()
+        local fur, plain = part.fur, part.plain
+        if fur and fur[1] then
+            render.SetMaterial(overrideMat or AngelFurMat)
+            for i = 1, #fur do fur[i]:Draw() end
+        end
+        if plain and plain[1] then
+            render.SetMaterial(overrideMat or AngelPlainMat)
+            for i = 1, #plain do plain[i]:Draw() end
         end
     cam.PopModelMatrix()
 end
@@ -67,7 +124,7 @@ end
 -- ============================================================================
 
 function ENT:Initialize()
-    self:SetRenderBounds(Vector(-72, -72, -12), Vector(72, 72, 128))
+    self:SetRenderBounds(Vector(-80, -80, -14), Vector(80, 80, 132))
     self.RenderPos   = self:GetPos()
     self.RenderYaw   = self:GetAngles().y
     self.WalkPhase   = 0
@@ -183,29 +240,29 @@ function ENT:Draw()
     -- ========================================================================
     -- 1. TORSO & NECK
     -- ========================================================================
-    local torsoZ     = Lerp(q, Lerp(sit, 36.2, 23.8) + biBob + breath * 0.35, 22.8 + quadBound)
-    local torsoX     = Lerp(q, Lerp(sit, 0.0, -3.5), -1.0)
-    local torsoPitch = Lerp(q, Lerp(sit, 4.0 + moveAmt * 6.5, -6.0), 75.0 + spineFlex)
+    local torsoZ     = Lerp(q, Lerp(sit, SKEL.TORSO_Z, SKEL.TORSO_Z_SIT) + biBob + breath * 0.35, SKEL.TORSO_Z_QUAD + quadBound)
+    local torsoX     = Lerp(q, Lerp(sit, 0.0, SKEL.TORSO_X_SIT), SKEL.TORSO_X_QUAD)
+    local torsoPitch = Lerp(q, Lerp(sit, 4.0 + moveAmt * 6.5, SKEL.TORSO_PITCH_SIT), SKEL.TORSO_PITCH_QUAD + spineFlex)
     local torsoLocalPos = Vector(torsoX, hipSwayY, torsoZ)
     local torsoLocalAng = Angle(torsoPitch, hipYaw, lean)
 
     local torsoPos, torsoAng = LocalToWorld(torsoLocalPos, torsoLocalAng, basePos, baseAng)
     local breathSc = Vector(1 + breath * 0.015, 1 + breath * 0.018, 1)
-    DrawSculptMesh(meshes.Torso, torsoPos, torsoAng, breathSc)
+    DrawPart(meshes.Torso, torsoPos, torsoAng, breathSc)
 
     if belly > 0.06 then
         local jiggle = struggle and Vector(math.sin(now * 28) * 1.4, math.cos(now * 24) * 1.6, math.sin(now * 20) * 1.1) or Vector(0, 0, 0)
-        local bPos, bAng = LocalToWorld(Vector(4.2 + belly * 2.8, 0, -2.5) + jiggle, Angle(0, 0, 0), torsoPos, torsoAng)
-        DrawSculptMesh(meshes.BellyBulge, bPos, bAng, Vector(0.85 + belly * 0.55, 0.92 + belly * 0.52, 0.92 + belly * 0.42))
+        local bPos, bAng = LocalToWorld(Vector(SKEL.BELLY[1] + belly * 2.8, SKEL.BELLY[2], SKEL.BELLY[3]) + jiggle, Angle(0, 0, 0), torsoPos, torsoAng)
+        DrawPart(meshes.BellyBulge, bPos, bAng, Vector(0.85 + belly * 0.55, 0.92 + belly * 0.52, 0.92 + belly * 0.42))
     end
 
-    local neckBasePos, neckBaseAng = LocalToWorld(Vector(0.6, 0, 11.4), Angle(Lerp(q, -4, -52), 0, 0), torsoPos, torsoAng)
-    DrawSculptMesh(meshes.Neck, neckBasePos + neckBaseAng:Up() * 7.8, neckBaseAng, Vector(0.88, 0.92, 0.85))
+    local neckBasePos, neckBaseAng = LocalToWorld(Vector(SKEL.NECK_BASE[1], SKEL.NECK_BASE[2], SKEL.NECK_BASE[3]), Angle(Lerp(q, -4, SKEL.NECK_PITCH_QUAD), 0, 0), torsoPos, torsoAng)
+    DrawPart(meshes.Neck, neckBasePos, neckBaseAng)
 
     -- ========================================================================
     -- 2. HEAD WITH LIVE LOOK-AT, TALL CONCAVE EARS, GLASSES & EXPRESSIONS!
     -- ========================================================================
-    local headAttachPos, headAttachAng = LocalToWorld(Vector(0.8, 0, 9.2), Angle(Lerp(q, 0, -18), 0, -lean * 0.55), neckBasePos, neckBaseAng)
+    local headAttachPos, headAttachAng = LocalToWorld(Vector(SKEL.HEAD_ATTACH[1], SKEL.HEAD_ATTACH[2], SKEL.HEAD_ATTACH[3]), Angle(Lerp(q, 0, -18), 0, -lean * 0.55), neckBasePos, neckBaseAng)
 
     local lookTarget = self:GetLookTarget()
     if not IsValid(lookTarget) then lookTarget = self:GetOwnerPlayer() end
@@ -229,21 +286,23 @@ function ENT:Draw()
         idleTilt + lean * 0.35
     )
 
-    DrawSculptMesh(meshes.Head, headAttachPos, headWorldAng)
-    DrawSculptMesh(eyesClosed and meshes.EyesClosed or meshes.EyesOpen, headAttachPos, headWorldAng)
+    local hs = SKEL.HEAD_SCALE
+    local headScale = Vector(hs, hs, hs)
+    DrawPart(meshes.Head, headAttachPos, headWorldAng, headScale)
+    DrawPart(eyesClosed and meshes.EyesClosed or meshes.EyesOpen, headAttachPos, headWorldAng, headScale)
 
     local tongueAng = headWorldAng + Angle((happy and math.sin(now * 10) * 4.0 or 0) + breath * 1.4, 0, 0)
-    DrawSculptMesh(meshes.Tongue, headAttachPos, tongueAng)
+    DrawPart(meshes.Tongue, headAttachPos, tongueAng, headScale)
 
     -- Tall outward-tilted (~22°) concave wolf ears matching reference angle!
     local earPitch = Lerp(q, 0, -24) + (patting and -14 or 0) + (happy and 4 or 0)
     local earRoll  = patting and 14 or (q * 10)
-    local earLPos, earLAng = LocalToWorld(Vector(AngelModel.EAR_X,  AngelModel.EAR_Y, AngelModel.EAR_Z), Angle(earPitch + flickL, -AngelModel.EAR_YAW, -AngelModel.EAR_ROLL - earRoll - flickL * 0.5), headAttachPos, headWorldAng)
-    local earRPos, earRAng = LocalToWorld(Vector(AngelModel.EAR_X, -AngelModel.EAR_Y, AngelModel.EAR_Z), Angle(earPitch + flickR,  AngelModel.EAR_YAW,  AngelModel.EAR_ROLL + earRoll + flickR * 0.5), headAttachPos, headWorldAng)
-    DrawSculptMesh(meshes.EarL, earLPos, earLAng)
-    DrawSculptMesh(meshes.EarR, earRPos, earRAng)
+    local earLPos, earLAng = LocalToWorld(Vector(AngelModel.EAR_X * hs,  AngelModel.EAR_Y * hs, AngelModel.EAR_Z * hs), Angle(earPitch + flickL, -AngelModel.EAR_YAW, -AngelModel.EAR_ROLL - earRoll - flickL * 0.5), headAttachPos, headWorldAng)
+    local earRPos, earRAng = LocalToWorld(Vector(AngelModel.EAR_X * hs, -AngelModel.EAR_Y * hs, AngelModel.EAR_Z * hs), Angle(earPitch + flickR,  AngelModel.EAR_YAW,  AngelModel.EAR_ROLL + earRoll + flickR * 0.5), headAttachPos, headWorldAng)
+    DrawPart(meshes.EarL, earLPos, earLAng, headScale)
+    DrawPart(meshes.EarR, earRPos, earRAng, headScale)
 
-    DrawSculptMesh(meshes.GlassFrame, headAttachPos, headWorldAng)
+    DrawPart(meshes.GlassFrame, headAttachPos, headWorldAng, headScale)
 
     -- ========================================================================
     -- 3. ARTICULATED ARMS (NO WEIRD ARM-WAVING!) & DIGITIGRADE WOLF LEGS
@@ -256,8 +315,8 @@ function ENT:Draw()
         local idleArm   = breath * 2.2 * side
         local biShPitch = math.sin(biPhase) * 26 * moveAmt + idleArm * (1 - moveAmt)
         local biElPitch = -math.max(0, math.sin(biPhase)) * 30 * moveAmt - 12
-        local qShPitch  = math.sin(qfPhase) * 42 * moveAmt - 82
-        local qElPitch  = math.max(0, -math.cos(qfPhase)) * 46 * moveAmt + 16
+        local qShPitch  = math.sin(qfPhase) * 42 * moveAmt + SKEL.Q_SHOULDER
+        local qElPitch  = math.max(0, -math.cos(qfPhase)) * 46 * moveAmt + SKEL.Q_ELBOW
 
         -- Gentle comforting head-pat ONLY when inside another creature's stomach!
         if pattingOwner and q < 0.25 and side == -1 then
@@ -272,14 +331,16 @@ function ENT:Draw()
         local elPitch = Lerp(q, biElPitch, qElPitch)
         local shRoll  = side * Lerp(q, 11, 2)
 
-        local shPos, shAng = LocalToWorld(Vector(Lerp(q, 0.8, 1.8), side * Lerp(q, 8.2, 6.2), 7.8), Angle(shPitch, 0, shRoll), torsoPos, torsoAng)
-        DrawSculptMesh(meshes.UpperArm, shPos, shAng, Vector(1, 1, 1.12))
+        local shPos, shAng = LocalToWorld(Vector(Lerp(q, SKEL.SHOULDER[1], SKEL.SHOULDER_Q[1]), side * Lerp(q, SKEL.SHOULDER[2], SKEL.SHOULDER_Q[2]), SKEL.SHOULDER[3]), Angle(shPitch, 0, shRoll), torsoPos, torsoAng)
+        DrawPart(meshes.UpperArm, shPos, shAng)
 
-        local elPos, elAng = LocalToWorld(Vector(0, 0, -10.8), Angle(elPitch, 0, -shRoll * 0.5), shPos, shAng)
-        DrawSculptMesh(meshes.ForeArm, elPos, elAng, Vector(1, 1, 1.05))
+        local elPos, elAng = LocalToWorld(Vector(0, 0, -SKEL.UPPER_ARM), Angle(elPitch, 0, -shRoll * 0.5), shPos, shAng)
+        DrawPart(meshes.ForeArm, elPos, elAng)
 
-        local handPos, handAng = LocalToWorld(Vector(0, 0, -10.2), Angle(Lerp(q, 72, 12), 0, 0), elPos, elAng)
-        DrawSculptMesh(meshes.Paw, handPos, handAng, Vector(0.76, 0.76, 0.76))
+        -- On all fours the front paws level themselves so the pads stay flat on the ground
+        local qHandPitch = SKEL.HAND_PITCH_Q - (SKEL.TORSO_PITCH_QUAD + spineFlex + qShPitch + qElPitch)
+        local handPos, handAng = LocalToWorld(Vector(0, 0, -SKEL.FOREARM), Angle(Lerp(q, SKEL.HAND_PITCH, qHandPitch), 0, side * Lerp(q, SKEL.HAND_ROLL, 0)), elPos, elAng)
+        DrawPart((side == 1) and meshes.HandL or meshes.HandR, handPos, handAng)
 
         -- ---- HIND DIGITIGRADE WOLF LEGS ----
         local biHipPh   = ph + ((side == 1) and 0 or math.pi)
@@ -290,36 +351,36 @@ function ENT:Draw()
         local biHkPitch = -28 - math.max(0, math.sin(biHipPh + 0.6)) * 22 * moveAmt
 
         if sit > 0.05 and q < 0.25 then
-            biThPitch = Lerp(sit, biThPitch, -78)
-            biKnPitch = Lerp(sit, biKnPitch, 74)
-            biHkPitch = Lerp(sit, biHkPitch, -64)
+            biThPitch = Lerp(sit, biThPitch, SKEL.SIT_THIGH)
+            biKnPitch = Lerp(sit, biKnPitch, SKEL.SIT_KNEE)
+            biHkPitch = Lerp(sit, biHkPitch, SKEL.SIT_HOCK)
         end
 
-        local qThPitch  = math.sin(qhPhase) * 44 * moveAmt - 96
-        local qKnPitch  = 42 + math.max(0, math.cos(qhPhase)) * 38 * moveAmt
-        local qHkPitch  = -38 - math.max(0, math.cos(qhPhase)) * 24 * moveAmt
+        local qThPitch  = math.sin(qhPhase) * 44 * moveAmt + SKEL.Q_THIGH
+        local qKnPitch  = SKEL.Q_KNEE + math.max(0, math.cos(qhPhase)) * 38 * moveAmt
+        local qHkPitch  = SKEL.Q_HOCK - math.max(0, math.cos(qhPhase)) * 24 * moveAmt
 
         local thPitch   = Lerp(q, biThPitch, qThPitch)
         local knPitch   = Lerp(q, biKnPitch, qKnPitch)
         local hkPitch   = Lerp(q, biHkPitch, qHkPitch)
 
-        local hipPos, hipAng = LocalToWorld(Vector(-0.4, side * 5.2, -9.2), Angle(thPitch, 0, side * 3), torsoPos, torsoAng)
-        DrawSculptMesh(meshes.Thigh, hipPos, hipAng, Vector(1, 1, 1.18))
+        local hipPos, hipAng = LocalToWorld(Vector(SKEL.HIP[1], side * SKEL.HIP[2], SKEL.HIP[3]), Angle(thPitch, 0, side * 4), torsoPos, torsoAng)
+        DrawPart((side == 1) and meshes.ThighL or meshes.ThighR, hipPos, hipAng)
 
         if mcpdMode and side == -1 then
-            local holPos, holAng = LocalToWorld(Vector(0, 0, -5.0), Angle(0, 0, 0), hipPos, hipAng)
-            DrawSculptMesh(meshes.Holster, holPos, holAng)
+            local holPos, holAng = LocalToWorld(Vector(0, 0, SKEL.HOLSTER_Z), Angle(0, 0, 0), hipPos, hipAng)
+            DrawPart(meshes.Holster, holPos, holAng)
         end
 
-        local knPos, knAng = LocalToWorld(Vector(0, 0, -11.4), Angle(knPitch, 0, 0), hipPos, hipAng)
-        DrawSculptMesh(meshes.Shin, knPos, knAng, Vector(1, 1, 0.96))
+        local knPos, knAng = LocalToWorld(Vector(0, 0, -SKEL.THIGH), Angle(knPitch, 0, 0), hipPos, hipAng)
+        DrawPart(meshes.Shin, knPos, knAng)
 
-        local hkPos, hkAng = LocalToWorld(Vector(0, 0, -9.2), Angle(hkPitch, 0, 0), knPos, knAng)
-        DrawSculptMesh(meshes.Hock, hkPos, hkAng, Vector(1, 1, 0.62))
+        local hkPos, hkAng = LocalToWorld(Vector(0, 0, -SKEL.SHIN), Angle(hkPitch, 0, 0), knPos, knAng)
+        DrawPart(meshes.Hock, hkPos, hkAng)
 
-        local pawPos, _ = LocalToWorld(Vector(0, 0, -5.8), Angle(0, 0, 0), hkPos, hkAng)
-        local pawPitch = Lerp(sit, -math.max(0, math.sin(biHipPh)) * 14 * moveAmt * (1 - q), -8)
-        DrawSculptMesh(meshes.Paw, pawPos, Angle(pawPitch, self.RenderYaw, 0), Vector(1.02, 0.96, 0.95))
+        local pawPos, _ = LocalToWorld(Vector(0, 0, -SKEL.HOCK), Angle(0, 0, 0), hkPos, hkAng)
+        local pawPitch = Lerp(sit, -math.max(0, math.sin(biHipPh)) * 14 * moveAmt * (1 - q), 0)
+        DrawPart(meshes.Foot, pawPos, Angle(pawPitch, self.RenderYaw + side * SKEL.FOOT_TOE_OUT * (1 - q), 0))
     end
 
     -- ========================================================================
@@ -327,35 +388,31 @@ function ENT:Draw()
     -- ========================================================================
     local wagSpeed = (patting or happy) and 13.5 or (spd > 10 and 8.5 or 3.6)
     local wagAmp   = (patting or happy) and 22.0 or (spd > 10 and 12.0 or 8.5)
-    local tPos, tAng = LocalToWorld(Vector(-4.6, 0, -8.5), Angle(Lerp(q, -22 + sit * 30, -58), math.sin(now * wagSpeed) * wagAmp - lean * 1.1, 0), torsoPos, torsoAng)
+    local tailPitch = Lerp(q, Lerp(sit, SKEL.TAIL_PITCH, SKEL.TAIL_PITCH_SIT), SKEL.TAIL_PITCH_Q)
+    local tPos, tAng = LocalToWorld(Vector(SKEL.TAIL_ROOT[1], SKEL.TAIL_ROOT[2], SKEL.TAIL_ROOT[3]), Angle(tailPitch, math.sin(now * wagSpeed) * wagAmp - lean * 1.1 + SKEL.TAIL_YAW * (1 - q) * (1 - sit) * (1 - moveAmt * 0.7), 0), torsoPos, torsoAng)
 
-    local tailSegs = {
-        { m = meshes.TailBase, sc = Vector(1.0, 1.0, 1.0), dp = -8,  lag = 0.0 },
-        { m = meshes.TailMid,  sc = Vector(1.0, 1.0, 1.0), dp = -10, lag = 0.55 },
-        { m = meshes.TailMid,  sc = Vector(1.0, 1.06, 1.06), dp = -8, lag = 1.10 },
-        { m = meshes.TailMid,  sc = Vector(0.95, 0.98, 0.98), dp = -4, lag = 1.65 },
-        { m = meshes.TailTip,  sc = Vector(1.14, 1.04, 1.04), dp =  4, lag = 2.20 },
-    }
-    for _, ts in ipairs(tailSegs) do
-        local segYaw = math.sin(now * wagSpeed - ts.lag) * (wagAmp * 0.65)
-        tAng = tAng + Angle(ts.dp * (1 - q * 0.55), segYaw * 0.35, 0)
-        DrawSculptMesh(ts.m, tPos, tAng, ts.sc)
-        tPos = tPos - tAng:Forward() * 5.2
+    -- Big J-curved plume: each segment curls a little further up toward the white tip
+    local curl = (1 - q * 0.55) * (1 - sit * 0.75)
+    for k = 1, 5 do
+        local segYaw = math.sin(now * wagSpeed - (k - 1) * 0.55) * (wagAmp * 0.65)
+        tAng = tAng + Angle(SKEL.TAIL_DP[k] * curl, segYaw * 0.35, 0)
+        DrawPart(meshes["Tail" .. k], tPos, tAng)
+        tPos = tPos - tAng:Forward() * SKEL.TAIL_STEP
     end
 
     -- ========================================================================
     -- 5. SCULPTED MCPD K-9 TACTICAL VEST & CRISP "MCPD" LETTERING!
     -- ========================================================================
     if mcpdMode then
-        DrawSculptMesh(meshes.Vest, torsoPos, torsoAng)
+        DrawPart(meshes.Vest, torsoPos, torsoAng)
 
         render.SetColorModulation(1, 1, 1)
-        local frontPos, frontAng = LocalToWorld(Vector(7.25, 0, 1.8), Angle(0, 90, 90), torsoPos, torsoAng)
+        local frontPos, frontAng = LocalToWorld(Vector(SKEL.VEST_TEXT_FRONT[1], SKEL.VEST_TEXT_FRONT[2], SKEL.VEST_TEXT_FRONT[3]), Angle(0, 90, 90), torsoPos, torsoAng)
         cam.Start3D2D(frontPos, frontAng, 0.095)
             draw.SimpleText("MCPD", "TBMG_Angel_VestFont", 0, 0, Color(242, 248, 255), TEXT_ALIGN_CENTER, TEXT_ALIGN_CENTER)
         cam.End3D2D()
 
-        local backPos, backAng = LocalToWorld(Vector(-7.15, 0, 1.8), Angle(0, -90, 90), torsoPos, torsoAng)
+        local backPos, backAng = LocalToWorld(Vector(SKEL.VEST_TEXT_BACK[1], SKEL.VEST_TEXT_BACK[2], SKEL.VEST_TEXT_BACK[3]), Angle(0, -90, 90), torsoPos, torsoAng)
         cam.Start3D2D(backPos, backAng, 0.105)
             draw.SimpleText("MCPD", "TBMG_Angel_VestFont", 0, 0, Color(242, 248, 255), TEXT_ALIGN_CENTER, TEXT_ALIGN_CENTER)
         cam.End3D2D()
@@ -366,7 +423,7 @@ function ENT:Draw()
     -- 6. TRANSLUCENT GLASS LENSES
     -- ========================================================================
     render.SetColorModulation(1, 1, 1)
-    DrawSculptMesh(meshes.GlassLens, headAttachPos, headWorldAng, nil, AngelGlassMat)
+    DrawPart(meshes.GlassLens, headAttachPos, headWorldAng, headScale, AngelGlassMat)
 
     -- ========================================================================
     -- 7. CAUGHT PROP OR LIVE GRENADE CARRIED IN ANGEL'S MOUTH!
@@ -381,7 +438,7 @@ function ENT:Draw()
                 if IsValid(self.HeldMdl) then self.HeldMdl:SetNoDraw(true) end
             end
             if IsValid(self.HeldMdl) then
-                local mPos, mAng = LocalToWorld(Vector(AngelModel.MOUTH_HOLD[1], AngelModel.MOUTH_HOLD[2], AngelModel.MOUTH_HOLD[3]), Angle(0, 90, 0), headAttachPos, headWorldAng)
+                local mPos, mAng = LocalToWorld(Vector(AngelModel.MOUTH_HOLD[1], AngelModel.MOUTH_HOLD[2], AngelModel.MOUTH_HOLD[3]) * hs, Angle(0, 90, 0), headAttachPos, headWorldAng)
                 self.HeldMdl:SetPos(mPos)
                 self.HeldMdl:SetAngles(mAng)
                 local sc = self:GetHoldingGrenade() and 1.0 or 0.55
@@ -440,7 +497,7 @@ hook.Add("HUDPaint", "TBMG_Angel_HUDPrompts", function()
     local angel = tr.Entity
     if lp:GetPos():DistToSqr(angel:GetPos()) > (175 * 175) then return end
 
-    local headThresh = angel:GetPos().z + (angel:GetIsQuadruped() and 24 or 46)
+    local headThresh = angel:GetPos().z + (angel:GetIsQuadruped() and 23 or 61)
     local aimingHead = tr.HitPos and (tr.HitPos.z >= headThresh)
     local sw, sh     = ScrW(), ScrH()
     local badge      = angel:GetMCPDMode() and "Angel [MCPD K-9 Partner]" or "Angel"
