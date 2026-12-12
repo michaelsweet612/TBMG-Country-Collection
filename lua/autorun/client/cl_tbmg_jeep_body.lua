@@ -223,7 +223,29 @@ local function DrawSeatedDriver(ent, seatOffset, wheelOffset, dt, showDriver)
     end
 end
 
-local function DrawCockpitInterior(ent, cube, isVan, isExplorer, isSwat, isEmergencyDash, isLow)
+-- Sculpted bodies: find where the mirror, sun visors, gauge hood and dash laptop fit BEHIND the real windshield
+-- (worked out once per body, then remembered on its spec)
+local function CockpitFit(D, dashY, dashZ)
+    if D.cockpit then return D.cockpit end
+    local c = D.cab
+    local function Glass(y) return TBMG_VEHMESH.Meta(D, y).T end
+    local function Behind(y, front, zTop)          -- slide a part back until the glass clears its upper front edge
+        while y > c.yWT - 6 and Glass(y + front) < zTop + 0.8 do y = y - 0.5 end
+        return y
+    end
+    local mirY = c.yWT + (c.yWB - c.yWT) * 0.30
+    D.cockpit = {
+        hoodY  = Behind(dashY - 2, 2.4, dashZ + 10.7),
+        mdtY   = Behind(dashY - 8, 2.4, dashZ + 15.2),
+        mirY   = mirY,
+        mirZ   = Glass(mirY + 1.4) - 3.6,
+        visorY = c.yWT - 4.4,
+        visorZ = c.roof - 1.9,
+    }
+    return D.cockpit
+end
+
+local function DrawCockpitInterior(ent, cube, isVan, isExplorer, isSwat, isEmergencyDash, isLow, D)
     local ang0 = Angle(0, 0, 0)
     render.MaterialOverride(WhiteMat)
 
@@ -238,18 +260,21 @@ local function DrawCockpitInterior(ent, cube, isVan, isExplorer, isSwat, isEmerg
         dashY, dashZ, seatY, seatZ, roofZ, mirY = 26, 31, -12, 10, 56, 10
     end
     local cabW    = isVan and 6.4 or 6.0
+    local fit     = D and D.cab and CockpitFit(D, dashY, dashZ) or nil
+    local hoodY   = fit and fit.hoodY or (dashY - 2)
+    local mdtY    = fit and fit.mdtY or (dashY - 8)
 
     -- Interior cabin floor mat + lower firewall
     DrawBox(cube, ent, Vector(0, seatY + 12, seatZ - 9), ang0, Vector(cabW, 5.4, 0.22), 0.12, 0.13, 0.15)
 
     -- Full textured matte-charcoal dashboard + upper glare hood
     DrawBox(cube, ent, Vector(0, dashY, dashZ), ang0, Vector(cabW, 1.35, 1.25), 0.14, 0.15, 0.18)
-    DrawBox(cube, ent, Vector(-16, dashY - 2, dashZ + 7.2), ang0, Vector(2.1, 0.95, 0.58), 0.10, 0.11, 0.14)
+    DrawBox(cube, ent, Vector(-16, hoodY, dashZ + 7.2), ang0, Vector(2.1, 0.40, 0.58), 0.10, 0.11, 0.14)
 
     -- Illuminated Instrument Cluster (Speedometer + Tachometer glowing cyan/emerald dials!)
-    DrawBox(cube, ent, Vector(-16, dashY - 6.6, dashZ + 6.4), ang0, Vector(1.85, 0.08, 0.42), 0.05, 0.08, 0.12)
-    DrawBox(cube, ent, Vector(-20, dashY - 7.1, dashZ + 6.4), ang0, Vector(0.50, 0.06, 0.30), 0.12, 0.78, 0.92)
-    DrawBox(cube, ent, Vector(-12, dashY - 7.1, dashZ + 6.4), ang0, Vector(0.50, 0.06, 0.30), 0.16, 0.88, 0.48)
+    DrawBox(cube, ent, Vector(-16, hoodY - 2.6, dashZ + 7.2), ang0, Vector(1.85, 0.08, 0.42), 0.05, 0.08, 0.12)
+    DrawBox(cube, ent, Vector(-20, hoodY - 3.0, dashZ + 7.2), ang0, Vector(0.50, 0.06, 0.30), 0.12, 0.78, 0.92)
+    DrawBox(cube, ent, Vector(-12, hoodY - 3.0, dashZ + 7.2), ang0, Vector(0.50, 0.06, 0.30), 0.16, 0.88, 0.48)
 
     -- Steering column shaft connecting dash to steering wheel
     DrawBox(cube, ent, Vector(-16, dashY - 6, dashZ + 3.0), Angle(0, 0, 22), Vector(0.32, 1.15, 0.32), 0.10, 0.11, 0.13)
@@ -262,11 +287,11 @@ local function DrawCockpitInterior(ent, cube, isVan, isExplorer, isSwat, isEmerg
     -- Center Dashboard Radio / Police MDT Laptop Screen
     if isEmergencyDash then
         -- Glowing Police / EMS Mobile Data Terminal (MDT) mounted on center dash!
-        DrawBox(cube, ent, Vector(6, dashY - 8.0, dashZ + 9.2), Angle(0, -18, 12), Vector(1.25, 0.14, 0.95), 0.10, 0.12, 0.15)
-        DrawBox(cube, ent, Vector(5.7, dashY - 8.7, dashZ + 9.4), Angle(0, -18, 12), Vector(1.08, 0.06, 0.76), 0.14, 0.56, 0.95)
+        DrawBox(cube, ent, Vector(6, mdtY, dashZ + 9.2), Angle(0, -18, 12), Vector(1.25, 0.14, 0.95), 0.10, 0.12, 0.15)
+        DrawBox(cube, ent, Vector(5.7, mdtY - 0.7, dashZ + 9.4), Angle(0, -18, 12), Vector(1.08, 0.06, 0.76), 0.14, 0.56, 0.95)
     else
         -- Civilian infotainment display + AC vents
-        DrawBox(cube, ent, Vector(2, dashY - 7.4, dashZ + 4.8), ang0, Vector(1.25, 0.08, 0.52), 0.10, 0.36, 0.62)
+        DrawBox(cube, ent, Vector(2, dashY - 8.2, dashZ + 3.6), ang0, Vector(1.25, 0.08, 0.52), 0.10, 0.36, 0.62)
     end
 
     -- Front Passenger Seat + Driver & Passenger Backrests & Headrests
@@ -281,7 +306,13 @@ local function DrawCockpitInterior(ent, cube, isVan, isExplorer, isSwat, isEmerg
     DrawBox(cube, ent, Vector( doorX, seatY + 6, seatZ + 12), ang0, Vector(0.28, 3.8, 0.36), 0.16, 0.17, 0.20)
 
     -- Rearview Mirror + Sun Visors hanging from Upper Windshield Header
-    if not isSwat then
+    if fit and not isSwat then
+        DrawBox(cube, ent, Vector(0, fit.mirY - 0.4, fit.mirZ + 2.0), ang0, Vector(0.12, 0.12, 0.30), 0.10, 0.11, 0.13)
+        DrawBox(cube, ent, Vector(0, fit.mirY, fit.mirZ), ang0, Vector(1.00, 0.18, 0.30), 0.12, 0.13, 0.16)
+        DrawBox(cube, ent, Vector(0, fit.mirY - 1.1, fit.mirZ), ang0, Vector(0.90, 0.04, 0.22), 0.68, 0.74, 0.80)
+        DrawBox(cube, ent, Vector(-15, fit.visorY, fit.visorZ), ang0, Vector(1.45, 0.50, 0.08), 0.24, 0.25, 0.28)
+        DrawBox(cube, ent, Vector( 15, fit.visorY, fit.visorZ), ang0, Vector(1.45, 0.50, 0.08), 0.24, 0.25, 0.28)
+    elseif not isSwat then
         DrawBox(cube, ent, Vector(0, mirY, roofZ - 4.5), ang0, Vector(0.12, 0.12, 0.55), 0.10, 0.11, 0.13)
         DrawBox(cube, ent, Vector(0, mirY, roofZ - 7.5), ang0, Vector(1.15, 0.18, 0.34), 0.12, 0.13, 0.16)
         DrawBox(cube, ent, Vector(0, mirY - 0.9, roofZ - 7.5), ang0, Vector(1.02, 0.04, 0.24), 0.68, 0.74, 0.80)
@@ -351,7 +382,7 @@ function TBMG_JEEP_BODY.DrawFilledJeep(ent, variant, bodyCol, driverModel, hasDr
     else
         DrawSeatedDriver(ent, Vector(-15, -14, 21), Vector(-15, 6, 43), dt, hasDriver)
     end
-    DrawCockpitInterior(ent, ent.PartCube, isVan, isExplorer, isSwat, isEmergencyDash, isIntercep)
+    DrawCockpitInterior(ent, ent.PartCube, isVan, isExplorer, isSwat, isEmergencyDash, isIntercep, VM and VM.sp or nil)
 
     local cube = ent.PartCube
     local ang0 = Angle(0, 0, 0)
@@ -955,6 +986,36 @@ local function DrawMedicalCross(cx, cy, sz, col)
     surface.DrawRect(cx - sz * 0.5, cy - arm * 0.5, sz, arm)
 end
 
+-- Blue six-armed EMS star with a white outline and the white staff + snake in the middle
+local COL_EMS_BLUE = Color(20, 74, 168, 255)
+local function DrawStarOfLife(cx, cy, sz)
+    draw.NoTexture()
+    local function Arms(len, wid)
+        for k = 0, 2 do
+            local a = math.rad(k * 60)
+            local ux, uy, vx, vy = math.cos(a), math.sin(a), -math.sin(a), math.cos(a)
+            local pts = {}
+            for i, c in ipairs({ { -wid, -len }, { wid, -len }, { wid, len }, { -wid, len } }) do
+                pts[i] = { x = cx + ux * c[1] + vx * c[2], y = cy + uy * c[1] + vy * c[2] }
+            end
+            surface.DrawPoly(pts)
+        end
+    end
+    surface.SetDrawColor(255, 255, 255, 255)
+    Arms(sz * 0.50, sz * 0.165)
+    surface.SetDrawColor(COL_EMS_BLUE.r, COL_EMS_BLUE.g, COL_EMS_BLUE.b, 255)
+    Arms(sz * 0.465, sz * 0.130)
+    surface.SetDrawColor(255, 255, 255, 255)
+    surface.DrawRect(cx - sz * 0.018, cy - sz * 0.36, sz * 0.036, sz * 0.74)
+    local px, py
+    for i = 0, 14 do
+        local t = i / 14
+        local x, y = cx + math.sin(t * math.pi * 3.2) * sz * (0.095 - 0.035 * t), cy + sz * (-0.26 + 0.52 * t)
+        if px then surface.DrawRect(math.min(px, x) - sz * 0.016, py - sz * 0.004, math.abs(x - px) + sz * 0.032, (y - py) + sz * 0.008) end
+        px, py = x, y
+    end
+end
+
 local function DrawBadge(x, y, sz)
     surface.SetDrawColor(255, 255, 255, 255)
     surface.SetMaterial(MCPDBadgeMat)
@@ -1024,12 +1085,15 @@ local function DrawLiveryOnMesh(ent, variant, D)
                 Item(sd, d.plateY, d.plateZ, d.plateK or 0.9, function() draw.SimpleText("1B7 7CST", "TBMG_MCPD_Fender", 0, 0, textCol, C1, C1) end)
             end
         elseif isAmb then
-            Item(sd, d.crossY, d.crossZ, 1, function() DrawMedicalCross(0, 0, d.crossS / sc0, COL_EMS_RED) end)
+            Item(sd, d.crossY, d.crossZ, 1, function() DrawStarOfLife(0, 0, d.crossS / sc0) end)
             Item(sd, d.textY, d.textZ, 1, function() draw.SimpleText("AMBULANCE", "TBMG_MCPD_DoorMed", 0, 0, COL_EMS_RED, C1, C1) end)
             Item(sd, d.textY, d.subZ, 1, function() draw.SimpleText("TBMG EMS  •  911", "TBMG_MCPD_Fender", 0, 0, Color(22, 62, 138), C1, C1) end)
         elseif isFire then
             Item(sd, d.titleY, d.titleZ, 1, function() draw.SimpleText("TBMG FIRE DEPT", "TBMG_MCPD_DoorMed", 0, 0, COL_FIRE_GOLD, C1, C1) end)
-            Item(sd, d.titleY, d.subZ, 1, function() draw.SimpleText("ENGINE 01  •  RESCUE", "TBMG_MCPD_Motto", 0, 0, COL_WHITE_BG, C1, C1) end)
+            Item(sd, d.unitY, d.unitZ, 0.95, function()
+                draw.SimpleText("ENGINE 01", "TBMG_MCPD_Fender", 0, -16, COL_FIRE_GOLD, C1, C1)
+                draw.SimpleText("RESCUE", "TBMG_MCPD_Fender", 0, 20, COL_WHITE_BG, C1, C1)
+            end)
         elseif isCor then
             Item(sd, d.shieldY, d.shieldZ, 1, function() DrawBadge(0, 0, d.shieldS / sc0) end)
             Item(sd, d.textY, d.textZ, 1, function() draw.SimpleText("THE CORONER", "TBMG_MCPD_DoorMed", 0, 0, colGold, C1, C1) end)
@@ -1044,7 +1108,7 @@ local function DrawLiveryOnMesh(ent, variant, D)
         local hy = d.hoodY
         local z0, z1 = VM.TopZ(D, hy + 3), VM.TopZ(D, hy - 3)
         local roll = -math.deg(math.atan2(z0 - z1, 6))
-        local hoodPos = ent:LocalToWorld(Vector(d.hoodX or 0, hy, (z0 + z1) * 0.5 + 0.25))
+        local hoodPos = ent:LocalToWorld(Vector(d.hoodX or 0, hy, (z0 + z1) * 0.5 + 0.6))
         local hoodAng = ent:LocalToWorldAngles(Angle(0, 180, roll))
         local col = isAmb and COL_EMS_RED or (isFire and COL_FIRE_GOLD or (isCor and colGold or textCol))
         cam.Start3D2D(hoodPos, hoodAng, d.hoodScale or 0.13)
@@ -1052,23 +1116,28 @@ local function DrawLiveryOnMesh(ent, variant, D)
         cam.End3D2D()
     end
 
+    if isAmb then   -- lettering on the front of the box, above the cab
+        cam.Start3D2D(ent:LocalToWorld(Vector(0, d.frontY, d.frontZ)), ent:LocalToWorldAngles(Angle(0, 180, 90)), 0.12)
+            draw.SimpleText("AMBULANCE", "TBMG_MCPD_Rear", 0, 0, COL_EMS_RED, C1, C1)
+        cam.End3D2D()
+    end
+
     -- Rear marking on the flat rear face
-    local rearPos = ent:LocalToWorld(Vector(0, D.y0 - 0.25, d.rearZ))
+    local rearPos = ent:LocalToWorld(Vector(0, D.y0 - 0.45, d.rearZ))
     local rearAng = ent:LocalToWorldAngles(Angle(0, 0, 90))
     cam.Start3D2D(rearPos, rearAng, 0.12)
         if isSwat then
-            draw.SimpleText("MCPD", "TBMG_MCPD_Rear", 0, -30, textCol, C1, C1)
-            draw.SimpleText("TACTICAL", "TBMG_MCPD_Motto", 0, 0, textCol, C1, C1)
+            draw.SimpleText("MCPD", "TBMG_MCPD_Rear", 0, -38, textCol, C1, C1)
+            draw.SimpleText("TACTICAL", "TBMG_MCPD_Motto", 0, -2, textCol, C1, C1)
             DrawBadge(0, 52, 80)
         elseif isParking then
-            draw.SimpleText("MCPD TRAFFIC", "TBMG_MCPD_Fender", 0, -10, textCol, C1, C1)
-            DrawBadge(0, 34, 48)
+            draw.SimpleText("TRAFFIC", "TBMG_MCPD_Fender", 0, -10, textCol, C1, C1)
         elseif isAmb then
-            DrawMedicalCross(0, 6, 90, COL_EMS_RED)
-            draw.SimpleText("EMS 911", "TBMG_MCPD_Rear", 0, -70, COL_EMS_RED, C1, C1)
+            draw.SimpleText("AMBULANCE", "TBMG_MCPD_Rear", 0, 0, COL_EMS_RED, C1, C1)
+            DrawStarOfLife(0, (d.rearZ - d.rearStarZ) / 0.12, d.rearStarS / 0.12)
         elseif isFire then
-            draw.SimpleText("TBMG FIRE", "TBMG_MCPD_Rear", 0, -50, COL_FIRE_GOLD, C1, C1)
-            draw.SimpleText("KEEP BACK 200 FT", "TBMG_MCPD_Motto", 0, -10, COL_WHITE_BG, C1, C1)
+            draw.SimpleText("TBMG FIRE", "TBMG_MCPD_Rear", 0, 0, COL_FIRE_GOLD, C1, C1)
+            draw.SimpleText("KEEP BACK 200 FT", "TBMG_MCPD_Fender", 0, 74, COL_WHITE_BG, C1, C1)
         elseif isCor then
             DrawBadge(0, -50, 72)
             draw.SimpleText("THE CORONER", "TBMG_MCPD_Rear", 0, 8, colGold, C1, C1)
@@ -1318,7 +1387,7 @@ function TBMG_JEEP_BODY.DrawLights(ent, hasDriver, sirenOn, variant)
         local hxo, txo = 29, 32
         if D then
             headZ, tailZ, headY, tailY = D.headZ, D.tailZ, D.y1 + 1.5, D.y0 - 1.5
-            hxo, txo = D.hw * 0.64, D.hw * 0.62
+            hxo, txo = D.headX or D.hw * 0.64, D.tailX or D.hw * 0.62
         end
 
         render.DrawSprite(ent:LocalToWorld(Vector(-hxo, headY, headZ)), 32, 32, Color(255, 248, 215, 225))
@@ -1329,12 +1398,13 @@ function TBMG_JEEP_BODY.DrawLights(ent, hasDriver, sirenOn, variant)
         if braking then
             local thirdZ = isVan and 85 or (isExplorer and 76 or 66)
             local thirdY = isVan and -110 or (isExplorer and -101 or -58)
-            if D then thirdY, thirdZ = D.y0 - 1.5, D.tailZ + 6 end
+            if D then thirdY, thirdZ = D.y0 - 1.5, D.thirdZ or (D.tailZ + 6) end
             render.DrawSprite(ent:LocalToWorld(Vector(0, thirdY, thirdZ)), 24, 16, Color(255, 35, 30, 235))
         end
         if reversing then
-            render.DrawSprite(ent:LocalToWorld(Vector(-18, tailY, tailZ - 2)), 24, 24, Color(245, 250, 255, 235))
-            render.DrawSprite(ent:LocalToWorld(Vector( 18, tailY, tailZ - 2)), 24, 24, Color(245, 250, 255, 235))
+            local revX, revZ = D and D.revX or 18, D and D.revZ or (tailZ - 2)
+            render.DrawSprite(ent:LocalToWorld(Vector(-revX, tailY, revZ)), 24, 24, Color(245, 250, 255, 235))
+            render.DrawSprite(ent:LocalToWorld(Vector( revX, tailY, revZ)), 24, 24, Color(245, 250, 255, 235))
         end
     end
 
@@ -1348,14 +1418,19 @@ function TBMG_JEEP_BODY.DrawLights(ent, hasDriver, sirenOn, variant)
             local tailY = isVan and -110.8 or -106.5
             local headY = isVan and 104.8 or 102.5
             local ambCol = Color(255, 168, 20, 245)
+            local txF, txR = 36, 36
+            if D and D.turnXF then
+                headZ, tailZ, headY, tailY = D.turnZF, D.turnZR, D.y1 + 2, D.y0 - 2
+                txF, txR = D.turnXF, D.turnXR
+            end
 
             if sig == 1 or sig == 3 then
-                render.DrawSprite(ent:LocalToWorld(Vector(-36, headY, headZ)), 30, 30, ambCol)
-                render.DrawSprite(ent:LocalToWorld(Vector(-36, tailY, tailZ)), 32, 32, ambCol)
+                render.DrawSprite(ent:LocalToWorld(Vector(-txF, headY, headZ)), 30, 30, ambCol)
+                render.DrawSprite(ent:LocalToWorld(Vector(-txR, tailY, tailZ)), 32, 32, ambCol)
             end
             if sig == 2 or sig == 3 then
-                render.DrawSprite(ent:LocalToWorld(Vector( 36, headY, headZ)), 30, 30, ambCol)
-                render.DrawSprite(ent:LocalToWorld(Vector( 36, tailY, tailZ)), 32, 32, ambCol)
+                render.DrawSprite(ent:LocalToWorld(Vector( txF, headY, headZ)), 30, 30, ambCol)
+                render.DrawSprite(ent:LocalToWorld(Vector( txR, tailY, tailZ)), 32, 32, ambCol)
             end
         end
     end
@@ -1380,6 +1455,12 @@ function TBMG_JEEP_BODY.DrawLights(ent, hasDriver, sirenOn, variant)
             render.DrawSprite(ent:LocalToWorld(Vector( lb.hx, lb.y, lb.z)), 60, 60, colR)
         else
             render.DrawSprite(ent:LocalToWorld(Vector(-lb.hx, lb.y, lb.z)), 60, 60, colL)
+        end
+        -- body warning lights of the ambulance / fire engine (same beat as the lit modules on the mesh)
+        if D and D.strobes and flashRight then
+            for _, q in ipairs(D.strobes) do
+                render.DrawSprite(ent:LocalToWorld(Vector(q[1], q[2], q[3])), 34, 34, q[4] and colC or colL)
+            end
         end
         -- grille / bumper strobes
         local gz = D and (D.grilleZ + 1) or 34

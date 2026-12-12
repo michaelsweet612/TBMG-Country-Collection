@@ -298,7 +298,8 @@ local function Finish(sp)
     for _, w in ipairs(sp.wheels) do
         w.tr = w.tr or sp.wheel.tr
         w.R = w.tr + (sp.archGap or 2.3)
-        w.inX = max(sp.hw - (w.x - sp.wheel.tw) + 0.4, 6)
+        local hwEff = (sp.hwBox and sp.boxY and w.y < sp.boxY) and sp.hwBox or sp.hw
+        w.inX = max(hwEff - (w.x - sp.wheel.tw) + 0.4, 6)
     end
     return sp
 end
@@ -368,24 +369,34 @@ local function MakeVan(o)
     local by = o.boxY or -9
     local ht = o.hoodTop or 51.5
     local wy1, wy2 = o.wheelY1 or 66, o.wheelY2 or -68
+    local y0 = o.y0 or -108
     return Finish({
-        key = o.key, archGap = o.archGap, endLen = o.endLen, y0 = -108, y1 = o.y1 or 106, hw = hw, z0 = o.z0 or 17, rsSlab = o.rsSlab or 6, crown = 1.2, taper = o.taper or 0.30,
+        key = o.key, archGap = o.archGap, endLen = o.endLen, endLenF = o.endLenF, endLenR = o.endLenR, taperR = o.taperR,
+        y0 = y0, y1 = o.y1 or 106, hw = hw, hwBox = o.hwBox, boxStep = o.boxStep, z0 = o.z0 or 17, rsSlab = o.rsSlab or 6, crown = o.crown or 1.2, taper = o.taper or 0.30,
         blackPillar = o.blackPillar, flare = o.flare,
         roofCab = o.roofCab or box, boxY = by, boxRoof = box, belt = belt,
-        deck = o.deck or { { -108, box - 1 }, { by - 2, box - 1 }, { by, belt }, { 50, belt }, { o.yWB or 60, ht }, { 84, ht - 1.5 }, { 100, ht - 5 }, { o.y1 or 106, ht - 9 } },
-        cab = { yWB = o.yWB or 60, yWT = o.yWT or 38, yRT = -104, yRB = -108, roof = o.roofCab or box, cwT = hw - (o.roofInset or 9), rr = o.rr or 7, pFrac = o.pFrac or 0.40 },
+        deck = o.deck or { { y0, box - 1 }, { by - 2, box - 1 }, { by, belt }, { 50, belt }, { o.yWB or 60, ht }, { 84, ht - 1.5 }, { 100, ht - 5 }, { o.y1 or 106, ht - 9 } },
+        cab = { yWB = o.yWB or 60, yWT = o.yWT or 38, yRT = y0 + 4, yRB = y0, roof = o.roofCab or box, cwT = hw - (o.roofInset or 9), rr = o.rr or 7, pFrac = o.pFrac or 0.40 },
         sideWin = o.sideWin or { { -6, 46 } },
-        wheels = { { x = o.wX or 39.2, y = wy1, z = o.wZ or 17, R = o.archR or 19.6, front = true }, { x = o.wX or 39.2, y = wy2, z = o.wZ or 17, R = o.archR or 19.6 } },
+        wheels = o.wheelList or { { x = o.wX or 39.2, y = wy1, z = o.wZ or 17, R = o.archR or 19.6, front = true }, { x = o.wX or 39.2, y = wy2, z = o.wZ or 17, R = o.archR or 19.6 } },
         wheel = o.wheel or { style = "steel", tr = (o.wZ or 17), tw = o.tw or 4.9 },
         mirror = o.mirror or { y = 52, z = 62 }, lightY = o.lightY or 32,
     })
 end
 
 SPECS.van      = MakeVan({ key = "van" })
-SPECS.coroner  = MakeVan({ key = "coroner" })
-SPECS.ambulance = MakeVan({ key = "ambulance", boxRoof = 96, roofCab = 87, hw = 45, yWT = 40, boxY = -9, lightY = 32 })
-SPECS.fire = MakeVan({ key = "fire", boxRoof = 94, roofCab = 88, hw = 46, tw = 5.4, wX = 39.2, wZ = 18.8, archR = 21.8, z0 = 18, boxY = -6, yWT = 40, hoodTop = 53,
-    wheel = { style = "steel", tr = 18.8, tw = 5.4 } })
+SPECS.coroner  = MakeVan({ key = "coroner", y0 = -112, hw = 44, boxRoof = 94, roofCab = 94, belt = 55, hoodTop = 52.5, yWB = 66, yWT = 42, rsSlab = 6.5, rr = 8, roofInset = 8,
+    endLenF = 14, taper = 0.2, endLenR = 8, taperR = 0.09, sideWin = { { 14, 53 } }, boxY = -9, mirror = { y = 54, z = 64 }, wheel = { style = "steel", tr = 17, tw = 4.9 } })
+-- Type III ambulance: van cab + wider box module on dual rear wheels
+SPECS.ambulance = MakeVan({ key = "ambulance", y0 = -126, hw = 42, hwBox = 47.5, boxY = 4, boxStep = 2.5, boxRoof = 108, roofCab = 84, belt = 52, hoodTop = 52, yWB = 62, yWT = 41,
+    rsSlab = 6.5, rr = 7, roofInset = 9, z0 = 19, crown = 1.0, endLenF = 13, taper = 0.2, endLenR = 7, taperR = 0.07, sideWin = { { 10, 50 } },
+    wheel = { style = "steel", tr = 17.5, tw = 4.4 }, mirror = { y = 54, z = 65.5 },
+    wheelList = { { x = 34.4, y = 64, z = 17.5, front = true }, { x = 32.2, y = -74, z = 17.5 }, { x = 41.0, y = -74, z = 17.5 } } })
+-- Crew-cab rescue engine: conventional cab + wide equipment body with roll-up doors
+SPECS.fire = MakeVan({ key = "fire", y0 = -132, y1 = 108, hw = 45.5, hwBox = 47.5, boxY = 3, boxStep = 2.5, boxRoof = 97, roofCab = 93, belt = 57, hoodTop = 57, yWB = 66, yWT = 42,
+    rsSlab = 5, rr = 7, roofInset = 8, z0 = 20, crown = 0.8, endLenF = 12, taper = 0.16, endLenR = 6, taperR = 0.05, sideWin = { { 38, 58 }, { 8, 32 } },
+    wheel = { style = "steel", tr = 20.5, tw = 5.6 }, mirror = { y = 56, z = 68 },
+    wheelList = { { x = 38.8, y = 68, z = 20.5, front = true }, { x = 38.8, y = -78, z = 20.5 } } })
 
 -- Chevrolet Express police transport van (police_van)
 SPECS.expvan = MakeVan({ key = "expvan", endLen = 12, hw = 44.5, boxRoof = 88, roofCab = 88, belt = 58, hoodTop = 57, yWB = 62, yWT = 30, rr = 8, roofInset = 8.5, rsSlab = 4.5,
@@ -421,13 +432,13 @@ M.VARIANT_TO_TYPE = VARIANT_TO_TYPE
 SPECS.sedan.dec    = { scale = 0.125, z = 33.5, shieldY = 13, shieldS = 15, shieldZ = 33.5, mcpdY = -12, mcpdZ = 33.5, stackY = -37, stackZ = 33.5, fenderY = 52, fenderZ = 38, hoodY = 80, rearZ = 39, word = "CONTAIN" }
 SPECS.crown.dec = { scale = 0.15, shieldS = 15.9, shieldY = 39.6, shieldZ = 31.6, mcpdY = 10.0, mcpdZ = 31.6, mcpdK = 1.04, stackY = -26.5, stackZ = 33.6, stackK = 0.86, fenderY = 71, fenderZ = 37.5, fenderK = 1.0, rearZ = 40, word = "CONTAINMENT" }
 SPECS.explorer.dec = { scale = 0.15, shieldS = 14.8, shieldY = 23.9, shieldZ = 39.3, mcpdY = 0.8, mcpdZ = 41.9, mcpdK = 0.80, mcpdFont = "TBMG_MCPD_Impact", stackY = -31, stackZ = 44.9, stackK = 0.9, stackP = 31, fenderY = 58, fenderZ = 47.9, fenderK = 1.0, hoodY = 76, rearZ = 54, word = "CONTAINMENT" }
-SPECS.charger.dec = { scale = 0.15, shieldS = 16.3, shieldY = 28.5, shieldZ = 30.4, mcpdY = 1.3, mcpdZ = 31.2, mcpdK = 0.94, mcpdFont = "TBMG_MCPD_Impact", stackY = -34.2, stackZ = 34.6, stackK = 0.86, fenderY = 50.5, fenderZ = 37.4, fenderK = 0.74, noHood = true, rearZ = 44, word = "CONTAIN", quarterShield = { y = -76, z = 40, s = 6 } }
+SPECS.charger.dec = { scale = 0.15, shieldS = 16.3, shieldY = 28.5, shieldZ = 30.4, mcpdY = 1.3, mcpdZ = 31.2, mcpdK = 0.94, mcpdFont = "TBMG_MCPD_Impact", stackY = -34.2, stackZ = 34.6, stackK = 0.86, fenderY = 50.5, fenderZ = 37.4, fenderK = 0.74, noHood = true, rearZ = 40.1, word = "CONTAIN", quarterShield = { y = -76, z = 40, s = 6 } }
 SPECS.lambo.dec = { scale = 0.12, shieldS = 13.9, shieldY = 27.7, shieldZ = 28.8, mcpdY = 4.6, mcpdZ = 34.4, mcpdK = 0.92, stackY = 5.2, stackZ = 26.4, stackK = 0.78, stackLines = { "CONTAIN PROSECUTION", "RESISTING" }, stackP = 27, fenderText = "TBMG", fenderY = 47, fenderZ = 34.2, fenderK = 1.05, hoodY = 84, hoodText = "POLICE", hoodScale = 0.115, rearZ = 40, word = "CONTAIN" }
-SPECS.expvan.dec = { scale = 0.15, shieldS = 26.2, shieldY = 31.4, shieldZ = 41.0, mcpdY = -8, mcpdZ = 40.7, mcpdK = 0.98, mcpdFont = "TBMG_MCPD_Impact", stackY = -39.2, stackZ = 42.2, stackK = 0.87, stackP = 37, fenderY = 65, fenderZ = 48.6, fenderK = 0.83, hoodY = 90, hoodText = "POLICE", rearZ = 62, word = "CONTAIN" }
+SPECS.expvan.dec = { scale = 0.15, shieldS = 26.2, shieldY = 31.4, shieldZ = 41.0, mcpdY = -8, mcpdZ = 40.7, mcpdK = 0.98, mcpdFont = "TBMG_MCPD_Impact", stackY = -39.2, stackZ = 42.2, stackK = 0.87, stackP = 37, fenderY = 65, fenderZ = 48.6, fenderK = 0.83, hoodY = 90, hoodText = "POLICE", rearZ = 55, word = "CONTAIN" }
 SPECS.bearcat.dec = { scale = 0.16, shieldS = 24.4, shieldY = 6.4, shieldZ = 47.9, mcpdY = -26.6, mcpdZ = 50.8, mcpdK = 1.02, mcpdFont = "TBMG_MCPD_Impact", stackY = -27.7, stackZ = 37.6, stackK = 0.79, stackP = 31, swatY = -66, swatZ = 65.2, swatK = 0.68, plateY = -88, plateZ = 54.0, plateK = 0.92, word = "CONTAIN", noHood = true, rearZ = 74 }
-SPECS.ambulance.dec = { scale = 0.145, z = 66, crossY = -30, crossZ = 66, crossS = 20, textY = -72, textZ = 70, subZ = 62, hoodY = 84, rearZ = 66 }
-SPECS.fire.dec      = { scale = 0.12, z = 76, titleY = -52, titleZ = 83, subZ = 77, hoodY = 84, rearZ = 66 }
-SPECS.coroner.dec   = { scale = 0.135, z = 64, shieldY = -30, shieldS = 16, shieldZ = 66, textY = -72, textZ = 70, subZ = 62, hoodY = 84, rearZ = 60 }
+SPECS.ambulance.dec = { scale = 0.145, crossY = -30, crossZ = 52.6, crossS = 15, textY = -86, textZ = 80, subZ = 69.5, hoodY = 84, frontY = 4.6, frontZ = 96.6, rearZ = 93, rearStarZ = 54, rearStarS = 12 }
+SPECS.fire.dec      = { scale = 0.145, titleY = -64, titleZ = 85.8, unitY = 19.5, unitZ = 36.5, hoodY = 86, rearZ = 76 }
+SPECS.coroner.dec   = { scale = 0.135, shieldY = 33, shieldS = 14, shieldZ = 37.5, textY = -69, textZ = 67, subZ = 59, hoodY = 84, rearZ = 46 }
 SPECS.van.dec       = { scale = 0.135, z = 50, hoodY = 84, rearZ = 60 }
 
 
@@ -435,7 +446,7 @@ SPECS.van.dec       = { scale = 0.135, z = 50, hoodY = 84, rearZ = 60 }
 -- lamp heights used by TBMG_JEEP_BODY.DrawLights (head / tail glow sprites and the grille strobes)
 for key, v in pairs({
     sedan = { 34, 36, 33 }, crown = { 32.6, 42, 32.4 }, explorer = { 41.6, 52, 38.2 }, charger = { 28, 44.6, 28.4 },
-    lambo = { 26.5, 41.4, 19 }, van = { 38, 46, 36 }, coroner = { 38, 46, 36 }, ambulance = { 38, 46, 36 }, fire = { 38, 46, 36 },
+    lambo = { 26.5, 41.4, 19 }, van = { 38, 46, 36 }, coroner = { 38.5, 50, 42 }, ambulance = { 38.5, 70, 38.4 }, fire = { 38, 42, 38 },
     expvan = { 36.8, 52, 41.2 }, bearcat = { 44, 60, 44 },
 }) do
     local sp = SPECS[key]
@@ -449,17 +460,20 @@ local SEG_A, SEG_B, SEG_C, SEG_D, SEG_E, SEG_F, SEG_G = 1, 2, 3, 4, 5, 6, 7
 
 -- Plan-view taper (rounded nose/tail) and bottom lift near the ends
 local function EndFactor(sp, y)
-    local d = min(sp.y1 - y, y - sp.y0)
-    local L = sp.endLen or 22
-    if d >= L then return 0 end
-    return (1 - d / L) ^ 2.0
+    local LF, LR = sp.endLenF or sp.endLen or 22, sp.endLenR or sp.endLen or 22
+    local dF, dR = sp.y1 - y, y - sp.y0
+    local fF = (dF < LF) and (1 - dF / LF) ^ 2.0 or 0
+    local fR = (dR < LR) and (1 - dR / LR) ^ 2.0 or 0
+    return max(fF, fR), fF, fR
 end
 
 -- Station metadata (belt line, roof height, arch cut...)
 local function Meta(sp, y)
     local m = {}
-    local f = EndFactor(sp, y)
-    m.hw = sp.hw * (1 - (sp.taper or 0.30) * f)
+    local f, fF, fR = EndFactor(sp, y)
+    local hwBase = sp.hw
+    if sp.hwBox and sp.boxY then hwBase = Lerp(sp.hw, sp.hwBox, Clamp01((sp.boxY - y) / (sp.boxStep or 2.5))) end   -- box module wider than the cab
+    m.hw = hwBase * (1 - (sp.taper or 0.30) * fF - (sp.taperR or sp.taper or 0.30) * fR)
     if sp.flare then
         for _, fl in ipairs(sp.flare) do
             local q = (y - fl.y) / fl.len
@@ -696,11 +710,12 @@ local function BuildBody(sp)
         local mt = METAS[s]
         local cz = (mt.z0 + mt.Tc) * 0.5
         local cv = V(0, ys[s], cz, 0, sgn, 0, C.white, 255, false)
+        local cr, cg, cb = cv[7], cv[8], cv[9]          -- one flat shade across the whole end face (no gradient fan)
         for i = 1, RING do
             local i2 = (i % RING) + 1
             local a, b = PV[s][i], PV[s][i2]
-            local fa = { a[1], a[2], a[3], 0, sgn, 0, a[7], a[8], a[9], 255 }
-            local fb = { b[1], b[2], b[3], 0, sgn, 0, b[7], b[8], b[9], 255 }
+            local fa = { a[1], a[2], a[3], 0, sgn, 0, cr, cg, cb, 255 }
+            local fb = { b[1], b[2], b[3], 0, sgn, 0, cr, cg, cb, 255 }
             if sgn > 0 then Tri(paint, cv, fa, fb) else Tri(paint, cv, fb, fa) end
         end
     end
@@ -1260,7 +1275,10 @@ end
 -- BUILD + CACHE
 -- ============================================================================
 M.BUILD = BUILD
-M.H = { RBox = RBox, V = V, Tri = Tri, Quad = Quad, WallPanel = WallPanel, Revolve = Revolve, C = C, Curve = Curve, Smooth = Smooth, Lerp = Lerp, Norm3 = Norm3, Cross = Cross }
+M.H = { RBox = RBox, V = V, Tri = Tri, Quad = Quad, WallPanel = WallPanel, Revolve = Revolve, C = C, Curve = Curve, Smooth = Smooth, Lerp = Lerp, Norm3 = Norm3, Cross = Cross,
+    -- surface-attached helpers (used by the emergency-vehicle detail builders in cl_tbmg_vehicle_rescue.lua)
+    SidePath = SidePath, SideRibbon = SideRibbon, Seam = Seam, Handle = Handle, ArcBand = ArcBand, TopPatch = TopPatch, Mirror = Mirror,
+    Spotlight = Spotlight, PushBar = PushBar, LightBar = LightBar, Antenna = Antenna, Plate = Plate, Meta = Meta, WallOK = WallOK, Generic = Generic }
 
 local function NewBufs()
     return { paint = {}, glass = {}, liner = {}, trim = {}, decor = {}, lamp = {}, L = {}, C = {}, R = {}, strobeA = {} }
