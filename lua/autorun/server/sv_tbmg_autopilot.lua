@@ -578,6 +578,11 @@ function TBMG_AUTOPILOT.ComputeDriveCommand(ent, pos, nose, carRight, curFwdSpee
     local goalPos         = opts.goalPos
     local isFleeing       = opts.isFleeing == true
     local baseMaxSpd      = opts.maxSpeed or (goalPos and prof.pursuit or prof.cruise)
+    if (not goalPos) and (not isEmergency) then
+        -- every ordinary driver has their own habits (a bit cautious or a bit heavy-footed), so traffic spreads out
+        ent.AP_SpeedHabit = ent.AP_SpeedHabit or math.Rand(0.90, 1.06)
+        baseMaxSpd = baseMaxSpd * ent.AP_SpeedHabit
+    end
     local solidMask       = brushOnly and MASK_SOLID_BRUSHONLY or MASK_SOLID
 
     -- 1. Yield & pull over cleanly for approaching emergency sirens (unless emergency or reckless!)
@@ -752,6 +757,8 @@ function TBMG_AUTOPILOT.ComputeDriveCommand(ent, pos, nose, carRight, curFwdSpee
         local bestStaticClear = 0
         local passableArcs    = 0
         local centerBrushClr  = scanBaseDist
+        local arcScores       = {}
+        local bestDeg         = 0
 
         for idx, arc in ipairs(ARC_ANGLES) do
             local dir  = RotVec2D(nose, carRight, arc.deg)
@@ -865,12 +872,28 @@ function TBMG_AUTOPILOT.ComputeDriveCommand(ent, pos, nose, carRight, curFwdSpee
             -- Prefer calm smooth steering over jerky hard turns!
             score = score - math.abs(arc.steer) * 0.85
 
+            arcScores[idx] = score
             if score > bestScore then
                 bestScore     = score
                 bestSteer     = arc.steer
+                bestDeg       = arc.deg
                 bestClearFrac = effFrac
             end
         end
+
+        -- Blend the winning arc with its close neighbours (within ~20 deg) instead of snapping to one of 11 fixed
+        -- angles: smooth, continuous steering with no twitching. Arcs on the far side are never mixed in, so the
+        -- car can't average two ways round an obstacle and drive straight into it.
+        local wSum, sSum = 0, 0
+        for idx, arc in ipairs(ARC_ANGLES) do
+            local sc = arcScores[idx]
+            if sc and math.abs(arc.deg - bestDeg) <= 22 and sc > bestScore - 2.2 then
+                local w = math.exp((sc - bestScore) * 1.5)
+                wSum = wSum + w
+                sSum = sSum + w * arc.steer
+            end
+        end
+        if wSum > 0 then bestSteer = sSum / wSum end
 
         -- Smooth direct pursuit steering when target is close & straight path is clear
         if goalPos and (not isFleeing) and goalDir and centerBrushClr > 200 then
@@ -929,13 +952,29 @@ function TBMG_AUTOPILOT.ComputeDriveCommand(ent, pos, nose, carRight, curFwdSpee
     local upCap      = ((ent.UpcomingTurnDir or 0) > 0 and not goalPos) and math.min(baseMaxSpd, 255) or baseMaxSpd
     local targetSpd  = math.min(baseMaxSpd, upCap) * cornerMult
 
+    -- Closing in on a target that is off to the side or behind: slow down enough to swing round it
+    -- (a real car can't turn tighter than its steering allows, so charging past it at full speed just circles it)
+    if goalPos and (not isFleeing) then
+        local gv = goalPos - pos
+        gv.z = 0
+        local gDist = gv:Length()
+        if gDist < 650 then
+            local off = math.abs(math.AngleDifference(gv:Angle().y, nose:Angle().y))
+            if off > 40 then
+                targetSpd = math.min(targetSpd, 110 + gDist * 0.4)
+            end
+        end
+    end
+
     -- ONLY brake when an obstacle is ACTUALLY detected in front of the front bumper!
-    if immHit and (not immIsTraffic) and immClear < 195 then
-        local frac = math.Clamp((immClear - 28) / 167, 0, 1)
+    if immHit and (not immIsTraffic) then
+        -- Brake at an even rate (about 6.5 m/s^2) so the car comes to rest right at the obstacle instead of
+        -- hammering the brakes at the last moment: the speed that can still be stopped in the room left.
+        local vSafe = math.sqrt(2 * 260 * math.max(0, immClear - 28))
         -- If already turning onto a clearly open arc, keep smooth cornering momentum!
         local turnEscape = (plan.bestStaticClear >= 195 and math.abs(plan.steer) > 0.30 and immClear > 28)
         local minCrawl   = turnEscape and 145 or 0
-        targetSpd = math.min(targetSpd, Lerp(frac, minCrawl, targetSpd))
+        targetSpd = math.min(targetSpd, math.max(vSafe, minCrawl))
     end
 
     if followCap ~= nil then
@@ -949,9 +988,9 @@ function TBMG_AUTOPILOT.ComputeDriveCommand(ent, pos, nose, carRight, curFwdSpee
             targetSpd = 0
             isBraking = true
         elseif redDist <= 450 then
-            local rFrac = math.Clamp((redDist - 210) / 240, 0, 1)
-            targetSpd = math.min(targetSpd, Lerp(rFrac, 40, targetSpd))
-            isBraking = true
+            -- even, gentle braking (about 5.8 m/s^2) all the way down to the stop line
+            targetSpd = math.min(targetSpd, 40 + math.sqrt(2 * 230 * (redDist - 210)))
+            isBraking = targetSpd < (absSpd - 20)
         end
     elseif isEmergency and redDist and redDist <= 320 then
         targetSpd = math.min(targetSpd, baseMaxSpd * 0.68)
@@ -973,13 +1012,18 @@ function TBMG_AUTOPILOT.ComputeDriveCommand(ent, pos, nose, carRight, curFwdSpee
         stalledTooLong = true
     end
 
-    local noseDeadBlocked = spawnGraceDone
+    local nearWall = spawnGraceDone and (not waitingBehindTraffic) and (not redLightStop)
+        and immHit and (not immIsTraffic) and (immClear <= 70) and absSpd < 40
+    if nearWall then ent.AP_BlockedSince = ent.AP_BlockedSince or now else ent.AP_BlockedSince = nil end
+
+    local noseDeadBlocked = (spawnGraceDone
         and (not waitingBehindTraffic)
         and (not redLightStop)
         and immHit
         and (not immIsTraffic)
         and (immClear <= 32)
-        and (plan.bestStaticClear < 82)
+        and (plan.bestStaticClear < 82))
+        or (nearWall and (now - ent.AP_BlockedSince) >= 0.8)
 
     if (noseDeadBlocked or stalledTooLong) and now >= (ent.AP_RevCooldownUntil or 0) then
         if plan.centerBrushClr < 60 then

@@ -356,27 +356,45 @@ end
 --- Detects ANY approaching police vehicle with active sirens (Cruiser, Crown Vic,
 --- Foot Explorer, Street Interceptor, or SWAT Van — AI OR player-driven!) within 1150u!
 --- Returns: yielding (bool), pullOverSteer (-1..1), targetSpeed, turnSignal (0..3), braking (bool)
+local SIREN_CLASSES = { "ent_mcpd_cruiser", "ent_mcpd_swat_van", "ent_mcpd_semi", "ent_tbmg_ambulance", "ent_tbmg_firetruck" }
+local SirenCache = { t = -10, list = {} }
+
+--- Every vehicle that currently has its siren on. Looked up at most ~3x per second and shared by all cars
+--- (each car used to search the whole map for sirens 40 times a second).
+function TBMG_TRAFFIC.GetActiveSirenVehicles()
+    local now = CurTime()
+    if now - SirenCache.t > 0.3 then
+        SirenCache.t = now
+        local list = {}
+        for _, cls in ipairs(SIREN_CLASSES) do
+            for _, e in ipairs(ents.FindByClass(cls)) do
+                if IsValid(e) and e.GetSirenActive and e:GetSirenActive() then list[#list + 1] = e end
+            end
+        end
+        SirenCache.list = list
+    end
+    return SirenCache.list
+end
+
 function TBMG_TRAFFIC.CheckEmergencySirenYield(veh, pos, nose, carRight)
     local now = CurTime()
     local sirenNear = false
     local sirenDist = 99999
 
-    for _, cls in ipairs({ "ent_mcpd_cruiser", "ent_mcpd_swat_van", "ent_mcpd_semi", "ent_tbmg_ambulance", "ent_tbmg_firetruck" }) do
-        for _, cop in ipairs(ents.FindByClass(cls)) do
-            if IsValid(cop) and cop ~= veh and cop.GetSirenActive and cop:GetSirenActive() then
-                local cPos = cop:GetPos()
-                if math.abs(cPos.z - pos.z) <= 220 then
-                    local d2 = pos:DistToSqr(cPos)
-                    if d2 <= (1150 * 1150) then
-                        local d = math.sqrt(d2)
-                        -- React if close (< 780u) OR if siren car is approaching toward us!
-                        local toMe = (pos - cPos):GetNormalized()
-                        local copVel = cop:GetVelocity()
-                        local approaching = (d < 780) or (copVel:Length2D() > 70 and copVel:GetNormalized():Dot(toMe) > 0.25)
-                        if approaching then
-                            sirenNear = true
-                            if d < sirenDist then sirenDist = d end
-                        end
+    for _, cop in ipairs(TBMG_TRAFFIC.GetActiveSirenVehicles()) do
+        if IsValid(cop) and cop ~= veh and cop:GetSirenActive() then
+            local cPos = cop:GetPos()
+            if math.abs(cPos.z - pos.z) <= 220 then
+                local d2 = pos:DistToSqr(cPos)
+                if d2 <= (1150 * 1150) then
+                    local d = math.sqrt(d2)
+                    -- React if close (< 780u) OR if siren car is approaching toward us!
+                    local toMe = (pos - cPos):GetNormalized()
+                    local copVel = cop:GetVelocity()
+                    local approaching = (d < 780) or (copVel:Length2D() > 70 and copVel:GetNormalized():Dot(toMe) > 0.25)
+                    if approaching then
+                        sirenNear = true
+                        if d < sirenDist then sirenDist = d end
                     end
                 end
             end
@@ -419,48 +437,47 @@ function TBMG_TRAFFIC.CheckEmergencySirenYield(veh, pos, nose, carRight)
     end
 end
 
---- Smooth realistic following distance behind cars, trucks, or pedestrians (no jerky stop/go!).
+--- Follow-the-leader spacing: the faster the car in front is going, the bigger the gap we keep (about 0.6 s),
+--- and we close or open that gap smoothly instead of stop/go. Checked ~12x per second (cached) per car.
 --- Returns: capSpeed (number or nil), isBraking (bool), hitClose (bool)
 function TBMG_TRAFFIC.ComputeTrafficFollowSpeed(veh, pos, nose, cruiseMax)
-    local filterTbl = { veh }
+    local now = CurTime()
+    local cache = veh.TBMG_FollowCache
+    if cache and now < cache.t then return cache.cap, cache.brake, cache.close end
+
+    local cap, brake, close = nil, false, false
+    local vel        = veh:GetVelocity()
+    local selfFwd    = math.max(0, vel.x * nose.x + vel.y * nose.y)
+    local filterTbl  = { veh }
     if IsValid(veh.Trailer) then filterTbl[2] = veh.Trailer end
     local frontStart = veh.IsTBMGTruckCab and 164 or 106
-    local maxScan    = frontStart + 320
+    local scan       = math.Clamp(300 + selfFwd * 0.9, 320, 620)
 
     local tr = util.TraceHull({
         start  = pos + Vector(0, 0, 38) + nose * frontStart,
-        endpos = pos + Vector(0, 0, 38) + nose * maxScan,
+        endpos = pos + Vector(0, 0, 38) + nose * (frontStart + scan),
         mins   = Vector(-34, -34, 0),
         maxs   = Vector( 34,  34, 34),
         filter = filterTbl,
         mask   = MASK_SOLID,
     })
-    if not tr.Hit or not IsValid(tr.Entity) then
-        return nil, false, false
-    end
-    if not IsTrafficObstacleEnt(tr.Entity) then
-        return nil, false, false
+
+    if tr.Hit and IsValid(tr.Entity) and IsTrafficObstacleEnt(tr.Entity) then
+        local gap      = tr.Fraction * scan
+        local otherVel = tr.Entity:GetVelocity()
+        local otherFwd = math.max(0, otherVel.x * nose.x + otherVel.y * nose.y)
+        local minGap   = 58
+        local stdGap   = minGap + otherFwd * 0.6
+        local desired  = math.Clamp(otherFwd + (gap - stdGap) * 0.9, 0, cruiseMax)
+        if desired < cruiseMax then
+            cap   = desired
+            brake = desired < (selfFwd - 35)
+            close = (gap <= minGap + 10) and otherFwd < 25
+        end
     end
 
-    local gap      = tr.Fraction * 320
-    local otherVel = tr.Entity:GetVelocity()
-    local otherFwd = math.max(0, otherVel.x * nose.x + otherVel.y * nose.y)
-
-    -- If the vehicle ahead is already pulling away faster than us with comfortable room, don't brake!
-    if otherFwd >= cruiseMax * 0.92 and gap > 95 then
-        return nil, false, false
-    end
-
-    if gap <= 62 then
-        return 0, true, true
-    elseif gap <= 195 then
-        local frac = (gap - 62) / (195 - 62)
-        local desired = math.min(cruiseMax, math.max(otherFwd * 0.92, Lerp(frac, 55, cruiseMax)))
-        return desired, true, false
-    else
-        local desired = math.min(cruiseMax, math.max(otherFwd + 40, cruiseMax * 0.82))
-        return desired, (desired < cruiseMax * 0.88), false
-    end
+    veh.TBMG_FollowCache = { t = now + 0.08, cap = cap, brake = brake, close = close }
+    return cap, brake, close
 end
 
 --- Updates networked Turn Signals (0=off, 1=left, 2=right, 3=hazards), Brake Lights, & Reverse Lights!
@@ -504,6 +521,22 @@ local WHEEL_LOCAL_OFFSETS = {
     Vector(-34, -66, 26), -- Rear-Left
     Vector( 34, -66, 26), -- Rear-Right
 }
+
+-- Steering / grip limits per vehicle class: wheelbase (units), full-lock angle (deg), max sideways accel (units/s^2).
+-- AI cars steer like a real car: turn rate = speed * tan(lock) / wheelbase, so they can't spin on the spot and
+-- sweep wide at speed; heavy trucks turn wider and corner slower than cars.
+local DYN_BY_CLASS = {
+    ent_tbmg_firetruck    = { L = 150, maxDeg = 36, latA = 230 },
+    ent_tbmg_ambulance    = { L = 140, maxDeg = 38, latA = 250 },
+    ent_tbmg_coroner_van  = { L = 134, maxDeg = 40, latA = 270 },
+    ent_tbmg_van          = { L = 134, maxDeg = 40, latA = 270 },
+    ent_mcpd_swat_van     = { L = 138, maxDeg = 38, latA = 260 },
+    ent_mcpd_apc          = { L = 144, maxDeg = 36, latA = 240 },
+    ent_mcpd_cruiser      = { L = 128, maxDeg = 42, latA = 360 },
+    ent_mcpd_suspect_car  = { L = 128, maxDeg = 42, latA = 340 },
+    ent_tbmg_civilian_car = { L = 128, maxDeg = 42, latA = 300 },
+}
+local DYN_DEFAULT = { L = 132, maxDeg = 40, latA = 300 }
 
 local SUSPENSION_REST_LEN = 34.0 -- Target clearance from wheel mount (z=26) to ground -> glides over 16-22u curbs!
 local SUSPENSION_MAX_LEN  = 52.0
@@ -594,7 +627,14 @@ function TBMG_TRAFFIC.ApplyJeepSuspensionPhysics(ent, phys, dt, desiredSteer, de
 
     -- Smooth steering wheel interpolation (silky realistic rate — zero twitchy zig-zagging!)
     local steerLerpRate = (ent.IsCivilianTraffic) and 4.6 or 6.2
-    ent.SmoothSteer = Lerp(math.min(1, dt * steerLerpRate), ent.SmoothSteer or 0, math.Clamp(desiredSteer, -1, 1))
+    local curSteer  = ent.SmoothSteer or 0
+    local nextSteer = Lerp(math.min(1, dt * steerLerpRate), curSteer, math.Clamp(desiredSteer, -1, 1))
+    if not IsValid(ent.PlayerDriver) then
+        -- a steering wheel can only be turned so fast, and more slowly the faster you drive
+        local slew = Lerp(math.Clamp(absSpeed / 420, 0, 1), 3.4, 1.7) * dt
+        nextSteer = curSteer + math.Clamp(nextSteer - curSteer, -slew, slew)
+    end
+    ent.SmoothSteer = nextSteer
     ent:SetNWFloat("TBMG_Steer", ent.SmoothSteer)
 
     -- Engine pitch modulation
@@ -622,11 +662,20 @@ function TBMG_TRAFFIC.ApplyJeepSuspensionPhysics(ent, phys, dt, desiredSteer, de
             accelRate = ent.PlayerBoosting and 680 or 520
         end
     elseif ent.IsCivilianTraffic then
-        accelRate = (math.abs(desiredSpeed) < absSpeed) and 580 or 370
+        accelRate = (math.abs(desiredSpeed) < absSpeed) and 420 or 370
     else
-        accelRate = (math.abs(desiredSpeed) < absSpeed) and 800 or 490
+        accelRate = (math.abs(desiredSpeed) < absSpeed) and 500 or 490
     end
     local speedDiff = desiredSpeed - fwdSpeed
+    if not isPlayerDriven then
+        if speedDiff < 0 then
+            -- brake progressively: gentle for small corrections, hard only when the speed gap is big
+            accelRate = Lerp(math.Clamp(-speedDiff / 210, 0, 1), 230, accelRate)
+        else
+            -- the engine pulls less hard the faster it already goes
+            accelRate = accelRate * Lerp(math.Clamp(absSpeed / 520, 0, 1), 1.0, 0.5)
+        end
+    end
     local clampedDelta = math.Clamp(speedDiff, -accelRate * dt, accelRate * dt)
     local newFwd = fwdSpeed + clampedDelta
 
@@ -657,13 +706,26 @@ function TBMG_TRAFFIC.ApplyJeepSuspensionPhysics(ent, phys, dt, desiredSteer, de
         speedRatio = math.Clamp(absSpeed / 115, 0.08, 1.0)
     end
     local highSpdDamp = Lerp(math.Clamp((absSpeed - 280) / 520, 0, 1), 1.0, isPlayerDriven and 0.52 or 0.64)
-    local dirSign     = (fwdSpeed >= -12) and 1 or -1
-    local maxYawRate  = (isPlayerDriven and 106 or 114) * speedRatio * highSpdDamp
-    local yawVel      = ent.SmoothSteer * maxYawRate * dirSign
+    local yawVel
+    if isPlayerDriven then
+        local dirSign = (fwdSpeed >= -12) and 1 or -1
+        yawVel = ent.SmoothSteer * 106 * speedRatio * highSpdDamp * dirSign
+    else
+        local dyn  = DYN_BY_CLASS[ent:GetClass()] or DYN_DEFAULT
+        local rate = fwdSpeed * math.tan(math.rad(dyn.maxDeg) * ent.SmoothSteer) / dyn.L     -- rad/s, + = left
+        local rMax = dyn.latA / math.max(absSpeed, 60)                                       -- tyres give up (understeer)
+        yawVel = math.deg(math.Clamp(rate, -rMax, rMax))
+    end
+
+    -- Body motion: nose dips when braking and squats when accelerating, the body leans outward in a corner
+    local leanRoll  = math.Clamp(yawVel * 0.01745 * fwdSpeed * 0.0085, -3.2, 3.2)   -- + = left turn -> leans right
+    local leanPitch = math.Clamp((clampedDelta / dt) * 0.0030, -2.4, 2.4)
+    ent.LeanP = Lerp(math.min(1, dt * 5), ent.LeanP or 0, leanRoll)
+    ent.LeanR = Lerp(math.min(1, dt * 5), ent.LeanR or 0, leanPitch)
 
     local curAngVel = phys:GetAngleVelocity()
-    local levelP = -ang.p * 3.8
-    local levelR = -ang.r * 3.8
+    local levelP = -(ang.p - ent.LeanP) * 3.8
+    local levelR = -(ang.r - ent.LeanR) * 3.8
     phys:SetAngleVelocity(Vector(Lerp(0.45, curAngVel.x, levelR), Lerp(0.45, curAngVel.y, levelP), yawVel))
 
     return fwdSpeed

@@ -218,7 +218,7 @@ function ENT:DeployParamedics()
     self:EmitSound("doors/door_metal_medium_open1.wav", 75, 108, 0.7)
 
     local nose, carRight = TBMG_TRAFFIC.GetJeepAxes(self)
-    local rearBase = self:GetPos() - nose * 134 + Vector(0, 0, 12)
+    local rearBase = self:GetPos() - nose * 152 + Vector(0, 0, 12)
     local offsets  = { carRight * -34, carRight * 34 }
 
     -- Pick primary body for Medic 1; if a 2nd body is at this scene, Medic 2 splits off to triage it in parallel!
