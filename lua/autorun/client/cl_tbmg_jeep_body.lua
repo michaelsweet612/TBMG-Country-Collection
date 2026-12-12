@@ -57,6 +57,21 @@ surface.CreateFont("TBMG_MCPD_Motto", {
     antialias = true,
 })
 
+-- Tall condensed heavy face used for the big "MCPD" door lettering (matches the reference photos)
+surface.CreateFont("TBMG_MCPD_DoorBig", {
+    font      = "Impact",
+    size      = 104,
+    weight    = 500,
+    antialias = true,
+})
+
+surface.CreateFont("TBMG_MCPD_Impact", {
+    font      = "Impact",
+    size      = 104,
+    weight    = 500,
+    antialias = true,
+})
+
 surface.CreateFont("TBMG_MCPD_Fender", {
     font      = "Arial Black",
     size      = 32,
@@ -208,7 +223,7 @@ local function DrawSeatedDriver(ent, seatOffset, wheelOffset, dt, showDriver)
     end
 end
 
-local function DrawCockpitInterior(ent, cube, isVan, isExplorer, isSwat, isEmergencyDash)
+local function DrawCockpitInterior(ent, cube, isVan, isExplorer, isSwat, isEmergencyDash, isLow)
     local ang0 = Angle(0, 0, 0)
     render.MaterialOverride(WhiteMat)
 
@@ -218,6 +233,10 @@ local function DrawCockpitInterior(ent, cube, isVan, isExplorer, isSwat, isEmerg
     local seatZ   = isVan and 29 or (isExplorer and 27 or 21)
     local roofZ   = isVan and 86 or (isExplorer and 76 or 68)
     local mirY    = isVan and 44 or (isExplorer and 16 or 12)
+    if isSwat then roofZ = 100 end
+    if isLow then   -- low-slung sports car (Lamborghini street interceptor): everything sits close to the floor
+        dashY, dashZ, seatY, seatZ, roofZ, mirY = 26, 31, -12, 10, 56, 10
+    end
     local cabW    = isVan and 6.4 or 6.0
 
     -- Interior cabin floor mat + lower firewall
@@ -310,10 +329,16 @@ function TBMG_JEEP_BODY.DrawFilledJeep(ent, variant, bodyCol, driverModel, hasDr
     local wFront   = isVan and 66 or 64
     local wRear    = isVan and -68 or -64
 
-    DrawCarWheel(ent.TireMdl, ent, Vector(-wX, wFront, wZ), false, steerDeg, spinDeg, wScaleXY, wScaleZ, isPoliceWheel, ent.UsingSiloTire)
-    DrawCarWheel(ent.TireMdl, ent, Vector( wX, wFront, wZ), true,  steerDeg, spinDeg, wScaleXY, wScaleZ, isPoliceWheel, ent.UsingSiloTire)
-    DrawCarWheel(ent.TireMdl, ent, Vector(-wX, wRear,  wZ), false, 0,        spinDeg, wScaleXY, wScaleZ, isPoliceWheel, ent.UsingSiloTire)
-    DrawCarWheel(ent.TireMdl, ent, Vector( wX, wRear,  wZ), true,  0,        spinDeg, wScaleXY, wScaleZ, isPoliceWheel, ent.UsingSiloTire)
+    -- The sculpted bodies bring their own wheel meshes (cl_tbmg_vehicle_mesh.lua); the old tire model is the fallback
+    local VM = TBMG_VEHMESH and TBMG_VEHMESH.Get(variant)
+    if VM and VM.wheels then
+        TBMG_VEHMESH.DrawWheels(ent, VM, steerDeg, spinDeg)
+    else
+        DrawCarWheel(ent.TireMdl, ent, Vector(-wX, wFront, wZ), false, steerDeg, spinDeg, wScaleXY, wScaleZ, isPoliceWheel, ent.UsingSiloTire)
+        DrawCarWheel(ent.TireMdl, ent, Vector( wX, wFront, wZ), true,  steerDeg, spinDeg, wScaleXY, wScaleZ, isPoliceWheel, ent.UsingSiloTire)
+        DrawCarWheel(ent.TireMdl, ent, Vector(-wX, wRear,  wZ), false, 0,        spinDeg, wScaleXY, wScaleZ, isPoliceWheel, ent.UsingSiloTire)
+        DrawCarWheel(ent.TireMdl, ent, Vector( wX, wRear,  wZ), true,  0,        spinDeg, wScaleXY, wScaleZ, isPoliceWheel, ent.UsingSiloTire)
+    end
 
     -- 2. Seated NPC Driver + ALWAYS-Visible Rotating Steering Wheel & Detailed Cockpit Interior!
     local isEmergencyDash = isCop or isSwat or isPoliceVan or isAmbulance or isFireTruck or isCoroner
@@ -321,10 +346,12 @@ function TBMG_JEEP_BODY.DrawFilledJeep(ent, variant, bodyCol, driverModel, hasDr
         DrawSeatedDriver(ent, Vector(-16, 18, 28), Vector(-16, 36, 52), dt, hasDriver)
     elseif isExplorer then
         DrawSeatedDriver(ent, Vector(-15, -8, 27), Vector(-15, 12, 49), dt, hasDriver)
+    elseif isIntercep then
+        DrawSeatedDriver(ent, Vector(-15, -12, 9), Vector(-15, 8, 29), dt, hasDriver)
     else
         DrawSeatedDriver(ent, Vector(-15, -14, 21), Vector(-15, 6, 43), dt, hasDriver)
     end
-    DrawCockpitInterior(ent, ent.PartCube, isVan, isExplorer, isSwat, isEmergencyDash)
+    DrawCockpitInterior(ent, ent.PartCube, isVan, isExplorer, isSwat, isEmergencyDash, isIntercep)
 
     local cube = ent.PartCube
     local ang0 = Angle(0, 0, 0)
@@ -351,7 +378,6 @@ function TBMG_JEEP_BODY.DrawFilledJeep(ent, variant, bodyCol, driverModel, hasDr
 
     -- New sculpted body shell (cl_tbmg_vehicle_mesh.lua). While it is still being built in the
     -- background (or if it ever fails) the old block body below is used as a fallback.
-    local VM = TBMG_VEHMESH and TBMG_VEHMESH.Get(variant)
     render.MaterialOverride(WhiteMat)
 
     if VM then
@@ -935,75 +961,94 @@ local function DrawBadge(x, y, sz)
     surface.DrawTexturedRect(x - sz * 0.5, y - sz * 0.5, sz, sz)
 end
 
--- Livery for the sculpted bodies: every anchor comes from the body's own layout table
--- (TBMG_VEHMESH.Spec(variant).dec), so badges and text always sit on real surfaces.
+-- Livery for the sculpted bodies: every badge / text block is its own 3D2D plane placed on the real
+-- body wall (position + wall x come from TBMG_VEHMESH), using the per-vehicle layout in `spec.dec`.
 local function DrawLiveryOnMesh(ent, variant, D)
-    local d  = D.dec
-    local sc = d.scale
-    local sideX = D.hw + 0.2
+    local d   = D.dec
+    local sc0 = d.scale
+    local VM  = TBMG_VEHMESH
     local isAmb, isFire, isCor = (variant == "ambulance"), (variant == "fire_truck"), (variant == "coroner_van")
-    local isSwat, isPVan  = (variant == "swat_van"), (variant == "police_van")
+    local isSwat, isPVan = (variant == "swat_van"), (variant == "police_van")
     local isParking, isPink = (variant == "parking_enforce"), (variant == "pink_interceptor")
     local isCop = (variant == "police" or variant == "crown_vic" or variant == "foot_explorer" or variant == "interceptor"
         or isPink or isParking or isPVan or isSwat)
     if not (isCop or isAmb or isFire or isCor) then return end
 
-    local textCol = isSwat and COL_SWAT_BLUE or COL_NYPD_BLUE
-    local fenderBg = isPink and COL_PINK_BG or COL_WHITE_BG
-    local colGold, colSub = Color(246, 206, 72, 255), Color(216, 224, 236, 255)
+    local textCol  = isSwat and COL_SWAT_BLUE or (isPink and Color(20, 74, 170) or COL_NYPD_BLUE)
+    local colGold  = Color(246, 206, 72, 255)
+    local colSub   = Color(216, 224, 236, 255)
+    local C1 = TEXT_ALIGN_CENTER
 
-    for _, sd in ipairs({ -1, 1 }) do
-        local sPos = ent:LocalToWorld(Vector(sd * sideX, 0, d.z))
-        local sAng = ent:LocalToWorldAngles(Angle(0, sd * 90, 90))
-        local function X(yw) return sd * yw / sc end          -- world Y -> 2D x (reads nose-to-tail correctly on both sides)
-        local function Yv(zw) return (d.z - zw) / sc end      -- world Z -> 2D y
-        cam.Start3D2D(sPos, sAng, sc)
-            if isCop then
-                DrawBadge(X(d.shieldY), Yv(d.shieldZ), d.shieldS / sc)
-                if isParking then
-                    draw.SimpleText("MCPD", "TBMG_MCPD_DoorBig", X(d.mcpdY), 0, textCol, TEXT_ALIGN_CENTER, TEXT_ALIGN_CENTER)
-                    draw.SimpleText("PARKING", "TBMG_MCPD_Motto", X(d.stackY), -14, textCol, TEXT_ALIGN_CENTER, TEXT_ALIGN_CENTER)
-                    draw.SimpleText("ENFORCEMENT", "TBMG_MCPD_Motto", X(d.stackY), 18, textCol, TEXT_ALIGN_CENTER, TEXT_ALIGN_CENTER)
-                else
-                    draw.SimpleText("MCPD", "TBMG_MCPD_DoorBig", X(d.mcpdY), Yv(d.z), textCol, TEXT_ALIGN_CENTER, TEXT_ALIGN_CENTER)
-                    draw.SimpleText("CONTAIN",     "TBMG_MCPD_Motto", X(d.stackY), -26, textCol, TEXT_ALIGN_CENTER, TEXT_ALIGN_CENTER)
-                    draw.SimpleText("PROSECUTION", "TBMG_MCPD_Motto", X(d.stackY),   2, textCol, TEXT_ALIGN_CENTER, TEXT_ALIGN_CENTER)
-                    draw.SimpleText("RESISTING",   "TBMG_MCPD_Motto", X(d.stackY),  30, textCol, TEXT_ALIGN_CENTER, TEXT_ALIGN_CENTER)
-                end
-                if d.fenderY then
-                    local fy = Yv(d.fenderZ)
-                    draw.RoundedBox(2, X(d.fenderY) - 74, fy - 17, 148, 34, fenderBg)
-                    draw.SimpleText(isParking and "TRAFFIC" or "POLICE", "TBMG_MCPD_Fender", X(d.fenderY), fy, textCol, TEXT_ALIGN_CENTER, TEXT_ALIGN_CENTER)
-                end
-            elseif isAmb then
-                DrawMedicalCross(X(d.crossY), Yv(d.crossZ), d.crossS / sc, COL_EMS_RED)
-                draw.SimpleText("AMBULANCE", "TBMG_MCPD_DoorMed", X(d.textY), Yv(d.textZ), COL_EMS_RED, TEXT_ALIGN_CENTER, TEXT_ALIGN_CENTER)
-                draw.SimpleText("TBMG EMS  •  911", "TBMG_MCPD_Fender", X(d.textY), Yv(d.subZ), Color(22, 62, 138), TEXT_ALIGN_CENTER, TEXT_ALIGN_CENTER)
-            elseif isFire then
-                draw.SimpleText("TBMG FIRE DEPT", "TBMG_MCPD_DoorMed", X(d.titleY), Yv(d.titleZ), COL_FIRE_GOLD, TEXT_ALIGN_CENTER, TEXT_ALIGN_CENTER)
-                draw.SimpleText("ENGINE 01  •  RESCUE", "TBMG_MCPD_Motto", X(d.titleY), Yv(d.subZ), COL_WHITE_BG, TEXT_ALIGN_CENTER, TEXT_ALIGN_CENTER)
-            elseif isCor then
-                DrawBadge(X(d.shieldY), Yv(d.shieldZ), d.shieldS / sc)
-                draw.SimpleText("THE CORONER", "TBMG_MCPD_DoorMed", X(d.textY), Yv(d.textZ), colGold, TEXT_ALIGN_CENTER, TEXT_ALIGN_CENTER)
-                draw.SimpleText("Cleaning up scenes and crime scenes for MCPD", "TBMG_Coroner_Slogan", X(d.textY), Yv(d.subZ), colSub, TEXT_ALIGN_CENTER, TEXT_ALIGN_CENTER)
-            end
+    -- one flat 3D2D plane glued to the side wall at (y, z); drawing coordinates are centered on (0, 0)
+    local function Item(sd, y, z, k, fn)
+        local m   = VM.Meta(D, y)
+        local pos = ent:LocalToWorld(Vector(sd * (m.hw + 0.2), y, z))
+        local ang = ent:LocalToWorldAngles(Angle(0, sd * 90, 90))
+        cam.Start3D2D(pos, ang, sc0 * (k or 1))
+            fn()
         cam.End3D2D()
     end
 
-    -- Hood marking: lies exactly on the hood surface (height + slope taken from the body)
-    if not isSwat then
+    for _, sd in ipairs({ -1, 1 }) do
+        if isCop then
+            Item(sd, d.shieldY, d.shieldZ, 1, function() DrawBadge(0, 0, d.shieldS / sc0) end)
+            if isParking then
+                Item(sd, d.mcpdY, d.mcpdZ, d.mcpdK, function() draw.SimpleText("MCPD", "TBMG_MCPD_DoorBig", 0, 0, textCol, C1, C1) end)
+                Item(sd, d.stackY, d.stackZ, d.stackK or 1, function()
+                    draw.SimpleText("PARKING", "TBMG_MCPD_Motto", 0, -14, textCol, C1, C1)
+                    draw.SimpleText("ENFORCEMENT", "TBMG_MCPD_Motto", 0, 16, textCol, C1, C1)
+                end)
+            else
+                Item(sd, d.mcpdY, d.mcpdZ, d.mcpdK, function() draw.SimpleText("MCPD", d.mcpdFont or "TBMG_MCPD_DoorBig", 0, 0, textCol, C1, C1) end)
+                Item(sd, d.stackY, d.stackZ, d.stackK, function()
+                    local lines = d.stackLines or { d.word or "CONTAIN", "PROSECUTION", "RESISTING" }
+                    local pitch = d.stackP or 28
+                    for i, t in ipairs(lines) do
+                        draw.SimpleText(t, "TBMG_MCPD_Motto", 0, (i - (#lines + 1) * 0.5) * pitch, textCol, C1, C1)
+                    end
+                end)
+            end
+            if d.fenderY then
+                Item(sd, d.fenderY, d.fenderZ, d.fenderK or 1.3, function()
+                    draw.SimpleText(d.fenderText or (isParking and "TRAFFIC" or "POLICE"), "TBMG_MCPD_Fender", 0, 0, textCol, C1, C1)
+                end)
+            end
+            if d.quarterShield then
+                local q = d.quarterShield
+                Item(sd, q.y, q.z, 1, function() DrawBadge(0, 0, q.s / sc0) end)
+            end
+            if d.swatY then
+                Item(sd, d.swatY, d.swatZ, d.swatK or 1, function() draw.SimpleText("MCPD SWAT", "TBMG_MCPD_Impact", 0, 0, textCol, C1, C1) end)
+            end
+            if d.plateY then
+                Item(sd, d.plateY, d.plateZ, d.plateK or 0.9, function() draw.SimpleText("1B7 7CST", "TBMG_MCPD_Fender", 0, 0, textCol, C1, C1) end)
+            end
+        elseif isAmb then
+            Item(sd, d.crossY, d.crossZ, 1, function() DrawMedicalCross(0, 0, d.crossS / sc0, COL_EMS_RED) end)
+            Item(sd, d.textY, d.textZ, 1, function() draw.SimpleText("AMBULANCE", "TBMG_MCPD_DoorMed", 0, 0, COL_EMS_RED, C1, C1) end)
+            Item(sd, d.textY, d.subZ, 1, function() draw.SimpleText("TBMG EMS  •  911", "TBMG_MCPD_Fender", 0, 0, Color(22, 62, 138), C1, C1) end)
+        elseif isFire then
+            Item(sd, d.titleY, d.titleZ, 1, function() draw.SimpleText("TBMG FIRE DEPT", "TBMG_MCPD_DoorMed", 0, 0, COL_FIRE_GOLD, C1, C1) end)
+            Item(sd, d.titleY, d.subZ, 1, function() draw.SimpleText("ENGINE 01  •  RESCUE", "TBMG_MCPD_Motto", 0, 0, COL_WHITE_BG, C1, C1) end)
+        elseif isCor then
+            Item(sd, d.shieldY, d.shieldZ, 1, function() DrawBadge(0, 0, d.shieldS / sc0) end)
+            Item(sd, d.textY, d.textZ, 1, function() draw.SimpleText("THE CORONER", "TBMG_MCPD_DoorMed", 0, 0, colGold, C1, C1) end)
+            Item(sd, d.textY, d.subZ, 1, function() draw.SimpleText("Cleaning up scenes and crime scenes for MCPD", "TBMG_Coroner_Slogan", 0, 0, colSub, C1, C1) end)
+        end
+    end
+
+    -- Hood marking: only where the reference picture has one; lies on the hood (height + slope from the body)
+    local hoodTxt = d.hoodText
+    if isAmb then hoodTxt = "AMBULANCE" elseif isFire then hoodTxt = "FIRE DEPT" elseif isCor then hoodTxt = "THE CORONER" end
+    if hoodTxt and not d.noHood then
         local hy = d.hoodY
-        local z0, z1 = TBMG_VEHMESH.TopZ(D, hy + 3), TBMG_VEHMESH.TopZ(D, hy - 3)
+        local z0, z1 = VM.TopZ(D, hy + 3), VM.TopZ(D, hy - 3)
         local roll = -math.deg(math.atan2(z0 - z1, 6))
-        local hoodPos = ent:LocalToWorld(Vector(0, hy, (z0 + z1) * 0.5 + 0.25))
+        local hoodPos = ent:LocalToWorld(Vector(d.hoodX or 0, hy, (z0 + z1) * 0.5 + 0.25))
         local hoodAng = ent:LocalToWorldAngles(Angle(0, 180, roll))
-        cam.Start3D2D(hoodPos, hoodAng, 0.14)
-            local txt, col = "POLICE", textCol
-            if isAmb then txt, col = "AMBULANCE", COL_EMS_RED
-            elseif isFire then txt, col = "FIRE DEPT", COL_FIRE_GOLD
-            elseif isCor then txt, col = "THE CORONER", colGold
-            elseif isParking then txt = "PARKING" end
-            draw.SimpleText(txt, "TBMG_MCPD_Rear", 0, 0, col, TEXT_ALIGN_CENTER, TEXT_ALIGN_CENTER)
+        local col = isAmb and COL_EMS_RED or (isFire and COL_FIRE_GOLD or (isCor and colGold or textCol))
+        cam.Start3D2D(hoodPos, hoodAng, d.hoodScale or 0.13)
+            draw.SimpleText(hoodTxt, "TBMG_MCPD_Rear", 0, 0, col, C1, C1)
         cam.End3D2D()
     end
 
@@ -1012,23 +1057,23 @@ local function DrawLiveryOnMesh(ent, variant, D)
     local rearAng = ent:LocalToWorldAngles(Angle(0, 0, 90))
     cam.Start3D2D(rearPos, rearAng, 0.12)
         if isSwat then
-            draw.SimpleText("MCPD", "TBMG_MCPD_Rear", 0, -30, textCol, TEXT_ALIGN_CENTER, TEXT_ALIGN_CENTER)
-            draw.SimpleText("TACTICAL", "TBMG_MCPD_Motto", 0, 0, textCol, TEXT_ALIGN_CENTER, TEXT_ALIGN_CENTER)
+            draw.SimpleText("MCPD", "TBMG_MCPD_Rear", 0, -30, textCol, C1, C1)
+            draw.SimpleText("TACTICAL", "TBMG_MCPD_Motto", 0, 0, textCol, C1, C1)
             DrawBadge(0, 52, 80)
         elseif isParking then
-            draw.SimpleText("MCPD TRAFFIC", "TBMG_MCPD_Fender", 0, -10, textCol, TEXT_ALIGN_CENTER, TEXT_ALIGN_CENTER)
+            draw.SimpleText("MCPD TRAFFIC", "TBMG_MCPD_Fender", 0, -10, textCol, C1, C1)
             DrawBadge(0, 34, 48)
         elseif isAmb then
             DrawMedicalCross(0, 6, 90, COL_EMS_RED)
-            draw.SimpleText("EMS 911", "TBMG_MCPD_Rear", 0, -70, COL_EMS_RED, TEXT_ALIGN_CENTER, TEXT_ALIGN_CENTER)
+            draw.SimpleText("EMS 911", "TBMG_MCPD_Rear", 0, -70, COL_EMS_RED, C1, C1)
         elseif isFire then
-            draw.SimpleText("TBMG FIRE", "TBMG_MCPD_Rear", 0, -50, COL_FIRE_GOLD, TEXT_ALIGN_CENTER, TEXT_ALIGN_CENTER)
-            draw.SimpleText("KEEP BACK 200 FT", "TBMG_MCPD_Motto", 0, -10, COL_WHITE_BG, TEXT_ALIGN_CENTER, TEXT_ALIGN_CENTER)
+            draw.SimpleText("TBMG FIRE", "TBMG_MCPD_Rear", 0, -50, COL_FIRE_GOLD, C1, C1)
+            draw.SimpleText("KEEP BACK 200 FT", "TBMG_MCPD_Motto", 0, -10, COL_WHITE_BG, C1, C1)
         elseif isCor then
             DrawBadge(0, -50, 72)
-            draw.SimpleText("THE CORONER", "TBMG_MCPD_Rear", 0, 8, colGold, TEXT_ALIGN_CENTER, TEXT_ALIGN_CENTER)
+            draw.SimpleText("THE CORONER", "TBMG_MCPD_Rear", 0, 8, colGold, C1, C1)
         else
-            draw.SimpleText("MCPD", "TBMG_MCPD_Rear", -38, 0, textCol, TEXT_ALIGN_CENTER, TEXT_ALIGN_CENTER)
+            draw.SimpleText("MCPD", "TBMG_MCPD_Rear", -38, 0, textCol, C1, C1)
             DrawBadge(56, 0, 54)
         end
     cam.End3D2D()
@@ -1237,6 +1282,8 @@ local function DrawMCPDLivery(ent, variant)
         end
     cam.End3D2D()
 end
+
+TBMG_JEEP_BODY.DrawLivery = DrawMCPDLivery
 
 function TBMG_JEEP_BODY.DrawLights(ent, hasDriver, sirenOn, variant)
     -- Render authentic 3D2D NYPD-style MCPD decals & official shield patch first!
