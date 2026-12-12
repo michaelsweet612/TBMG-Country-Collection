@@ -856,50 +856,7 @@ hook.Add("PostDrawOpaqueRenderables", "MCPD_DrawRankStripesAndHolsters", functio
                         end
                     end
                 elseif ent:GetNWBool("MCPD_IsSWAT", false) then
-                    -- Custom MCPD SWAT Tactical Plate-Carrier Armor Vest, Chest Mag Pouches, & SWAT Trim!
-                    local sp2 = ent:LookupBone("ValveBiped.Bip01_Spine2")
-                    if sp2 then
-                        local sm = ent:GetBoneMatrix(sp2)
-                        if sm and sm:GetTranslation():LengthSqr() > 1 then
-                            local p, a = sm:GetTranslation(), sm:GetAngles()
-                            -- Front & Back Matte-Kevlar Ballistic Vest Plates
-                            DrawAccentPiece(p, a, Vector(2.0,  5.6, 0), Angle(0, 0, 0), Vector(0.95, 0.24, 0.96), 0.10, 0.12, 0.16)
-                            DrawAccentPiece(p, a, Vector(1.8, -5.8, 0), Angle(0, 0, 0), Vector(0.94, 0.24, 0.94), 0.10, 0.12, 0.16)
-                            -- Side Cummerbund Straps
-                            DrawAccentPiece(p, a, Vector(0.4, 0,  6.2), Angle(0, 0, 0), Vector(0.60, 0.65, 0.16), 0.11, 0.13, 0.17)
-                            DrawAccentPiece(p, a, Vector(0.4, 0, -6.2), Angle(0, 0, 0), Vector(0.60, 0.65, 0.16), 0.11, 0.13, 0.17)
-                            -- 3 Lower-Chest Rifle Ammo Magazine Pouches
-                            DrawAccentPiece(p, a, Vector(-1.2, 6.7, -3.0), Angle(0, 0, 0), Vector(0.36, 0.16, 0.20), 0.07, 0.09, 0.12)
-                            DrawAccentPiece(p, a, Vector(-1.2, 6.7,  0.0), Angle(0, 0, 0), Vector(0.36, 0.16, 0.20), 0.07, 0.09, 0.12)
-                            DrawAccentPiece(p, a, Vector(-1.2, 6.7,  3.0), Angle(0, 0, 0), Vector(0.36, 0.16, 0.20), 0.07, 0.09, 0.12)
-                            -- Crisp Tactical SWAT Blue + White Chest & Back Identification Strips
-                            DrawAccentPiece(p, a, Vector(5.2,  6.5, 0), Angle(0, 0, 0), Vector(0.14, 0.08, 0.68), 0.18, 0.56, 0.96)
-                            DrawAccentPiece(p, a, Vector(3.8,  6.5, 0), Angle(0, 0, 0), Vector(0.08, 0.08, 0.56), 0.90, 0.94, 1.00)
-                            DrawAccentPiece(p, a, Vector(4.8, -6.6, 0), Angle(0, 0, 0), Vector(0.14, 0.08, 0.68), 0.18, 0.56, 0.96)
-                        end
-                    end
-                    -- Tactical Kevlar Shoulder Pads + Blue Squad Stripe
-                    for _, armBoneName in ipairs({ "ValveBiped.Bip01_L_UpperArm", "ValveBiped.Bip01_R_UpperArm" }) do
-                        local armBone = ent:LookupBone(armBoneName)
-                        if armBone then
-                            local m = ent:GetBoneMatrix(armBone)
-                            if m and m:GetTranslation():LengthSqr() > 1 then
-                                local aPos, aAng = m:GetTranslation(), m:GetAngles()
-                                DrawAccentPiece(aPos, aAng, Vector(2.4, 0, 0), Angle(0, 0, 0), Vector(0.50, 0.52, 0.52), 0.12, 0.14, 0.19)
-                                DrawAccentPiece(aPos, aAng, Vector(4.2, 0, 0), Angle(0, 0, 0), Vector(0.06, 0.44, 0.44), 0.20, 0.58, 0.98)
-                            end
-                        end
-                    end
-                    -- Tactical Utility Belt Pouches & Drop-Leg Holster Rig
-                    local pelv = ent:LookupBone("ValveBiped.Bip01_Pelvis")
-                    if pelv then
-                        local pm = ent:GetBoneMatrix(pelv)
-                        if pm and pm:GetTranslation():LengthSqr() > 1 then
-                            local pPos, pAng = pm:GetTranslation(), pm:GetAngles()
-                            DrawAccentPiece(pPos, pAng, Vector(1.2, 0,  6.8), Angle(0, 0, 0), Vector(0.32, 0.34, 0.22), 0.08, 0.10, 0.13)
-                            DrawAccentPiece(pPos, pAng, Vector(1.2, 0, -6.8), Angle(0, 0, 0), Vector(0.32, 0.34, 0.22), 0.08, 0.10, 0.13)
-                        end
-                    end
+                    -- vest, pouches, shoulder and belt gear are drawn by cl_tbmg_vest.lua
                     local rThigh = ent:LookupBone("ValveBiped.Bip01_R_Thigh")
                     if rThigh then
                         local tm = ent:GetBoneMatrix(rThigh)

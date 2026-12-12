@@ -1,4 +1,4 @@
-"""Measure HL2 people and write the chest shapes the vests are fitted to (lua/autorun/client/cl_tbmg_vest_fit.lua).
+"""Measure HL2 people and write the shapes their gear is fitted to (lua/autorun/client/cl_tbmg_vest_fit.lua).
 
 Vest space, same as Angel's: x = out of the chest, y = the wearer's left, z = up.
 The Spine2 bone has x up, y forward, z left, so vest (x, y, z) is bone (y, z, x).
@@ -9,7 +9,8 @@ import hl2mdl
 
 OUT = os.path.join(os.path.dirname(__file__), "..", "..", "lua", "autorun", "client", "cl_tbmg_vest_fit.lua")
 TORSO = ["Bip01_" + n for n in ("Pelvis", "Spine", "Spine1", "Spine2", "Spine4", "L_Clavicle", "R_Clavicle")]
-FITS = {"police": ["police"], "male": ["male_02", "male_05", "male_08"], "female": ["female_02"]}
+FITS = {"police": ["police"], "male": ["male_02", "male_05", "male_08", "male_g2"], "female": ["female_02"],
+        "rebel_male": ["rebel_male", "medic_male"], "rebel_female": ["rebel_female", "medic_female"]}
 HEIGHTS = [-8, -6, -4, -2, 0, 2, 4, 6, 8, 9.5, 10.8]
 SIDES, GAP = 32, 0.55
 
@@ -79,6 +80,81 @@ def fit(keys):
     return rings, y, strap
 
 
+def frame(m, bone, up=None):
+    """Forward and up of the person, in one bone's own coordinates."""
+    mats = dict(m.bones)
+    spine = mats["ValveBiped.Bip01_Spine2"][:, :3]
+    fwd = spine.T @ (0, 1, 0)                                    # out of the chest, in model space
+    fwd[2] = 0
+    fwd /= np.linalg.norm(fwd)
+    R = mats["ValveBiped.Bip01_" + bone][:, :3]
+    f = R @ fwd
+    u = np.array(up, float) if up is not None else R @ (0, 0, 1)
+    u /= np.linalg.norm(u)
+    f -= u * (f @ u)
+    f /= np.linalg.norm(f)
+    return f, u
+
+
+def part(m, bone, bones, f, u):
+    """Points over the surface belonging to some bones, in a part's own space (x forward, y left, z up)."""
+    P = m.in_bone("ValveBiped.Bip01_" + bone) @ np.stack([f, np.cross(u, f), u]).T
+    mine = np.isin(m.names(), ["Bip01_" + b for b in bones])
+    tris = m.tris[mine[m.tris].sum(1) >= 2]
+    n = 6
+    bary = np.array([(a / n, b / n, 1 - a / n - b / n) for a in range(n + 1) for b in range(n + 1 - a)])
+    return np.einsum("kj,tjc->tkc", bary, P[tris]).reshape(-1, 3)
+
+
+def head_fit(keys):
+    """The top of the head, for a hard hat."""
+    clouds = []
+    for k in keys:
+        m = hl2mdl.Model(hl2mdl.PEOPLE[k])
+        f, u = frame(m, "Head1")
+        clouds.append(part(m, "Head1", ["Head1"], f, u))
+    S = np.concatenate(clouds)
+    top = max(c[:, 2].max() for c in clouds)
+    base = top - 3.9                                              # just above the brows
+    cap = S[S[:, 2] > base]
+    lo, hi = cap.min(0), cap.max(0)
+    return dict(fwd=f, up=u, cx=(lo[0] + hi[0]) / 2, rx=(hi[0] - lo[0]) / 2 + 0.45,
+                ry=max(abs(lo[1]), abs(hi[1])) + 0.45, base=base, top=top)
+
+
+def tube(S, heights, gap):
+    rings = []
+    for h in heights:
+        band = S[np.abs(S[:, 2] - h) < 1.2][:, :2]
+        cx, cy = (band.max(0) + band.min(0)) / 2
+        poly = hull(band - (0, cy))
+        rings.append((h, cx, cy, [reach(poly, cx, i / 16 * 2 * math.pi) + gap for i in range(16)]))
+    return rings
+
+
+def arm_fit(side):
+    """Rings round the top of an upper arm, for a shoulder pad (z runs up toward the shoulder)."""
+    m = hl2mdl.Model(hl2mdl.PEOPLE["police"])
+    bone = side + "_UpperArm"
+    f, u = frame(m, bone, up=(-1, 0, 0))
+    S = part(m, bone, [bone], f, u)
+    return dict(fwd=f, up=u, rings=tube(S, [-5.6, -4.4, -2.6, -0.8], 0.5))
+
+
+def hip_fit():
+    """Where belt pouches go."""
+    m = hl2mdl.Model(hl2mdl.PEOPLE["police"])
+    f, u = frame(m, "Pelvis")
+    S = part(m, "Pelvis", ["Pelvis", "Spine"], f, u)
+    z = 1.5
+    band = S[np.abs(S[:, 2] - z) < 1.2]
+    return dict(fwd=f, up=u, z=z, back=band[:, 0].min(), side=np.abs(band[:, 1]).max())
+
+
+def vec(v):
+    return "{ " + ", ".join(num(float(x)) for x in v) + " }"
+
+
 def num(v):
     return f"{v:.2f}".rstrip("0").rstrip(".")
 
@@ -91,6 +167,18 @@ if __name__ == "__main__":
         out.append(f"    {name} = {{")
         out.append(f"        strapY = {num(y)},")
         out.append("        strap = { " + ", ".join(f"{{ {num(a)}, {num(b)} }}" for a, b in strap) + " },")
+        if name == "police":
+            hips = hip_fit()
+            out.append(f"        hips = {{ fwd = {vec(hips['fwd'])}, up = {vec(hips['up'])}, z = {num(hips['z'])}, back = {num(hips['back'])}, side = {num(hips['side'])} }},")
+            for side in "LR":
+                arm = arm_fit(side)
+                out.append(f"        arm{side} = {{ fwd = {vec(arm['fwd'])}, up = {vec(arm['up'])}, rings = {{")
+                for h, cx, cy, rs in arm["rings"]:
+                    out.append(f"            {{ z = {num(h)}, cx = {num(cx)}, cy = {num(cy)}, r = {vec(rs)} }},")
+                out.append("        } },")
+        else:
+            hd = head_fit(keys)
+            out.append(f"        head = {{ fwd = {vec(hd['fwd'])}, up = {vec(hd['up'])}, " + ", ".join(f"{k} = {num(hd[k])}" for k in ("cx", "rx", "ry", "base", "top")) + " },")
         out.append("        rings = {")
         for h, cx, rs in rings:
             out.append(f"            {{ z = {num(h)}, cx = {num(cx)}, r = {{ {', '.join(map(num, rs))} }} }},")

@@ -4866,6 +4866,7 @@ InitMCPDUnit = function(npc, rankNum, startArmed)
     npc:SetNWBool("MCPD_NoGear", isNoGear)
     npc:SetNWBool("MCPD_Alive", true)
     npc:SetNWInt("MCPDRank", rankNum)
+    if TBMG_GiveNameTag then TBMG_GiveNameTag(npc) end
     npc:SetNWBool("MCPD_HasManhack", (not isNoGear) and (not isJugg) and (not isSWAT) and (not isAreaGuard) and (not isUndercover) and (not isParking))
     npc:SetNWString("Name", info.name)
     npc:SetNWString("PrintName", info.name)

@@ -474,21 +474,7 @@ local function DrawHumanoidCosmetics(npcMdl, origin, cosmeticType, extra)
         end
 
     elseif cosmeticType == "construction" then
-        -- Exact Construction Worker hard hat + safety-orange reflective vest from cl_tbmg_civilians.lua!
-        local hPos, hAng = GetBoneTransform(npcMdl, "ValveBiped.Bip01_Head1")
-        if hPos then
-            DrawBoneSphere(hPos, hAng, Vector(4.7, 0.2, 0), Angle(0, 0, 0), Vector(0.76, 0.98, 0.96), 0.98, 0.80, 0.06)
-            DrawBoneCube(hPos, hAng, Vector(3.3, -4.8, 0), Angle(0, 0, 0), Vector(0.06, 0.36, 0.70), 0.96, 0.76, 0.05)
-            DrawBoneCube(hPos, hAng, Vector(3.2, 0.2, 0),  Angle(0, 0, 0), Vector(0.05, 0.92, 0.90), 0.92, 0.72, 0.05)
-            DrawBoneCube(hPos, hAng, Vector(7.0, 0.0, 0),  Angle(0, 0, 0), Vector(0.14, 0.62, 0.14), 1.00, 0.85, 0.12)
-        end
-        local p, a = GetBoneTransform(npcMdl, "ValveBiped.Bip01_Spine2")
-        if p then
-            DrawBoneCube(p, a, Vector(1.6,  5.3, 0), Angle(0, 0, 0), Vector(0.88, 0.16, 0.92), 0.96, 0.40, 0.05)
-            DrawBoneCube(p, a, Vector(1.5, -5.5, 0), Angle(0, 0, 0), Vector(0.88, 0.16, 0.90), 0.96, 0.40, 0.05)
-            DrawBoneCube(p, a, Vector(3.2,  5.9, 0), Angle(0, 0, 0), Vector(0.08, 0.06, 0.92), 0.98, 0.98, 0.24)
-            DrawBoneCube(p, a, Vector(-0.4, 5.9, 0), Angle(0, 0, 0), Vector(0.08, 0.06, 0.92), 0.98, 0.98, 0.24)
-        end
+        if TBMG_VEST then TBMG_VEST.Wear(npcMdl, "builder", GetBoneTransform, true) end
 
     elseif cosmeticType == "snitch_phone" then
         -- Exact Sketchy Snitch retro brick phone held up to his ear!
@@ -550,6 +536,7 @@ local function DrawHumanoidCosmetics(npcMdl, origin, cosmeticType, extra)
                 end
             end
         end
+        if TBMG_VEST then TBMG_VEST.Wear(npcMdl, "officer", GetBoneTransform, true) end
 
     elseif cosmeticType == "mcpd_juggernaut" then
         local sp, sa = GetBoneTransform(npcMdl, "ValveBiped.Bip01_Spine2")
@@ -578,25 +565,7 @@ local function DrawHumanoidCosmetics(npcMdl, origin, cosmeticType, extra)
             DrawBoneProp("models/weapons/w_pistol.mdl", tPos, tAng, Vector(4.8, 0.4, -6.2), Angle(8, 0, -90), Vector(0.95, 0.95, 0.95), 0.85, 0.88, 0.92)
             DrawBoneCube(tPos, tAng, Vector(4.8, 0.5, -3.5), Angle(0, 0, 0), Vector(0.46, 0.32, 0.12), 0.09, 0.11, 0.15)
         end
-        local p, a = GetBoneTransform(npcMdl, "ValveBiped.Bip01_Spine2")
-        if p then
-            DrawBoneCube(p, a, Vector(2.0,  5.6, 0), Angle(0, 0, 0), Vector(0.95, 0.24, 0.96), 0.10, 0.12, 0.16)
-            DrawBoneCube(p, a, Vector(1.8, -5.8, 0), Angle(0, 0, 0), Vector(0.94, 0.24, 0.94), 0.10, 0.12, 0.16)
-            DrawBoneCube(p, a, Vector(0.4,  0,  6.2), Angle(0, 0, 0), Vector(0.60, 0.65, 0.16), 0.11, 0.13, 0.17)
-            DrawBoneCube(p, a, Vector(0.4,  0, -6.2), Angle(0, 0, 0), Vector(0.60, 0.65, 0.16), 0.11, 0.13, 0.17)
-            DrawBoneCube(p, a, Vector(-1.2, 6.7, -3.0), Angle(0, 0, 0), Vector(0.36, 0.16, 0.20), 0.07, 0.09, 0.12)
-            DrawBoneCube(p, a, Vector(-1.2, 6.7,  0.0), Angle(0, 0, 0), Vector(0.36, 0.16, 0.20), 0.07, 0.09, 0.12)
-            DrawBoneCube(p, a, Vector(-1.2, 6.7,  3.0), Angle(0, 0, 0), Vector(0.36, 0.16, 0.20), 0.07, 0.09, 0.12)
-            DrawBoneCube(p, a, Vector(5.2,  6.5, 0), Angle(0, 0, 0), Vector(0.14, 0.08, 0.68), 0.18, 0.56, 0.96)
-            DrawBoneCube(p, a, Vector(3.8,  6.5, 0), Angle(0, 0, 0), Vector(0.08, 0.08, 0.56), 0.90, 0.94, 1.00)
-        end
-        for _, armBoneName in ipairs({ "ValveBiped.Bip01_L_UpperArm", "ValveBiped.Bip01_R_UpperArm" }) do
-            local aPos, aAng = GetBoneTransform(npcMdl, armBoneName)
-            if aPos then
-                DrawBoneCube(aPos, aAng, Vector(2.4, 0, 0), Angle(0, 0, 0), Vector(0.50, 0.52, 0.52), 0.12, 0.14, 0.19)
-                DrawBoneCube(aPos, aAng, Vector(4.2, 0, 0), Angle(0, 0, 0), Vector(0.06, 0.44, 0.44), 0.20, 0.58, 0.98)
-            end
-        end
+        if TBMG_VEST then TBMG_VEST.Wear(npcMdl, "swat", GetBoneTransform, true) end
 
     elseif cosmeticType == "mcpd_area_guard" then
         local sp, sa = GetBoneTransform(npcMdl, "ValveBiped.Bip01_Spine2")
@@ -610,6 +579,7 @@ local function DrawHumanoidCosmetics(npcMdl, origin, cosmeticType, extra)
                 DrawBoneCube(aPos, aAng, Vector(4.6, 0, 0), Angle(0, 0, 0), Vector(0.06, 0.44, 0.44), 0.12, 0.12, 0.14)
             end
         end
+        if TBMG_VEST then TBMG_VEST.Wear(npcMdl, "officer", GetBoneTransform, true) end
 
     elseif cosmeticType == "civilian_gobbler" then
         local hPos, hAng = GetBoneTransform(npcMdl, "ValveBiped.Bip01_Head1")
@@ -650,11 +620,7 @@ local function DrawHumanoidCosmetics(npcMdl, origin, cosmeticType, extra)
 
     elseif cosmeticType == "mcpd_parking" then
         -- the same vest as in game (cl_tbmg_vest.lua) + handheld electronic ticket PDA
-        local p, a = GetBoneTransform(npcMdl, "ValveBiped.Bip01_Spine2")
-        if p and TBMG_VEST then
-            TBMG_VEST.DrawAt("parking", npcMdl:GetModel(), p, a)
-            render.MaterialOverride(nil)
-        end
+        if TBMG_VEST then TBMG_VEST.Wear(npcMdl, "parking", GetBoneTransform, true) end
         local hp, ha = GetBoneTransform(npcMdl, "ValveBiped.Bip01_R_Hand")
         if hp then
             DrawBoneCube(hp, ha, Vector(3.4, -1.6, 0.4), Angle(15, 0, 0), Vector(0.42, 0.14, 0.28), 0.12, 0.14, 0.18)
@@ -662,12 +628,7 @@ local function DrawHumanoidCosmetics(npcMdl, origin, cosmeticType, extra)
         end
 
     elseif cosmeticType == "ems_paramedic" then
-        local p, a = GetBoneTransform(npcMdl, "ValveBiped.Bip01_Spine2")
-        if p then
-            DrawBoneCube(p, a, Vector(1.2, -7.8, 0), Angle(0, 0, 0), Vector(1.10, 0.56, 0.96), 0.86, 0.12, 0.14)
-            DrawBoneCube(p, a, Vector(2.4,  5.6, 0), Angle(0, 0, 0), Vector(0.10, 0.06, 0.88), 0.86, 0.98, 0.22)
-            DrawBoneCube(p, a, Vector(-0.8, 5.6, 0), Angle(0, 0, 0), Vector(0.10, 0.06, 0.88), 0.86, 0.98, 0.22)
-        end
+        if TBMG_VEST then TBMG_VEST.Wear(npcMdl, "ems", GetBoneTransform, true) end
 
     elseif cosmeticType == "firefighter" then
         local hPos, hAng = GetBoneTransform(npcMdl, "ValveBiped.Bip01_Head1")

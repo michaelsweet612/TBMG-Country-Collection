@@ -5,7 +5,7 @@
       • ValveBiped.Bip01_Head1  : +X = up, -Y = front face, +Y = back of head
       • ValveBiped.Bip01_Spine2 : +X = up, +Y = chest front, -Y = back
     Renders:
-      • EMS Paramedic: Red-Cross Trauma Backpack + Hi-Vis EMT Vest Stripes
+      • EMS Paramedic: drawn by cl_tbmg_vest.lua
       • Firefighter:   Rounded Yellow/Red Firefighter Helmet + SCBA Air Tank +
                        Reflective Lime-Yellow Turnout Stripes + Pressurized
                        Animated Water Stream & Mist Spray when extinguishing!
@@ -47,29 +47,6 @@ local function DrawBonePiece(mdl, bonePos, boneAng, localPos, localAng, scaleVec
     mdl:EnableMatrix("RenderMultiply", m)
     render.SetColorModulation(r, g, b)
     mdl:DrawModel()
-end
-
-local function DrawParamedicGear(ent)
-    local sp2 = ent:LookupBone("ValveBiped.Bip01_Spine2")
-    if not sp2 then return end
-    local sm = ent:GetBoneMatrix(sp2)
-    if not sm or sm:GetTranslation():LengthSqr() <= 1 then return end
-
-    local p, a = sm:GetTranslation(), sm:GetAngles()
-    local ang0 = Angle(0, 0, 0)
-
-    render.MaterialOverride(WhiteMat)
-    -- Red Emergency Medical Trauma Backpack (-Y = back of Spine2!)
-    DrawBonePiece(SharedCube, p, a, Vector(1.2, -7.8, 0), ang0, Vector(1.10, 0.56, 0.96), 0.86, 0.12, 0.14)
-    -- White medical panel + crisp Red Cross on back of pack
-    DrawBonePiece(SharedCube, p, a, Vector(1.4, -11.2, 0), ang0, Vector(0.62, 0.08, 0.62), 0.96, 0.97, 1.00)
-    DrawBonePiece(SharedCube, p, a, Vector(1.4, -11.7, 0), ang0, Vector(0.44, 0.08, 0.16), 0.88, 0.10, 0.12)
-    DrawBonePiece(SharedCube, p, a, Vector(1.4, -11.7, 0), ang0, Vector(0.16, 0.08, 0.44), 0.88, 0.10, 0.12)
-    -- Hi-Vis EMT Reflective Chest & Back Stripes (+Y = front chest!)
-    DrawBonePiece(SharedCube, p, a, Vector(2.4,  5.6, 0), ang0, Vector(0.10, 0.06, 0.88), 0.86, 0.98, 0.22)
-    DrawBonePiece(SharedCube, p, a, Vector(-0.8, 5.6, 0), ang0, Vector(0.10, 0.06, 0.88), 0.86, 0.98, 0.22)
-    render.SetColorModulation(1, 1, 1)
-    render.MaterialOverride(nil)
 end
 
 local function DrawFirefighterGear(ent)
@@ -219,10 +196,8 @@ hook.Add("PostDrawOpaqueRenderables", "TBMG_EmergencyNPCGear", function(bDepth, 
                     EnsureAssets()
                     anyFound = true
                 end
-                if ent:GetNWBool("TBMG_IsEMSParamedic", false) then
-                    DrawParamedicGear(ent)
-                else
-                    DrawFirefighterGear(ent)
+                if not ent:GetNWBool("TBMG_IsEMSParamedic", false) then
+                    DrawFirefighterGear(ent)          -- paramedics are dressed by cl_tbmg_vest.lua
                 end
             end
         end

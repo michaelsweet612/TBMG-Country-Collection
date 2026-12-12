@@ -28,7 +28,6 @@ end)
 -- ============================================================================
 
 local BrickPhoneModel = nil
-local HardHatDome     = nil
 local TopHatCyl       = nil
 local CrowbarModel    = nil
 local WhiteMat        = Material("models/debug/debugwhite")
@@ -49,16 +48,12 @@ hook.Add("PostDrawOpaqueRenderables", "TBMGCiv_DrawSnitchBrickPhone", function(b
     if bSkybox then return end
 
     local snitches  = {}
-    local workers   = {}
     local richCivs  = {}
     local criminals = {}
     for _, ent in ipairs(ents.FindByClass("npc_citizen")) do
         if IsValid(ent) and not ent:IsDormant() and not ent:GetNoDraw() then
             if ent:GetNWBool("TBMG_OnBrickPhone", false) then
                 snitches[#snitches + 1] = ent
-            end
-            if ent:GetNWBool("TBMG_IsConstructionWorker", false) then
-                workers[#workers + 1] = ent
             end
             if ent:GetNWBool("TBMG_IsRichCivilian", false) then
                 richCivs[#richCivs + 1] = ent
@@ -68,20 +63,13 @@ hook.Add("PostDrawOpaqueRenderables", "TBMGCiv_DrawSnitchBrickPhone", function(b
             end
         end
     end
-    if #snitches == 0 and #workers == 0 and #richCivs == 0 and #criminals == 0 then return end
+    if #snitches == 0 and #richCivs == 0 and #criminals == 0 then return end
 
     if not IsValid(BrickPhoneModel) then
         BrickPhoneModel = ClientsideModel("models/hunter/blocks/cube025x025x025.mdl", RENDERGROUP_OPAQUE)
         if IsValid(BrickPhoneModel) then
             BrickPhoneModel:SetNoDraw(true)
             BrickPhoneModel:SetMaterial("models/debug/debugwhite")
-        end
-    end
-    if #workers > 0 and not IsValid(HardHatDome) then
-        HardHatDome = ClientsideModel("models/hunter/misc/sphere025x025.mdl", RENDERGROUP_OPAQUE)
-        if IsValid(HardHatDome) then
-            HardHatDome:SetNoDraw(true)
-            HardHatDome:SetMaterial("models/debug/debugwhite")
         end
     end
     if #richCivs > 0 and not IsValid(TopHatCyl) then
@@ -103,44 +91,6 @@ hook.Add("PostDrawOpaqueRenderables", "TBMGCiv_DrawSnitchBrickPhone", function(b
             if hm and hm:GetTranslation():LengthSqr() > 1 then
                 local hPos, hAng = hm:GetTranslation(), hm:GetAngles()
                 DrawCivPiece(BrickPhoneModel, hPos, hAng, Vector(2.2, 1.5, -5.2), Angle(15, 0, 10), Vector(0.58, 0.24, 0.16), 0.18, 0.20, 0.24)
-            end
-        end
-    end
-
-    -- 2. Bright Safety-Yellow Construction Hard Hat + High-Vis Reflective Vest on Construction Workers!
-    -- (`Head1` +X=up, -Y=FORWARD face, +Y=back; `Spine2` +X=up, +Y=chest front, -Y=back!)
-    for _, ent in ipairs(workers) do
-        local headBone = ent:LookupBone("ValveBiped.Bip01_Head1")
-        if headBone then
-            local hm = ent:GetBoneMatrix(headBone)
-            if hm and hm:GetTranslation():LengthSqr() > 1 then
-                local hPos, hAng = hm:GetTranslation(), hm:GetAngles()
-                -- Rounded Safety-Yellow Hard Hat Dome
-                if IsValid(HardHatDome) then
-                    DrawCivPiece(HardHatDome, hPos, hAng, Vector(4.7, 0.2, 0), Angle(0, 0, 0), Vector(0.76, 0.98, 0.96), 0.98, 0.80, 0.06)
-                end
-                -- Forward-Facing Hard Hat Brim (-Y = front over eyes!)
-                DrawCivPiece(BrickPhoneModel, hPos, hAng, Vector(3.3, -4.8, 0), Angle(0, 0, 0), Vector(0.06, 0.36, 0.70), 0.96, 0.76, 0.05)
-                -- Hard Hat Rim Lip Around Crown Base
-                DrawCivPiece(BrickPhoneModel, hPos, hAng, Vector(3.2, 0.2, 0), Angle(0, 0, 0), Vector(0.05, 0.92, 0.90), 0.92, 0.72, 0.05)
-                -- Signature Center Structural Ridge Along Top of Hard Hat
-                DrawCivPiece(BrickPhoneModel, hPos, hAng, Vector(7.0, 0.0, 0), Angle(0, 0, 0), Vector(0.14, 0.62, 0.14), 1.00, 0.85, 0.12)
-            end
-        end
-
-        local sp2 = ent:LookupBone("ValveBiped.Bip01_Spine2")
-        if sp2 then
-            local sm = ent:GetBoneMatrix(sp2)
-            if sm and sm:GetTranslation():LengthSqr() > 1 then
-                local p, a = sm:GetTranslation(), sm:GetAngles()
-                -- High-Visibility Safety-Orange Vest Front & Back
-                DrawCivPiece(BrickPhoneModel, p, a, Vector(1.6,  5.3, 0), Angle(0, 0, 0), Vector(0.88, 0.16, 0.92), 0.96, 0.40, 0.05)
-                DrawCivPiece(BrickPhoneModel, p, a, Vector(1.5, -5.5, 0), Angle(0, 0, 0), Vector(0.88, 0.16, 0.90), 0.96, 0.40, 0.05)
-                -- Neon-Yellow Reflective Safety Strips
-                DrawCivPiece(BrickPhoneModel, p, a, Vector(3.2,  5.9, 0), Angle(0, 0, 0), Vector(0.08, 0.06, 0.92), 0.98, 0.98, 0.24)
-                DrawCivPiece(BrickPhoneModel, p, a, Vector(-0.4, 5.9, 0), Angle(0, 0, 0), Vector(0.08, 0.06, 0.92), 0.98, 0.98, 0.24)
-                DrawCivPiece(BrickPhoneModel, p, a, Vector(3.0, -6.1, 0), Angle(0, 0, 0), Vector(0.08, 0.06, 0.90), 0.98, 0.98, 0.24)
-                DrawCivPiece(BrickPhoneModel, p, a, Vector(-0.5, -6.1, 0), Angle(0, 0, 0), Vector(0.08, 0.06, 0.90), 0.98, 0.98, 0.24)
             end
         end
     end

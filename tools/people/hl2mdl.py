@@ -141,4 +141,7 @@ PEOPLE = {
     "police": "models/police", "male_02": "models/humans/group01/male_02",
     "male_05": "models/humans/group01/male_05", "male_08": "models/humans/group01/male_08",
     "female_02": "models/humans/group01/female_02",
+    "male_g2": "models/humans/group02/male_02",
+    "rebel_male": "models/humans/group03/male_07", "medic_male": "models/humans/group03m/male_07",
+    "rebel_female": "models/humans/group03/female_02", "medic_female": "models/humans/group03m/female_02",
 }
