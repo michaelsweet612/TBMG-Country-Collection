@@ -1163,8 +1163,12 @@ end
 
 hook.Add("PlayerSpawnedVehicle", "TBMG_ConvertSpawnmenuVehicles", function(ply, vehPod)
     if not IsValid(vehPod) then return end
-    local kv = vehPod:GetKeyValues()
-    local vType = kv and kv.tbmg_vehicle_type
+    -- The spawnmenu names the entry it spawned from (VehicleName); custom keyvalues are not reliably readable back
+    local vType = vehPod.VehicleName
+    if not (isstring(vType) and string.sub(vType, 1, 9) == "tbmg_veh_") then
+        local kv = vehPod:GetKeyValues()
+        vType = kv and kv.tbmg_vehicle_type
+    end
     if not vType or vType == "" then return end
 
     local pos = vehPod:GetPos()

@@ -1111,10 +1111,25 @@ end)
 -- 4. SPAWNMENU HOOKS (4C. Emergency Services)
 -- ============================================================================
 
+-- Spawn-menu entry key -> emergency type. The engine does not hand custom keyvalues back from
+-- npc:GetKeyValues() on a stock npc_citizen, so the entry key (npc.NPCName, set by the spawnmenu) is the reliable way
+-- to tell which Emergency Services entry was clicked.
+local EMERGENCY_TYPE_BY_KEY = {
+    tbmg_ems_paramedic   = "ems_paramedic",
+    tbmg_ems_ambulance   = "ems_ambulance",
+    tbmg_firefighter     = "firefighter",
+    tbmg_fire_truck      = "fire_truck",
+    tbmg_coroner_van     = "coroner_van",
+    tbmg_coroner_officer = "coroner_officer",
+}
+
 hook.Add("PlayerSpawnedNPC", "TBMG_SpawnEmergencyServices", function(ply, npc)
     if not IsValid(npc) then return end
-    local kv = npc:GetKeyValues()
-    local eType = kv and kv.tbmg_emerg_type
+    local eType = npc.NPCName and EMERGENCY_TYPE_BY_KEY[npc.NPCName]
+    if not eType then
+        local kv = npc:GetKeyValues()
+        eType = kv and kv.tbmg_emerg_type
+    end
     if not eType or eType == "" then return end
 
     local pos = npc:GetPos()
