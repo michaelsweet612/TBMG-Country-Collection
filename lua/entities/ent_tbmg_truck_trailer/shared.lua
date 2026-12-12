@@ -18,4 +18,5 @@ function ENT:SetupDataTables()
     self:NetworkVar("Entity", 0, "CabEnt")
     self:NetworkVar("Int",    0, "PaintStyle")
     self:NetworkVar("Int",    1, "AdVariant")
+    self:NetworkVar("Int",    2, "AdSeed")
 end

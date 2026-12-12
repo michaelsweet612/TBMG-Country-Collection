@@ -1,7 +1,8 @@
 include("shared.lua")
 
--- SEMI TRAILER (client). The trailer is the entity's own compiled model. The advert
--- is a model skin; the side stripes are repainted to match the tractor.
+-- SEMI TRAILER (client). The trailer is the entity's own compiled model. A random
+-- advert (cl_tbmg_ads.lua) is painted on both sides; the side stripes are repainted
+-- to match the tractor.
 
 local GlowMat = Material("sprites/light_glow02_add")
 
@@ -23,6 +24,23 @@ local function PaintStripe(self)
     end
 end
 
+local AD_W, AD_H, AD_SCALE = 1350, 350, 0.2      -- 270 x 70, the model's advert panel
+
+local function PaintAds(self)
+    local seed = self.GetAdSeed and self:GetAdSeed() or 0          -- spawn-menu stand-ins have none
+    if seed == 0 or not (TBMG_ADS and TBMG_ADS.Paint) then return end
+    local eye = EyePos()
+    if eye:DistToSqr(self:GetPos()) > 81000000 then return end          -- 9000 units
+    for _, side in ipairs({ 1, -1 }) do
+        local corner = self:LocalToWorld(Vector(side > 0 and 120 or -150, side * 53.5, 132))
+        if (eye - corner):Dot(-self:GetRight() * side) > 0 then
+            cam.Start3D2D(corner, self:LocalToWorldAngles(Angle(0, side > 0 and 180 or 0, 90)), AD_SCALE)
+                TBMG_ADS.Paint(seed, AD_W, AD_H)
+            cam.End3D2D()
+        end
+    end
+end
+
 function ENT:Draw()
     if not (TBMG_JEEP_BODY and TBMG_JEEP_BODY.Draw) then self:DrawModel() return end
     if isentity(self) then PaintStripe(self) end
@@ -34,6 +52,7 @@ function ENT:Draw()
         skin  = tanker and 0 or (math.Clamp(self:GetAdVariant(), 1, 8) - 1),
         speed = IsValid(cab) and cab:GetCabSpeed() or 0,
     })
+    if not (tanker or blown or self:GetNWInt("TBMG_DamageStage", 0) >= 3) then PaintAds(self) end
 end
 
 -- black smoke pouring out of a ripped-open tank

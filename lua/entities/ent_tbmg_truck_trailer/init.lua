@@ -37,6 +37,7 @@ function ENT:Initialize()
     self:SetMaxHealth(999999)
     self:SetHealth(999999)
     self:SetAdVariant(math.random(1, 8))
+    self:SetAdSeed(math.random(1, 2000000000))
 
     local phys = self:GetPhysicsObject()
     if IsValid(phys) then
