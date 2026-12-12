@@ -69,7 +69,7 @@ function ENT:DieSplat(fromFailLanding)
         rag:SetCollisionGroup(COLLISION_GROUP_DEBRIS)
         rag:Spawn()
         rag:Activate()
-        timer.Simple(12, function() if IsValid(rag) then rag:Remove() end end)
+        TBMG_CleanupCorpse(rag)
     end
 
     self:Remove()

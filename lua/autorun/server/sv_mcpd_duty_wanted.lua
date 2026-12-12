@@ -777,7 +777,7 @@ function MCPD_POLICE.SpawnRandomWantedPerson(nearPly)
 
     for _, p in ipairs(player.GetAll()) do
         if IsValid(p) and p:Alive() and p:GetNWBool("MCPD_PlayerOnDuty", false) then
-            p:ChatPrint("[MCPD Dispatch] " .. label .. " (" .. stars .. "★) spotted " .. math.floor(p:GetPos():Distance(pt) / 40) .. "m away!")
+            p:ChatPrint("[MCPD Dispatch] " .. label .. " (" .. stars .. "★) spotted " .. TBMG_DistanceFor(p, p:GetPos():Distance(pt)) .. " away!")
         end
     end
 

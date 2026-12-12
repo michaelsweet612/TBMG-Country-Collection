@@ -246,7 +246,7 @@ hook.Add("HUDPaint", "TBMG_TaxiMeter", function()
     draw.SimpleText(string.format("$%.2f", veh:GetFare()), "TBMG_TaxiTitle", x + w - 14, y + 14, Color(110, 240, 150), TEXT_ALIGN_RIGHT)
     local state = veh:GetTaxiState()
     local status = STATE_TEXT[state] or ""
-    if state == 4 and veh:GetDistLeft() > 0 then status = status .. string.format("  -  %d m to go", math.floor(veh:GetDistLeft() * 0.019)) end
+    if state == 4 and veh:GetDistLeft() > 0 then status = status .. "  -  " .. TBMG_DistanceText(veh:GetDistLeft()) .. " to go" end
     draw.SimpleText(status, "TBMG_TaxiText", x + 14, y + 48, INK)
     draw.SimpleText("[R] Destination  •  [V] Camera  •  [E] Get out", "DermaDefault", x + 14, y + 80, Color(170, 184, 206))
 end)

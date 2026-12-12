@@ -333,7 +333,7 @@ function ENT:OnTakeDamage(dmginfo)
                 local bp = rag:GetPhysicsObject()
                 if IsValid(bp) then bp:ApplyForceCenter(force * 0.25) end
             end
-            SafeRemoveEntityDelayed(rag, 45)
+            TBMG_CleanupCorpse(rag)
         end
         self:Remove()
     end

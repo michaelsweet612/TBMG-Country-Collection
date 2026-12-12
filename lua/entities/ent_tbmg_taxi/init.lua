@@ -222,8 +222,8 @@ function ENT:DriveTo(goal, replan)
             return
         end
         if not reached and not replan then
-            Say(self.Rider, string.format("I can't drive right up to it. I'll get as close as I can (about %d m short).",
-                math.floor(pts[#pts]:Distance(goal) * 0.019)))
+            Say(self.Rider, string.format("I can't drive right up to it. I'll get as close as I can (about %s short).",
+                TBMG_DistanceFor(self.Rider, pts[#pts]:Distance(goal))))
         elseif not replan then
             Say(self.Rider, "Sure thing. Sit back.")
         end

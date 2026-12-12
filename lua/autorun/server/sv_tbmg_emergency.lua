@@ -313,24 +313,16 @@ end
 -- 1. SERVER RAGDOLLS & DEAD BODY REGISTRATION
 -- ============================================================================
 
-hook.Add("OnEntityCreated", "TBMG_EMS_EnableServerRagdolls", function(ent)
-    if not IsEMSEnabled() then return end
-    if not IsValid(ent) then return end
-    local cls = ent:GetClass()
-    if not HUMANOID_CLASSES[cls] then return end
-    timer.Simple(0.05, function()
-        if IsValid(ent) and IsEMSEnabled() and ent.SetShouldServerRagdoll then
-            ent:SetShouldServerRagdoll(true)
-        end
-    end)
-end)
+-- Bodies follow GMod's own "Keep Corpses" tickbox (ai_serverragdolls). The mod never forces them.
+function TBMG_KeepCorpses()
+    local cv = GetConVar("ai_serverragdolls")
+    return cv ~= nil and cv:GetBool()
+end
 
-hook.Add("OnNPCKilled", "TBMG_EMS_EnsureRagdollOnDeath", function(npc, attacker, inflictor)
-    if not IsValid(npc) or not IsEMSEnabled() then return end
-    if HUMANOID_CLASSES[npc:GetClass()] and npc.SetShouldServerRagdoll then
-        npc:SetShouldServerRagdoll(true)
-    end
-end)
+-- For the bodies the mod makes itself: they stay with Keep Corpses on, and clear away with it off
+function TBMG_CleanupCorpse(rag)
+    if not TBMG_KeepCorpses() then SafeRemoveEntityDelayed(rag, 10) end
+end
 
 function TBMG_EMERGENCY.ComputeCurbsideParkPos(bodyPos, approachPos, ignoreVeh)
     if not bodyPos then return approachPos or Vector(0, 0, 0) end
@@ -402,7 +394,7 @@ function TBMG_EMERGENCY.RegisterDeadBody(ragdoll, deathPos, victimName, victimMo
     -- Keep ragdoll count bounded so performance stays silky smooth
     while #DeadBodies >= 18 do
         local oldest = table.remove(DeadBodies, 1)
-        if oldest and IsValid(oldest.ragdoll) then
+        if oldest and IsValid(oldest.ragdoll) and not TBMG_KeepCorpses() then
             oldest.ragdoll:Remove()
         end
     end
@@ -1357,7 +1349,7 @@ hook.Add("Think", "TBMG_EmergencyServicesAI", function()
             elseif not IsValid(rag) and rec.state == "unreported" then
                 table.remove(DeadBodies, i)
             elseif (now - rec.createdAt) > keepTime and not inActivePipeline then
-                if IsValid(rag) then rag:Remove() end
+                if IsValid(rag) and not TBMG_KeepCorpses() then rag:Remove() end
                 if IsValid(rec.witness) then rec.witness.TBMG_RunningToReportBody = nil end
                 if IsValid(rec.officer) then rec.officer.TBMG_InvestigatingBody   = nil end
                 table.remove(DeadBodies, i)

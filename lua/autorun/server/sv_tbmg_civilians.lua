@@ -409,6 +409,18 @@ hook.Add("PlayerSpawnedNPC", "TBMGCiv_PlayerSpawnedNPC", function(ply, ent)
         end
         return
     end
+    local pickup = info and (info.typeId == "pickup_f150" and "f150" or info.typeId == "pickup_rancher" and "rancher")
+    if pickup or (info and info.typeId == "tanker_driver") then
+        local spawnPos = ent:GetPos()
+        local yaw = IsValid(ply) and ply:EyeAngles().y or ent:GetAngles().y
+        ent:Remove()
+        if pickup and TBMG_TRAFFIC and TBMG_TRAFFIC.SpawnCivilianCar then
+            TBMG_TRAFFIC.SpawnCivilianCar(spawnPos, yaw, ply, false, pickup)
+        elseif TBMG_TRAFFIC and TBMG_TRAFFIC.SpawnTruckDriver then
+            TBMG_TRAFFIC.SpawnTruckDriver(spawnPos, yaw, ply, false, true, true)
+        end
+        return
+    end
     if (info and info.typeId == "civilian_van") or ent.TBMG_IsCivilianVanSpawner or ent.TBMGCivType == "civilian_van" then
         local spawnPos = ent:GetPos()
         local yaw = IsValid(ply) and ply:EyeAngles().y or ent:GetAngles().y

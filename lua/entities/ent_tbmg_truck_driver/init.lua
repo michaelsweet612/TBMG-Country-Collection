@@ -271,11 +271,11 @@ function ENT:KillDriver(attacker, dmginfo)
                 bp:SetVelocity(baseVel + VectorRand() * 35)
             end
         end
-        if TBMG_EMERGENCY and TBMG_EMERGENCY.RegisterDeadBody then
+        -- only a body that is going to stay is worth an ambulance
+        if TBMG_KeepCorpses() and TBMG_EMERGENCY and TBMG_EMERGENCY.RegisterDeadBody then
             TBMG_EMERGENCY.RegisterDeadBody(rag, dropPos, "Truck Driver", attacker)
-        else
-            SafeRemoveEntityDelayed(rag, 90)
         end
+        TBMG_CleanupCorpse(rag)
     end
 
     -- Trigger witnessed civilian-murder reporting if a player shot the trucker in front of witnesses!
@@ -585,7 +585,9 @@ end
 
 function ENT:Think()
     local now = CurTime()
-    local dt  = 0.025
+    -- the time that really passed, so it moves at the speed it says it is doing
+    local dt  = math.Clamp(now - (self.LastDriveAt or (now - 0.025)), 0.005, 0.066)
+    self.LastDriveAt = now
     local pos = self:GetPos()
 
     if self.Detonated then
@@ -699,6 +701,13 @@ function ENT:Think()
 
     local nextXY = pos + fwd * (self.CurSpeed * dt)
 
+    if playerDriven and math.abs(self.CurSpeed) > 1
+        and TBMG_TRAFFIC.SemiHitsWall(self, pos, nextXY, fwd, self.CurSpeed, dt) then
+        self.CurSpeed = 0
+        self:SetCabSpeed(0)
+        nextXY = pos
+    end
+
     -- 3. 4-Point Ground Height & Slope Conforming (glides effortlessly over curbs, hills, and ramps!)
     local function SampleGroundZ(pt)
         local tr = util.TraceLine({
@@ -771,6 +780,6 @@ function ENT:Think()
         self:SpawnLinkedTrailer()
     end
 
-    self:NextThink(now + dt)
+    self:NextThink(playerDriven and now or (now + 0.025))
     return true
 end

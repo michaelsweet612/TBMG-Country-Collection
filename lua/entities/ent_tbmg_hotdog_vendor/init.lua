@@ -147,9 +147,7 @@ function ENT:OnTakeDamage(dmginfo)
                     bonePhys:ApplyForceCenter(force * 0.12)
                 end
             end
-            timer.Simple(45, function()
-                if IsValid(rag) then rag:Remove() end
-            end)
+            TBMG_CleanupCorpse(rag)
         end
         self:Remove()
         return

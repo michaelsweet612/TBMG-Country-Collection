@@ -364,7 +364,7 @@ function ENT:Think()
             phys:Wake()
             TBMG_TRAFFIC.DriveStolenJeep(self, phys, dt, 640)
         end
-        self:NextThink(now + dt)
+        self:NextThink(now)
         return true
     end
 

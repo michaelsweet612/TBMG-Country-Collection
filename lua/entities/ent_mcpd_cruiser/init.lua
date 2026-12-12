@@ -400,7 +400,7 @@ function ENT:Think()
             local topSpd = (self.VariantStats and self.VariantStats.maxSpeed) or 740
             TBMG_TRAFFIC.DriveStolenJeep(self, phys, dt, topSpd)
         end
-        self:NextThink(now + dt)
+        self:NextThink(now)
         return true
     end
 

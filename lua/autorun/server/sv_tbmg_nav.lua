@@ -348,3 +348,10 @@ end)
 hook.Add("PostCleanupMap", "TBMG_NavForget", function()
     columns, penalties, queue = {}, {}, {}
 end)
+
+--- A distance written the way this player has chosen (kilometers or miles)
+function TBMG_DistanceFor(ply, units)
+    local km = not (IsValid(ply) and ply.GetInfoNum) or ply:GetInfoNum("tbmg_speed_kmh", 1) ~= 0
+    if km then return math.floor(units * 0.0254) .. " m" end
+    return math.floor(units / 12) .. " ft"
+end

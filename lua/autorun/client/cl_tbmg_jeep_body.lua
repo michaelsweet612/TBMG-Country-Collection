@@ -17,6 +17,42 @@ if not CLIENT then return end
 TBMG_JEEP_BODY = TBMG_JEEP_BODY or {}
 local VB = TBMG_JEEP_BODY
 
+-- Speed and distance units (hold C > TBMG Settings > Speedometer). One map unit is an inch.
+local UseKm = CreateClientConVar("tbmg_speed_kmh", "1", true, true, "TBMG speed and distance: 1 = kilometers, 0 = miles")
+
+function TBMG_SpeedText(unitsPerSec)
+    if UseKm:GetBool() then return math.floor(unitsPerSec * 0.09144 + 0.5) .. " KM/H" end
+    return math.floor(unitsPerSec * 0.0568 + 0.5) .. " MPH"
+end
+
+function TBMG_DistanceText(units)
+    if UseKm:GetBool() then
+        local m = units * 0.0254
+        if m >= 1000 then return string.format("%.1f km", m / 1000) end
+        return math.floor(m) .. " m"
+    end
+    if units >= 12000 then return string.format("%.1f mi", units / 63360) end
+    return math.floor(units / 12) .. " ft"
+end
+
+function TBMG_AddUnitsForm(parent)
+    local form = vgui.Create("DForm", parent)
+    form:Dock(TOP)
+    form:DockMargin(4, 4, 4, 8)
+    form:SetName("Speedometer (your own setting)")
+    local box = form:ComboBox("Show speed in")
+    box:SetSortItems(false)
+    box:AddChoice("Kilometers (km/h)", "1", UseKm:GetBool())
+    box:AddChoice("Miles (mph)", "0", not UseKm:GetBool())
+    box.OnSelect = function(_, _, _, data) RunConsoleCommand("tbmg_speed_kmh", data) end
+end
+
+-- Semis are moved by script and have no engine velocity, so ask them how fast they are going
+local function VehicleSpeed(veh)
+    if veh.GetCabSpeed then return math.abs(veh:GetCabSpeed()) end
+    return veh:GetVelocity():Length2D()
+end
+
 local GlowMat = Material("sprites/light_glow02_add")
 local WHITE   = Color(255, 255, 255)
 
@@ -186,7 +222,7 @@ function VB.DrawLights(ent, hasDriver, sirenOn, variant)
     end
 
     if hasDriver or ent:GetNWBool("TBMG_PlayerDriven", false) then
-        local spd = ent:GetVelocity():Length2D()
+        local spd = VehicleSpeed(ent)
         local lastSpd = ent.LastClientSpeed or spd
         ent.LastClientSpeed = spd
         local braking = ent:GetNWBool("TBMG_Braking", false) or (spd < lastSpd - 3.5) or (spd < 38)
@@ -299,10 +335,9 @@ hook.Add("HUDPaint", "TBMG_VehicleDriverHUD", function()
     local veh = seat:GetNWEntity("TBMG_ParentVehicle")
     if not IsValid(veh) or seat:GetNWBool("TBMG_IsTaxiSeat", false) then return end   -- riders get the meter instead
 
-    local spdU   = veh:GetVelocity():Length2D()
-    local mph    = math.floor(spdU * 0.0568 + 0.5)
+    local spdU   = VehicleSpeed(veh)
     local isRev  = veh:GetNWBool("TBMG_Reversing", false)
-    local gear   = isRev and "R" or ((mph >= 2) and "D" or "P")
+    local gear   = isRev and "R" or ((spdU >= 35) and "D" or "P")
     local camTxt = TBMG_ThirdPersonVeh and "3RD PERSON" or "1ST PERSON"
 
     local w, h = 264, 78
@@ -311,7 +346,7 @@ hook.Add("HUDPaint", "TBMG_VehicleDriverHUD", function()
     surface.SetDrawColor(56, 148, 245, 190)
     surface.DrawOutlinedRect(x, y, w, h, 1)
 
-    draw.SimpleText(tostring(mph) .. " MPH", "TBMG_MCPD_Rear", x + 16, y + 26, Color(240, 248, 255), TEXT_ALIGN_LEFT, TEXT_ALIGN_CENTER)
+    draw.SimpleText(TBMG_SpeedText(spdU), "TBMG_MCPD_Rear", x + 16, y + 26, Color(240, 248, 255), TEXT_ALIGN_LEFT, TEXT_ALIGN_CENTER)
     draw.SimpleText("GEAR: " .. gear, "DermaDefaultBold", x + w - 14, y + 18, isRev and Color(255, 168, 72) or Color(102, 238, 152), TEXT_ALIGN_RIGHT, TEXT_ALIGN_CENTER)
     draw.SimpleText(camTxt .. " [CTRL / V]", "DermaDefaultBold", x + w - 14, y + 38, Color(138, 206, 255), TEXT_ALIGN_RIGHT, TEXT_ALIGN_CENTER)
     draw.SimpleText("W/A/S/D Drive • SPACE Brake • SHIFT Boost • R Siren", "DermaDefault", x + w * 0.5, y + 62, Color(190, 205, 224), TEXT_ALIGN_CENTER, TEXT_ALIGN_CENTER)

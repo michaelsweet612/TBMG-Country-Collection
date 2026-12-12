@@ -123,6 +123,9 @@ local function AddCollapsibleSubForm(parentForm, parentScroll, title)
 end
 
 local function PopulateTBMGSettings(parentScroll)
+    -- Each player's own choice, so it sits above the owner-only check
+    if TBMG_AddUnitsForm then TBMG_AddUnitsForm(parentScroll) end
+
     -- Strict Server-Owner-Only Gate (Non-owners cannot view or alter settings!)
     if not (TBMG_IsServerOwner and TBMG_IsServerOwner(LocalPlayer())) then
         local lockPanel = vgui.Create("DPanel", parentScroll)
@@ -421,14 +424,15 @@ local function PopulateTBMGSettings(parentScroll)
     emergencyForm:SetName("Emergency Services (EMS & Fire)")
 
     OwnerCheckBox(emergencyForm, "Enable EMS Body Dispatch (Witness -> MCPD -> Ambulance)", "tbmg_ems_enabled")
-    emergencyForm:ControlHelp("When ON, dead humanoid NPCs leave movable server ragdolls. Civilians report bodies to MCPD -> MCPD inspects -> EMS kneels to check & try to revive (very low survival chance; survivors either walk off or ride to the hospital; unrevived bodies trigger MCPD to call The Coroner!).")
+    emergencyForm:ControlHelp("Needs GMod's Keep Corpses ticked, or there is no body to come for. When ON: Civilians report bodies to MCPD -> MCPD inspects -> EMS kneels to check & try to revive (very low survival chance; survivors either walk off or ride to the hospital; unrevived bodies trigger MCPD to call The Coroner!).")
     OwnerNumSlider(emergencyForm, "EMS Revival Survival Chance (0.0 - 1.0)", "tbmg_ems_revive_chance", 0.0, 1.0, 2)
     OwnerCheckBox(emergencyForm, "Auto-Dispatch The Coroner (MCPD Van) on Unrevived Bodies", "tbmg_coroner_enabled")
     OwnerNumSlider(emergencyForm, "Max Auto-Dispatched Coroner Vans", "tbmg_coroner_max_vans", 0, 6, 0)
     OwnerCheckBox(emergencyForm, "Auto-Dispatch Fire Trucks & Firefighters to Active Fires", "tbmg_fire_dispatch_enabled")
     OwnerNumSlider(emergencyForm, "Max Auto-Dispatched EMS Ambulances", "tbmg_ems_max_ambulances", 0, 6, 0)
     OwnerNumSlider(emergencyForm, "Max Auto-Dispatched Fire Trucks", "tbmg_fire_max_trucks", 0, 6, 0)
-    OwnerNumSlider(emergencyForm, "Keep Dead Ragdolls Before Cleanup (Sec)", "tbmg_ems_keep_ragdoll_time", 20, 300, 0)
+    OwnerNumSlider(emergencyForm, "Stop Tracking A Body After (Sec)", "tbmg_ems_keep_ragdoll_time", 20, 300, 0)
+    emergencyForm:ControlHelp("Bodies follow GMod's Keep Corpses tickbox: the mod no longer removes them while it is ticked.")
 
     local btnAmb = emergencyForm:Button("Dispatch EMS Ambulance Nearby")
     btnAmb.DoClick = function() RunConsoleCommand("tbmg_dispatch_ambulance") end

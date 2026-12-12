@@ -297,7 +297,9 @@ end
 
 function ENT:Think()
     local now = CurTime()
-    local dt  = 0.025
+    -- the time that really passed, so it moves at the speed it says it is doing
+    local dt  = math.Clamp(now - (self.LastDriveAt or (now - 0.025)), 0.005, 0.066)
+    self.LastDriveAt = now
     local pos = self:GetPos()
 
     if now >= (self.NextBiasFlip or 0) then
@@ -405,6 +407,13 @@ function ENT:Think()
 
     local nextXY = pos + fwd * (self.CurSpeed * dt)
 
+    if playerDriven and math.abs(self.CurSpeed) > 1
+        and TBMG_TRAFFIC.SemiHitsWall(self, pos, nextXY, fwd, self.CurSpeed, dt) then
+        self.CurSpeed = 0
+        self:SetCabSpeed(0)
+        nextXY = pos
+    end
+
     local function SampleGroundZ(pt)
         local tr = util.TraceLine({
             start  = Vector(pt.x, pt.y, pos.z + 72),
@@ -458,6 +467,6 @@ function ENT:Think()
         self:RunBullbarSweep(now, newPos, fwd, right, pursuing, playerDriven)
     end
 
-    self:NextThink(now + dt)
+    self:NextThink(playerDriven and now or (now + 0.025))
     return true
 end

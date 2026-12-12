@@ -580,7 +580,54 @@ function TBMG_TRAFFIC.GetJeepAxes(ent)
     return nose, carRight
 end
 
+-- Four spring wheels. Returns how many touch the ground and which way the ground faces.
+local function ApplyWheelSprings(ent, phys, dt)
+    local up = ent:GetUp()
+    local mass = phys:GetMass()
+    local springK = mass * 22.0
+    local damperC = mass * 3.8
+    local filterTbl = { ent }
+    local hits, count, normalSum = {}, 0, Vector(0, 0, 0)
+
+    for i = 1, 4 do
+        local wStart = ent:LocalToWorld(WHEEL_LOCAL_OFFSETS[i])
+        local wTr = util.TraceLine({
+            start  = wStart,
+            endpos = wStart - up * SUSPENSION_MAX_LEN,
+            filter = filterTbl,
+            mask   = MASK_SOLID_BRUSHONLY,
+        })
+        if wTr.Hit and not wTr.StartSolid then
+            count = count + 1
+            hits[i] = wTr.HitPos
+            normalSum = normalSum + wTr.HitNormal
+            local compression = SUSPENSION_REST_LEN - wTr.Fraction * SUSPENSION_MAX_LEN
+            if compression > -6 then
+                local vertSpd = phys:GetVelocityAtPoint(wStart):Dot(up)
+                local springForce = math.max(0, compression * springK - vertSpd * damperC)
+                phys:ApplyForceOffset(up * (springForce * dt), wStart)
+            end
+        end
+    end
+
+    -- With all four down, the slope is the plane through the contact points
+    local n = normalSum
+    if count == 4 then
+        n = ((hits[2] + hits[4]) - (hits[1] + hits[3])):Cross((hits[1] + hits[2]) - (hits[3] + hits[4]))
+    end
+    n:Normalize()
+    if n.z < 0.75 then n = Vector(0, 0, 1) end -- nothing under us, or too steep to be road
+    return count, n
+end
+
 function TBMG_TRAFFIC.ApplyJeepSuspensionPhysics(ent, phys, dt, desiredSteer, desiredSpeed, isReversing)
+    -- Use the time that really passed: Think only runs on server ticks, so it is rarely what was asked for
+    local now = CurTime()
+    if ent.LastPhysAt and now - ent.LastPhysAt < 0.2 then
+        dt = math.Clamp(now - ent.LastPhysAt, 0.005, 0.066)
+    end
+    ent.LastPhysAt = now
+
     if (ent.TBMG_ThrownUntil or 0) > CurTime() then     -- flying from a blast: don't steer or brake it
         local nose = TBMG_TRAFFIC.GetJeepAxes(ent)
         return phys:GetVelocity():Dot(nose)
@@ -599,36 +646,17 @@ function TBMG_TRAFFIC.ApplyJeepSuspensionPhysics(ent, phys, dt, desiredSteer, de
     local vel = phys:GetVelocity()
     local mass = phys:GetMass()
 
-    -- 1. 4-Corner Spring-Damper Raycast Wheel Suspension!
-    local wheelsOnGround = 0
+    -- 1. Spring wheels, then drive along the slope under them rather than flat
     local filterTbl = { ent }
-    local springK = mass * 22.0
-    local damperC = mass * 3.8
-
-    for i = 1, 4 do
-        local wStart = ent:LocalToWorld(WHEEL_LOCAL_OFFSETS[i])
-        local wTr = util.TraceLine({
-            start  = wStart,
-            endpos = wStart - up * SUSPENSION_MAX_LEN,
-            filter = filterTbl,
-            mask   = MASK_SOLID_BRUSHONLY,
-        })
-        if wTr.Hit and not wTr.StartSolid then
-            wheelsOnGround = wheelsOnGround + 1
-            local dist = wTr.Fraction * SUSPENSION_MAX_LEN
-            local compression = SUSPENSION_REST_LEN - dist
-            if compression > -6 then
-                local ptVel = phys:GetVelocityAtPoint(wStart)
-                local vertSpd = ptVel:Dot(up)
-                local springForce = math.max(0, compression * springK - vertSpd * damperC)
-                phys:ApplyForceOffset(up * (springForce * dt), wStart)
-            end
-        end
-    end
+    local wheelsOnGround, groundUp = ApplyWheelSprings(ent, phys, dt)
+    nose = nose - groundUp * nose:Dot(groundUp)
+    nose:Normalize()
+    carRight = carRight - groundUp * carRight:Dot(groundUp)
+    carRight:Normalize()
 
     -- 2. Curb-Climb Front Suspension Assist (glides effortlessly over 8u-22u city curbs & sidewalks!)
-    local fwdSpeed  = vel.x * nose.x + vel.y * nose.y
-    local sideSpeed = vel.x * carRight.x + vel.y * carRight.y
+    local fwdSpeed  = vel:Dot(nose)
+    local sideSpeed = vel:Dot(carRight)
     local absSpeed  = math.abs(fwdSpeed)
 
     if wheelsOnGround >= 1 and (not isReversing) and desiredSpeed > 60 then
@@ -724,45 +752,104 @@ function TBMG_TRAFFIC.ApplyJeepSuspensionPhysics(ent, phys, dt, desiredSteer, de
     end
     local newSide = sideSpeed * math.max(0, 1 - lateralGrip * dt)
 
-    local now = CurTime()
     if now >= (ent.NextSkidSound or 0) and ((math.abs(sideSpeed) > 140 and absSpeed > 260) or (speedDiff < -240 and absSpeed > 320)) then
         ent.NextSkidSound = now + 1.35
         ent:EmitSound("vehicles/v8/skid_normalfriction.wav", 80, math.random(92, 108), 0.50, CHAN_AUTO)
     end
 
-    local targetVelXY = nose * newFwd + carRight * newSide
-    local impulse = Vector(targetVelXY.x - vel.x, targetVelXY.y - vel.y, 0) * mass
-    phys:ApplyForceCenter(impulse)
+    local targetVel = nose * newFwd + carRight * newSide + groundUp * vel:Dot(groundUp)
+    phys:ApplyForceCenter((targetVel - vel) * mass)
 
     -- 4. Speed-Coupled Ackermann Steering + Suspension Leveling
     --    When parked (absSpeed < 12), player cars NEVER spin in place!
     local yawVel
     if isPlayerDriven then
-        -- full lock when crawling, much less at speed (so tapping A/D at 100 mph doesn't flip the car)
-        local lockMul = Lerp(math.Clamp((absSpeed - 90) / 420, 0, 1), 1.0, 0.45)
+        -- full lock when crawling, less at speed so a tap of A/D doesn't throw the car about
+        local lockMul = Lerp(math.Clamp((absSpeed - 150) / 500, 0, 1), 1.0, 0.6)
         if ent.PlayerHandbrake and absSpeed > 120 then
             -- handbrake turn: the tail lets go and the car rotates much more than the tyres could normally allow
-            yawVel = TBMG_TRAFFIC.GetYawRate(ent, fwdSpeed, ent.SmoothSteer, 1.7, 1.0)
+            yawVel = TBMG_TRAFFIC.GetYawRate(ent, fwdSpeed, ent.SmoothSteer, 2.1, 1.0)
         else
-            yawVel = TBMG_TRAFFIC.GetYawRate(ent, fwdSpeed, ent.SmoothSteer, 1.12, lockMul)
+            yawVel = TBMG_TRAFFIC.GetYawRate(ent, fwdSpeed, ent.SmoothSteer, 1.6, lockMul)
         end
     else
         yawVel = TBMG_TRAFFIC.GetYawRate(ent, fwdSpeed, ent.SmoothSteer, 1, 1)
     end
 
-    -- Body motion: nose dips when braking and squats when accelerating, the body leans outward in a corner
-    local leanRoll  = math.Clamp(yawVel * 0.01745 * fwdSpeed * 0.0085, -3.2, 3.2)   -- + = left turn -> leans right
-    local leanPitch = math.Clamp((clampedDelta / dt) * 0.0030, -2.4, 2.4)
-    ent.LeanP = Lerp(math.min(1, dt * 5), ent.LeanP or 0, leanRoll)
-    ent.LeanR = Lerp(math.min(1, dt * 5), ent.LeanR or 0, leanPitch)
+    -- Sit at the slope of the road, dipping a little when braking and leaning out of corners
+    ent.LeanAccel = Lerp(math.min(1, dt * 5), ent.LeanAccel or 0, math.Clamp(-(clampedDelta / dt) * 0.0000524, -0.042, 0.042))
+    ent.LeanTurn  = Lerp(math.min(1, dt * 5), ent.LeanTurn or 0, math.Clamp(yawVel * 0.01745 * fwdSpeed * 0.000148, -0.056, 0.056))
+    local wantUp = groundUp + nose * ent.LeanAccel + carRight * ent.LeanTurn
+    wantUp:Normalize()
+
+    local axis = up:Cross(wantUp)
+    local off  = axis:Length()
+    local level = Vector(0, 0, 0)
+    if off > 0.0005 then
+        level = phys:WorldToLocalVector(axis * (math.deg(math.asin(math.min(off, 1))) * 4.5 / off))
+    end
 
     local curAngVel = phys:GetAngleVelocity()
-    local levelP = -(ang.p - ent.LeanP) * 3.8
-    local levelR = -(ang.r - ent.LeanR) * 3.8
-    phys:SetAngleVelocity(Vector(Lerp(0.45, curAngVel.x, levelR), Lerp(0.45, curAngVel.y, levelP), yawVel))
+    phys:SetAngleVelocity(Vector(Lerp(0.45, curAngVel.x, level.x), Lerp(0.45, curAngVel.y, level.y), yawVel))
 
     return fwdSpeed
 end
+
+-- Parked vehicles sit on their springs too. Without this they drop onto their
+-- bodywork and the wheels sink into the road.
+local SPRUNG = {
+    ent_mcpd_cruiser = true, ent_mcpd_suspect_car = true, ent_mcpd_swat_van = true,
+    ent_tbmg_ambulance = true, ent_tbmg_civilian_car = true, ent_tbmg_coroner_van = true,
+    ent_tbmg_firetruck = true, ent_tbmg_van = true, ent_tbmg_taxi = true,
+}
+local sprungEnts = {}
+
+for class in pairs(SPRUNG) do
+    for _, ent in ipairs(ents.FindByClass(class)) do sprungEnts[ent] = true end
+end
+hook.Add("OnEntityCreated", "TBMG_ParkedSprings_Track", function(ent)
+    if IsValid(ent) and SPRUNG[ent:GetClass()] then sprungEnts[ent] = true end
+end)
+hook.Add("OnPhysgunPickup", "TBMG_ParkedSprings_Held", function(ply, ent)
+    if sprungEnts[ent] then ent.HeldByGun = ply end
+end)
+hook.Add("PhysgunDrop", "TBMG_ParkedSprings_Dropped", function(ply, ent)
+    if not sprungEnts[ent] then return end
+    ent.HeldByGun = nil
+    local phys = ent:GetPhysicsObject()
+    if IsValid(phys) then phys:Wake() end
+end)
+
+hook.Add("Tick", "TBMG_ParkedSprings", function()
+    local now = CurTime()
+    local dt  = engine.TickInterval()
+    for ent in pairs(sprungEnts) do
+        if not IsValid(ent) then
+            sprungEnts[ent] = nil
+        elseif now - (ent.LastPhysAt or 0) > 0.1          -- nobody is driving it
+            and not IsValid(ent.HeldByGun) and (ent.TBMG_ThrownUntil or 0) < now then
+            local phys = ent:GetPhysicsObject()
+            if IsValid(phys) and phys:IsMotionEnabled() and not phys:IsAsleep() and ent:GetUp().z > 0.6 then
+                local before = phys:GetVelocity()
+                if ApplyWheelSprings(ent, phys, dt) >= 3 then
+                    -- handbrake on: a shove makes it slide to a stop, otherwise it holds, even on a hill
+                    local vel  = phys:GetVelocity()
+                    local flat = Vector(vel.x, vel.y, 0)
+                    local speed = flat:Length()
+                    local keep = (speed < 90) and 0 or math.max(0, speed - 500 * dt) / speed
+                    phys:ApplyForceCenter(flat * ((keep - 1) * phys:GetMass()))
+                    -- once it has settled, let the engine put it to sleep so it costs nothing
+                    local still = keep == 0 and math.abs(before.z) < 3 and phys:GetAngleVelocity():LengthSqr() < 9
+                    ent.SettledTicks = still and (ent.SettledTicks or 0) + 1 or 0
+                    if ent.SettledTicks > 60 then
+                        ent.SettledTicks = 0
+                        phys:Sleep()
+                    end
+                end
+            end
+        end
+    end
+end)
 
 -- ============================================================================
 -- 3. ROAD SPAWN FINDER & GLOBAL TRAFFIC MANAGER
@@ -846,13 +933,14 @@ function TBMG_TRAFFIC.FindTrafficSpawnTransform(preferRoad)
     return bestPos, bestYaw
 end
 
-function TBMG_TRAFFIC.SpawnCivilianCar(pos, yaw, spawnerPly, isGlobalTraffic)
+function TBMG_TRAFFIC.SpawnCivilianCar(pos, yaw, spawnerPly, isGlobalTraffic, variant)
     local car = ents.Create("ent_tbmg_civilian_car")
     if not IsValid(car) then return NULL end
     car:SetPos(pos + Vector(0, 0, 22))
     -- `models/buggy.mdl` nose points at +Y -> yaw - 90 aligns nose with `yaw`!
     car:SetAngles(Angle(0, (yaw or 0) - 90, 0))
     car.IsGlobalTraffic = isGlobalTraffic and true or false
+    car.InitialVariant = variant
     car:Spawn()
     car:Activate()
     if IsValid(spawnerPly) then
@@ -1040,6 +1128,28 @@ end
 -- 4. UNIVERSAL STEALABLE VEHICLE DRIVING (Civilian Cars, Cop Cars, Vans, SWAT Vans, & Semi!)
 --    Press [E] to hijack & drive with W/A/S/D/Space, [R] for Siren/Horn, [E] to exit!
 -- ============================================================================
+
+--- Semis are moved by script, so a player would otherwise drive them through walls
+function TBMG_TRAFFIC.SemiHitsWall(veh, pos, nextPos, fwd, speed, dt)
+    local from, to
+    if speed > 0 then
+        from, to = pos + Vector(0, 0, 64), nextPos + fwd * 162 + Vector(0, 0, 64)
+    elseif IsValid(veh.Trailer) then
+        from = veh.Trailer:LocalToWorld(Vector(-120, 0, 72))
+        to   = veh.Trailer:LocalToWorld(Vector(-196 + speed * dt, 0, 72))
+    else
+        from, to = pos + Vector(0, 0, 64), nextPos - fwd * 125 + Vector(0, 0, 64)
+    end
+    local tr = util.TraceHull({
+        start  = from,
+        endpos = to,
+        mins   = Vector(-38, -38, -16),
+        maxs   = Vector(38, 38, 24),
+        filter = { veh, veh.Trailer },
+        mask   = MASK_SOLID_BRUSHONLY,
+    })
+    return tr.Hit and not tr.StartSolid and tr.HitNormal.z < 0.7
+end
 
 function TBMG_TRAFFIC.EnterStolenVehicle(veh, ply, seatLocalPos, seatLocalAng, hintMsg)
     if not IsValid(veh) or not IsValid(ply) or not ply:IsPlayer() or not ply:Alive() then return false end
