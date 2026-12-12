@@ -97,6 +97,28 @@ local function IsPlayerNonLethalEnabled()
     return cv and cv:GetBool() or false
 end
 
+local function IsSwatArrestEnabled()
+    local cv = GetConVar("tbmg_swat_always_arrest")
+    return cv and cv:GetBool() or false
+end
+
+-- With the SWAT setting on: a wanted player with SWAT close by is arrested, whatever their stars
+local function IsSwatArrest(ply)
+    if not IsSwatArrestEnabled() or not IsValid(ply) or not ply:IsPlayer() or not ply:Alive() then return false end
+    if ply:GetNWBool("MCPD_PlayerOnDuty", false) then return false end
+    local imp = MCPD_POLICE.GetImprisonedTable and MCPD_POLICE.GetImprisonedTable()
+    if imp and imp[ply] then return false end
+    if ((MCPD_POLICE.GetEntityStars and MCPD_POLICE.GetEntityStars(ply)) or 0) < 1 then return false end
+    local active = MCPD_POLICE.GetActiveMCPDTable and MCPD_POLICE.GetActiveMCPDTable() or {}
+    local pos = ply:GetPos()
+    for npc, state in pairs(active) do
+        if state.isSWAT and IsValid(npc) and npc:Health() > 0 and npc:GetPos():DistToSqr(pos) <= ENGAGE_RADIUS_SQR then
+            return true
+        end
+    end
+    return false
+end
+
 local function IsNPCNonLethalEnabled()
     local cv = GetConVar("tbmg_mcpd_nonlethal_arrest_npcs")
     return cv and cv:GetBool() or false
@@ -239,8 +261,10 @@ end
 -- Public query used by `sv_mcpd_police.lua` to prevent premature lethal shots on non-lethal targets!
 function MCPD_POLICE.ShouldUseNonLethalOn(ent)
     if not IsValid(ent) then return false end
+    if TBMG_CUFFS and TBMG_CUFFS.IsCuffed and TBMG_CUFFS.IsCuffed(ent) then return true end
     if MCPD_POLICE.IsCivilWarActive and MCPD_POLICE.IsCivilWarActive() then return false end
     if MCPD_POLICE.IsApexTruceActive and MCPD_POLICE.IsApexTruceActive() then return false end
+    if IsSwatArrest(ent) then return true end      -- SWAT still arrest even after you've shot back
     if LethalOverride[ent] then return false end
 
     local stars = (MCPD_POLICE.GetEntityStars and MCPD_POLICE.GetEntityStars(ent)) or 0
@@ -722,16 +746,16 @@ hook.Add("Think", "MCPD_NonLethal_MainThink", function()
     local wantedTbl = MCPD_POLICE.GetEntityWantedTable and MCPD_POLICE.GetEntityWantedTable() or {}
     local candidates = {}
 
-    if IsPlayerNonLethalEnabled() then
+    if IsPlayerNonLethalEnabled() or IsSwatArrestEnabled() then
         for _, ply in ipairs(player.GetAll()) do
-            if IsValid(ply) and MCPD_POLICE.ShouldUseNonLethalOn(ply) then
+            if IsValid(ply) and not ply:GetNWBool("TBMG_Cuffed", false) and MCPD_POLICE.ShouldUseNonLethalOn(ply) then
                 candidates[ply] = true
             end
         end
     end
     if IsNPCNonLethalEnabled() then
         for ent, _ in pairs(wantedTbl) do
-            if IsValid(ent) and ent:IsNPC() and MCPD_POLICE.ShouldUseNonLethalOn(ent) then
+            if IsValid(ent) and ent:IsNPC() and not ent.TBMG_Cuffed and MCPD_POLICE.ShouldUseNonLethalOn(ent) then
                 candidates[ent] = true
             end
         end
@@ -759,8 +783,9 @@ hook.Add("Think", "MCPD_NonLethal_MainThink", function()
 
         -- Collect up to 4 nearest living eligible MCPD officers within ENGAGE_RADIUS
         local nearby = {}
+        local swatArrest = IsSwatArrest(target)
         for npc, state in pairs(activeMCPD) do
-            if IsValid(npc) and npc:Health() > 0 and not state.isParking and not state.isJuggernaut and not state.noGear and not state.standoffLocked and not state.batonBeatdown then
+            if IsValid(npc) and npc:Health() > 0 and (state.isSWAT or not swatArrest) and not state.isParking and not state.isJuggernaut and not state.noGear and not state.standoffLocked and not state.batonBeatdown then
                 if (not state.nonLethalLocked) or state.nonLethalTarget == target then
                     local d2 = npc:GetPos():DistToSqr(tPos)
                     if d2 <= ENGAGE_RADIUS_SQR then
@@ -843,6 +868,7 @@ hook.Add("Think", "MCPD_NonLethal_MainThink", function()
             else
                 roleWep = "weapon_mcpd_taser"
             end
+            if swatArrest then roleWep = "weapon_mcpd_beanbag" end
             sess.officers[npc] = roleWep
             LockOfficerForNonLethal(npc, state, target, roleWep)
         end

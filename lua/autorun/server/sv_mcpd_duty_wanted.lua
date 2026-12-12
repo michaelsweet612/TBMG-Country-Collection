@@ -130,6 +130,7 @@ function MCPD_POLICE.SetPlayerOfficerDuty(ply, onDuty, bypassBountyCheck)
             if not ply:HasWeapon("weapon_mcpd_tablet") then
                 ply:Give("weapon_mcpd_tablet")
             end
+            if not ply:HasWeapon("weapon_tbmg_handcuffs") then ply:Give("weapon_tbmg_handcuffs") end
             timer.Simple(0.12, function()
                 if IsValid(ply) and ply:Alive() and ply:GetNWBool("MCPD_PlayerOnDuty", false) and ply:HasWeapon("weapon_mcpd_tablet") then
                     ply:SelectWeapon("weapon_mcpd_tablet")

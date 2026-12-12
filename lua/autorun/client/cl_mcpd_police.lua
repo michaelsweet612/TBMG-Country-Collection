@@ -263,6 +263,14 @@ local function PopulateTBMGSettings(parentScroll)
         RunConsoleCommand("mcpd_spawn_random_wanted")
     end
 
+    -- SWAT
+    local swatForm = vgui.Create("DForm", parentScroll)
+    swatForm:Dock(TOP)
+    swatForm:DockMargin(4, 4, 4, 8)
+    swatForm:SetName("MCPD SWAT Settings")
+    OwnerCheckBox(swatForm, "SWAT arrest you instead of killing you (Default OFF)", "tbmg_swat_always_arrest")
+    swatForm:ControlHelp("When ON, SWAT use Beanbag Shotguns at EVERY wanted level and take you to prison. While SWAT are close, police officers hold their fire so the arrest can happen. Military soldiers still shoot.")
+
     -- Section 2A: Player Police (All settings for playing as an on-duty MCPD Officer!)
     local plyPoliceForm = vgui.Create("DForm", parentScroll)
     plyPoliceForm:Dock(TOP)
@@ -744,7 +752,7 @@ hook.Add("PostDrawOpaqueRenderables", "MCPD_DrawRankStripesAndHolsters", functio
             if ent:GetNWBool("MCPD_IsUndercover", false) then
                 -- Undercover MCPD Officer: plain civilian clothes with pistol holstered upright & flush OUTSIDE right hip!
                 -- (`w_pistol.mdl` barrel=+X, grip=-Z, thin=+Y; `Bip01_R_Thigh` down=+X, fwd=+Y, outside=-Z -> Angle(8, 0, -90)!)
-                if activeCls ~= "weapon_pistol" and activeCls ~= "weapon_smg1" then
+                if activeCls ~= "weapon_pistol" and activeCls ~= "weapon_smg1" and activeCls ~= "weapon_mcpd_rifle" then
                     local rThigh = ent:LookupBone("ValveBiped.Bip01_R_Thigh")
                     if rThigh then
                         local tm = ent:GetBoneMatrix(rThigh)
@@ -782,7 +790,7 @@ hook.Add("PostDrawOpaqueRenderables", "MCPD_DrawRankStripesAndHolsters", functio
                     end
                 end
             elseif not ent:GetNWBool("MCPD_IsJuggernaut", false) and not ent:GetNWBool("MCPD_IsParkingOfficer", false) then
-                local holdingSMG = (activeCls == "weapon_smg1")
+                local holdingSMG = (activeCls == "weapon_smg1" or activeCls == "weapon_mcpd_rifle")
                 if not holdingSMG then
                     local spine2 = ent:LookupBone("ValveBiped.Bip01_Spine2")
                     if spine2 then

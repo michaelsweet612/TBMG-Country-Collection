@@ -54,6 +54,7 @@ CreateConVar("tbmg_mcpd_suspect_surrender",   "1", bit.bor(FCVAR_ARCHIVE, FCVAR_
 CreateConVar("tbmg_mcpd_civ_side_criminals",  "1", bit.bor(FCVAR_ARCHIVE, FCVAR_REPLICATED), "Random chance for nearby civilians to randomly help a criminal during a shootout and shoot at cops/players.", 0, 1)
 CreateConVar("tbmg_mcpd_civ_help_cops",       "1", bit.bor(FCVAR_ARCHIVE, FCVAR_REPLICATED), "Random chance for a Good Samaritan civilian to pull a gun and help officers fight a criminal ([E] to thank or tip $200).", 0, 1)
 CreateConVar("tbmg_mcpd_nonlethal_arrest_players", "0", bit.bor(FCVAR_ARCHIVE, FCVAR_REPLICATED), "Try to use non-lethal to arrest Players (0 = off [default: shoot first], 1 = on: 2-star surrender standoff -> Taser / Beanbag -> 5x [SPACE] resist -> Handcuffs -> BUSTED -> Prison).", 0, 1)
+CreateConVar("tbmg_swat_always_arrest", "0", bit.bor(FCVAR_ARCHIVE, FCVAR_REPLICATED), "SWAT use beanbag shotguns and arrest wanted players at any wanted level (0 = off [default], 1 = on).", 0, 1)
 CreateConVar("tbmg_mcpd_nonlethal_arrest_npcs",    "0", bit.bor(FCVAR_ARCHIVE, FCVAR_REPLICATED), "Try to use non-lethal to arrest NPCs (0 = off [default: shoot first], 1 = on: 1-2 star surrender standoff -> Taser / Beanbag -> Handcuff arrest).", 0, 1)
 
 -- Dedicated Angel Companion & MCPD K-9 ConVars (Hold-C -> TBMG Settings -> Angel)

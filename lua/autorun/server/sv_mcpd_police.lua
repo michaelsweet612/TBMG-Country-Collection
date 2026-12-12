@@ -294,6 +294,14 @@ local function ResetCrimeLedger(w)
     w.lastFireAtCopTime  = 0
 end
 
+--- Anyone on the force: on-duty players, MCPD units and soldiers, metrocops, guards and the coroner
+function MCPD_POLICE.IsPolice(ent)
+    if not IsValid(ent) then return false end
+    if ent:IsPlayer() then return ent:GetNWBool("MCPD_PlayerOnDuty", false) end
+    return ent:GetClass() == "npc_metropolice" or ent.IsMCPDUnit == true or ent.IsMCPDMilitary == true
+        or ent.MCPD_IsPrisonGuard == true or ent.IsCoronerOfficer == true
+end
+
 local function GetWantedState(ent)
     if not IsValid(ent) then return nil end
     local w = EntityWanted[ent]
@@ -643,6 +651,7 @@ end
 
 local function SetMCPDWeapon(npc, state, wepClass, playDrawAnim)
     if not IsValid(npc) or npc:Health() <= 0 or not state then return end
+    if state.isSWAT and wepClass == "weapon_smg1" then wepClass = "weapon_mcpd_rifle" end
     local cur = npc:GetActiveWeapon()
     if state.isParking or state.noGear or npc.MCPD_NoGear then
         if IsValid(cur) then cur:Remove() end
@@ -664,7 +673,7 @@ local function SetMCPDWeapon(npc, state, wepClass, playDrawAnim)
                 PlayMCPDOneShot(npc, state, "drawpistol", false, false)
             end
             npc:EmitSound("items/ammo_pickup.wav", 72, 108, 0.75, CHAN_ITEM)
-        elseif wepClass == "weapon_smg1" or wepClass == "weapon_mcpd_beanbag" then
+        elseif wepClass == "weapon_smg1" or wepClass == "weapon_mcpd_rifle" or wepClass == "weapon_mcpd_beanbag" then
             npc:EmitSound("items/ammo_pickup.wav", 76, 98, 0.85, CHAN_ITEM)
         end
     end
@@ -957,6 +966,9 @@ local function SendPlayerToPrison(ply, offense)
     elseif offense == "speeding" then
         duration  = CONFIG.SentenceAnnoying or 120
         reasonTxt = "Reckless Speeding (2 Minutes)"
+    elseif offense == "handcuffed" then
+        duration  = CONFIG.SentenceAnnoying or 120
+        reasonTxt = "Arrested in Handcuffs (2 Minutes)"
     elseif offense == "nonlethal_arrest" then
         duration  = CONFIG.SentenceAnnoying or 120
         reasonTxt = "Arrested by MCPD — Non-Lethal Takedown (2 Minutes)"
@@ -4123,7 +4135,7 @@ end, "MCPD_ToggleAfterSearches")
 
 SetWantedLevel = function(ent, newStars, isFlashing, customCaption, skipOverwatch, wasNaturalEscape, bypassPoliceCheck)
     if not IsValid(ent) then return end
-    if ent:IsPlayer() and ent:GetNWBool("MCPD_PlayerOnDuty", false) then
+    if MCPD_POLICE.IsPolice(ent) then      -- police can never be wanted: they are all on the same side
         newStars = 0
     end
     local w = GetWantedState(ent)
@@ -4337,7 +4349,7 @@ end
 
 --- Locks a hostile NPC (e.g. 5* RPG Gang Member, 3* Sketchy Gun Dealer, or 2* Hydra Boss) to desired stars!
 function MCPD_POLICE.ForceNPCStars(npc, stars, customCaption, skipOverwatch)
-    if not IsValid(npc) or not npc:IsNPC() or npc:Health() <= 0 then return end
+    if not IsValid(npc) or not npc:IsNPC() or npc:Health() <= 0 or MCPD_POLICE.IsPolice(npc) then return end
     local isHydraTarget = npc.BG_BullseyeOwner and IsValid(npc.BG_BullseyeOwner) and npc.BG_BullseyeOwner.IsHydraBoss
     if (not isHydraTarget) and CountActiveMCPD() == 0 then return end
 
@@ -5506,7 +5518,7 @@ hook.Add("EntityTakeDamage", "MCPD_OfficerDamaged", function(target, dmginfo)
     -- SWAT Assault Rifle punch (fair 1.15x damage paired with wide spray aim)
     if attacker.IsMCPDSWAT and dmginfo:IsBulletDamage() then
         local sw = attacker.GetActiveWeapon and attacker:GetActiveWeapon() or NULL
-        if IsValid(sw) and sw:GetClass() == "weapon_smg1" then
+        if IsValid(sw) and sw:GetClass() == "weapon_mcpd_rifle" then
             dmginfo:ScaleDamage(CONFIG.SwatRifleDamageMult or 1.15)
         end
     end
