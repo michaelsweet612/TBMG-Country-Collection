@@ -264,7 +264,7 @@ def ambulance():
     flat_decal(m, v.txt("amb", ["AMBULANCE"], RED, "black", size=110), (0, y0-0.3, 107), 40, "back")
     plate(v, y0-7.0, 28, "back", "EMS-911")
     plate(v, 109.4, 21.6, "front", "EMS-911")
-    v.lights(36, b.top_z(36, 0)+2.2, 24, RED_LAMP, RED_LAMP)
+    v.lights(19, b.top_z(19, 0)+2.2, 24, RED_LAMP, RED_LAMP)
     for x in (-41, -29, 29, 41):   # box-body flashers
         for yy, face in ((y1+0.2, 1), (y0-0.6, -1)):
             col = RED_LAMP if abs(x) > 35 else (255, 250, 236)
@@ -488,7 +488,7 @@ def semi(key, police=False):
         hood.decal(v.txt("tbmg", ["TBMG"], ROYAL, "black", size=90), 82, 67, 6, sides=(s,))
     hood.top_decal(v.txt("police", ["POLICE"], ROYAL, "black", size=90), 134, 34)
     plate(v, 169.0, 28, "front")
-    v.lights(40, 129.5, 30, BLUE_LAMP, RED_LAMP)
+    v.lights(8, 153, 30, BLUE_LAMP, RED_LAMP)    # on top of the sleeper roof
     v.grille_strobes(168, 56, 16, BLUE_LAMP, RED_LAMP)
     return v
 
@@ -560,4 +560,77 @@ def trailer():
     v.tail = [(42, -198, 52), (-42, -198, 52)]
     v.turnr = [(49, -198, 44), (-49, -198, 44)]
     v.phys.append(taper_hull(-195, 158, 44, 152, 52, 52))
+    return v
+
+
+def wrap_decal(m, rect, s, r, zc, y, h, width):
+    """Lettering wrapped onto the side of a round tank (radius r, centre height zc)."""
+    u0, v0, u1, v1, asp = rect
+    if h*asp > width: h = width/asp
+    w = h*asp
+    half = math.asin(min(h/2/r, 0.95))
+    m.new_group()
+    n = 8
+    def P(i, j):
+        a = half - 2*half*j/n
+        return (s*(r+0.35)*math.cos(a), y + s*(i-0.5)*w, zc + (r+0.35)*math.sin(a))
+    uv = lambda i, j: (u0 + (u1-u0)*i, v0 + (v1-v0)*j/n)
+    for j in range(n):
+        m.quad(P(0, j), P(1, j), P(1, j+1), P(0, j+1), ("decal", (0, 0)), [uv(0, j), uv(1, j), uv(1, j+1), uv(0, j+1)])
+
+def hazard_placard():
+    im = Image.new("RGBA", (256, 256), (0, 0, 0, 0))
+    d = ImageDraw.Draw(im)
+    d.polygon([(128, 4), (252, 128), (128, 252), (4, 128)], fill=(200, 28, 28, 255), outline=(255, 255, 255, 255))
+    d.line([(128, 18), (238, 128), (128, 238), (18, 128), (128, 18)], fill=(255, 255, 255, 255), width=5)
+    for text, size, yy in (("FLAMMABLE", 30, 128), ("3", 48, 196), ("1203", 36, 76)):
+        d.text((128, yy), text, font=font("black", size), fill=(255, 255, 255, 255), anchor="mm")
+    return im
+
+def tanker():
+    v = Vehicle("tanker", [(206, 212, 222)])
+    v.xnose = True
+    m = v.m
+    steel, black, alu = C((206, 212, 222), shiny=True), C((18, 19, 22)), C(SILVER, shiny=True)
+    R, ZC, y0, y1 = 46.0, 102.0, -174.0, 136.0
+    m.cyl((0, y0, ZC), (0, y1, ZC), R, steel, n=28, caps=False)
+    for a, b in ((y0, y0-12), (y1, y1+12)):                                 # domed ends
+        m.cyl((0, a, ZC), (0, (a+b)/2, ZC), R, steel, n=28, caps=False, r1=R*0.88)
+        m.cyl((0, (a+b)/2, ZC), (0, b, ZC), R*0.88, steel, n=28, r1=R*0.55)
+    for y in (y0, -96, -18, 60, y1):                                        # reinforcing hoops
+        m.cyl((0, y-1.6, ZC), (0, y+1.6, ZC), R+0.8, alu, n=28, caps=False)
+    for y in (-130, -18, 100):                                              # saddles down to the frame
+        m.box((0, y, 54), (33, 9, 9), black, bevel=2.0)
+    for s in (1, -1):
+        m.box((s*31, -18, 46), (2.6, 174, 3.0), black)
+        m.box((s*30, 82, 26), (2.2, 2.2, 22), black)                        # landing gear
+        m.box((s*30, 82, 4), (5, 5, 1.4), black, bevel=0.6)
+        m.box((s*44, -190, 22), (10, 0.8, 20), black, bevel=0.3)
+        m.tube([(s*34, -40, 40), (s*34, 30, 40)], 4.0, black, 10)           # discharge pipes
+        m.tube([(s*9, -150, ZC+R+9), (s*9, 120, ZC+R+9)], 0.7, alu, 6)      # catwalk rails
+        for y in range(-150, 121, 45):
+            m.tube([(s*9, y, ZC+R-1), (s*9, y, ZC+R+9)], 0.6, alu, 6)
+        m.tube([(s*9, -189, 30), (s*9, -189, ZC+R+9), (s*9, -150, ZC+R+9)], 0.9, alu, 6)   # rear ladder
+        wrap_decal(m, v.txt("fuel", ["TBMG FUEL CO."], (26, 56, 140), "black", size=120), s, R, ZC, -30, 17, 150)
+        wrap_decal(m, v.txt("danger", ["DANGER  -  HIGHLY FLAMMABLE"], (190, 24, 24), "black", size=90), s, R, ZC-20, -30, 7.5, 140)
+        wrap_decal(m, v.atlas.add("haz", hazard_placard()), s, R, ZC, 93, 27, 40)
+        m.box((s*31.6, -18, 56), (0.3, 172, 2.6), ("trailer_stripe", (0.5, 0.5)))
+    m.box((0, -10, ZC+R+0.6), (10, 140, 0.8), black)                        # walkway and filler hatches
+    for y in (-110, -20, 70):
+        m.cyl((0, y, ZC+R), (0, y, ZC+R+4.5), 9, alu, n=18)
+    for z in range(40, 150, 13):
+        m.tube([(-9, -189, z), (9, -189, z)], 0.6, alu, 5)
+    flat_decal(m, v.atlas.add("haz", hazard_placard()), (0, -186.6, ZC), 28, "back")
+    for i in range(-5, 6, 2):
+        m.box((i*8.6, -195.4, 32), (4.3, 0.5, 3.0), C((220, 40, 36)))
+    m.box((0, -195, 32), (50, 0.4, 3.0), C((236, 238, 242)))
+    for s in (1, -1):
+        lamps(m, [(s*42, -196, 52)], (6, 0.7, 3), LAMP_R)
+        m.box((s*42, -192, 46), (8, 4, 2), black)
+    m.box((0, 135, 45), (24, 24, 1.6), black, bevel=0.8)
+    for y in (-118, -162):
+        v.wheel(44, y, 22, 22, 6.0, "truck", False, True)
+    v.tail = [(42, -198, 52), (-42, -198, 52)]
+    v.turnr = [(49, -198, 44), (-49, -198, 44)]
+    v.phys.append(taper_hull(-186, 148, 40, 148, 46, 40))
     return v

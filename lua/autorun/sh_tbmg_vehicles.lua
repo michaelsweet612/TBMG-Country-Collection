@@ -18,6 +18,9 @@ local VEHICLE_CATALOG = {
     { key = "tbmg_veh_rancher", model = "rancher",             name = "TbMg Rancher 1500",           icon = "entities/tbmg_rancher.png" },
     { key = "tbmg_veh_civilian_van", model = "van",        name = "Civilian Cargo Van",          icon = "entities/tbmg_civilian_van.png" },
     { key = "tbmg_veh_truck_driver", model = "semi_civ",        name = "Semi-Truck & Trailer",        icon = "entities/tbmg_truck_driver.png" },
+    { key = "tbmg_veh_tanker", model = "semi_civ",              name = "Fuel Tanker Truck",           icon = "entities/tbmg_tanker.png" },
+    { key = "tbmg_veh_taxi", model = "taxi",                    name = "TbMg Taxi (with driver)",     icon = "entities/tbmg_taxi.png",
+      info = "Press [E] to get in the back • pick a spot on the map and the driver takes you there • [R] change destination" },
     { key = "tbmg_veh_suspect_car", model = "suspect",         name = "Fugitive Getaway Car",        icon = "entities/tbmg_fleeing_chase.png" },
 
     -- Emergency Services (EMS, Fire, & Coroner)
@@ -46,7 +49,7 @@ for _, v in ipairs(VEHICLE_CATALOG) do
         Class        = "prop_vehicle_prisoner_pod",
         Category     = "TbMg's Country Collection",
         Author       = "TbMg's Country Collection",
-        Information  = "Press [E] to drive • W/A/S/D steer • [SPACE] handbrake • [SHIFT] boost • [CTRL] or [V] 1st/3rd person • [R] siren/horn",
+        Information  = v.info or "Press [E] to drive • W/A/S/D steer • [SPACE] handbrake • [SHIFT] boost • [CTRL] or [V] 1st/3rd person • [R] siren/horn",
         Model        = v.model and ("models/tbmg/vehicles/" .. v.model .. ".mdl") or "models/combine_apc.mdl",
         IconOverride = v.icon,
         KeyValues    = {

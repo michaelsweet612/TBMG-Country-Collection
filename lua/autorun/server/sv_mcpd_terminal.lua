@@ -121,6 +121,7 @@ local TBMG_VEHICLE_LABELS = {
     ent_tbmg_truck_driver  = "TBMG Truck Driver",
     ent_tbmg_van           = "Civilian Van",
     ent_tbmg_civilian_car  = "Civilian Car",
+    ent_tbmg_taxi          = "Taxi",
     ent_mcpd_suspect_car   = "Fleeing Suspect Car",
     ent_mcpd_cruiser       = "MCPD Patrol Cruiser",
     ent_mcpd_swat_van      = "MCPD SWAT Van",

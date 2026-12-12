@@ -418,6 +418,7 @@ local function IsMovingTrafficEnt(hitEnt)
     if hitEnt.IsSimfphyscar or hitEnt.LVS or hitEnt.IsGlideVehicle or hitEnt.IsTBMGTruckPart then return true end
     local cls = hitEnt:GetClass()
     return cls == "ent_tbmg_civilian_car"
+        or cls == "ent_tbmg_taxi"
         or cls == "ent_tbmg_van"
         or cls == "ent_tbmg_ambulance"
         or cls == "ent_tbmg_firetruck"

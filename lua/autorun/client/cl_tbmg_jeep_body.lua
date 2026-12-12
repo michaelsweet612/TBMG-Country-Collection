@@ -128,7 +128,7 @@ function VB.Draw(ent, variant, opts)
 
     if info.hasBar then
         local group = body:FindBodygroupByName("lightbar")
-        local state = 0
+        local state = opts.bar or 0
         if opts.sirenOn then state = (math.floor(now * 8.5) % 2 == 0) and 2 or 1 end
         if group >= 0 then body:SetBodygroup(group, state) end
     end
@@ -250,6 +250,9 @@ hook.Add("CalcVehicleView", "TBMG_VehicleThirdPersonCam", function(vehSeat, ply,
     if not IsValid(parentVeh) then return end
 
     if not TBMG_ThirdPersonVeh then
+        if vehSeat:GetNWBool("TBMG_IsTaxiSeat", false) then
+            view.origin = parentVeh:LocalToWorld(Vector(14, -40, 50))     -- rider's eyes, under the roof
+        end
         -- Crisp First-Person Cockpit View looking right over the detailed dashboard & spinning wheel!
         return view
     end
@@ -294,7 +297,7 @@ hook.Add("HUDPaint", "TBMG_VehicleDriverHUD", function()
     local seat = ply:GetVehicle()
     if not IsValid(seat) or not seat:GetNWBool("TBMG_IsTBMGSeat", false) then return end
     local veh = seat:GetNWEntity("TBMG_ParentVehicle")
-    if not IsValid(veh) then return end
+    if not IsValid(veh) or seat:GetNWBool("TBMG_IsTaxiSeat", false) then return end   -- riders get the meter instead
 
     local spdU   = veh:GetVelocity():Length2D()
     local mph    = math.floor(spdU * 0.0568 + 0.5)

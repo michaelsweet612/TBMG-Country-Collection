@@ -27,20 +27,23 @@ function ENT:Draw()
     if not (TBMG_JEEP_BODY and TBMG_JEEP_BODY.Draw) then self:DrawModel() return end
     if isentity(self) then PaintStripe(self) end
 
-    local cab = self:GetCabEnt()
-    TBMG_JEEP_BODY.Draw(self, "trailer", {
-        skin  = math.Clamp(self:GetAdVariant(), 1, 8) - 1,
+    local cab    = self:GetCabEnt()
+    local tanker = self:GetNWBool("TBMG_Tanker", false)
+    TBMG_JEEP_BODY.Draw(self, tanker and "tanker" or "trailer", {
+        skin  = tanker and 0 or (math.Clamp(self:GetAdVariant(), 1, 8) - 1),
         speed = IsValid(cab) and cab:GetCabSpeed() or 0,
     })
 end
 
 function ENT:DrawTranslucent()
+    if self:GetNWBool("TBMG_Wreck", false) then return end
     render.SetMaterial(GlowMat)
+    local side = self:GetNWBool("TBMG_Tanker", false) and 34 or 53
 
     -- Amber side clearance marker lights along bottom rail
     for _, mx in ipairs({ 138, 0, -168 }) do
-        render.DrawSprite(self:LocalToWorld(Vector(mx,  53, 50)), 16, 16, Color(255, 175, 35, 200))
-        render.DrawSprite(self:LocalToWorld(Vector(mx, -53, 50)), 16, 16, Color(255, 175, 35, 200))
+        render.DrawSprite(self:LocalToWorld(Vector(mx,  side, 50)), 16, 16, Color(255, 175, 35, 200))
+        render.DrawSprite(self:LocalToWorld(Vector(mx, -side, 50)), 16, 16, Color(255, 175, 35, 200))
     end
 
     -- Bright Red Rear Taillights & Upper Clearance Markers (+ synced Cab Turn Signals!)
@@ -59,6 +62,7 @@ function ENT:DrawTranslucent()
             render.DrawSprite(self:LocalToWorld(Vector(-196, -49, 44)), 36, 36, amb)
         end
     end
+    if self:GetNWBool("TBMG_Tanker", false) then return end
     for _, ry in ipairs({ -42, -10, 0, 10, 42 }) do
         render.DrawSprite(self:LocalToWorld(Vector(-196, ry, 148)), 16, 16, Color(255, 35, 30, 215))
     end

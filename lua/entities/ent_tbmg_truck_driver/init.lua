@@ -42,6 +42,8 @@ function ENT:Initialize()
     self.IsTBMGTruckCab  = true
     local peaceful       = self.InitialPeaceful == true
     self.PrintName       = peaceful and "Peaceful Truck Driver" or "Aggressive Truck Driver"
+    self.IsTanker        = self.InitialTanker == true
+    if self.IsTanker then self.PrintName = "Fuel Tanker Truck" end
     self.SpawnTime       = CurTime()
     self.CurYaw          = self:GetAngles().y
     self.CurPitch        = 0
@@ -127,6 +129,7 @@ function ENT:SpawnLinkedTrailer()
     local fwd        = Angle(0, cabYaw, 0):Forward()
 
     trl.CabOwner    = self
+    trl.IsTanker    = self.IsTanker
     trl.TrailerYaw  = cabYaw
     trl.PaintStyle  = self:GetPaintStyle()
     trl:SetPos(kingpinPos - fwd * 135 - Vector(0, 0, 44))
@@ -336,6 +339,7 @@ function ENT:OnTakeDamage(dmginfo)
     self:SetHealth(math.ceil(self.CabHP))
 
     if self.CabHP <= 0 and not self.IsDestroyed then
+        if self.IsTanker then self:Detonate(attacker) return end
         self.IsDestroyed = true
         if not self.DriverDead and not self.DriverHijacked then
             self:KillDriver(attacker, dmginfo)
@@ -361,6 +365,66 @@ function ENT:OnTakeDamage(dmginfo)
     end
 end
 
+-- A burnt-out half of the rig becomes a loose physics wreck and gets tossed
+local function MakeWreck(ent, lift)
+    ent.IsTBMGTruckPart = false
+    ent.IsTBMGTruckCab  = false
+    ent:SetCustomCollisionCheck(false)
+    ent:CollisionRulesChanged()
+    ent:SetNWBool("TBMG_Wreck", true)
+    ent:SetColor(Color(44, 36, 30))
+    ent:SetMoveType(MOVETYPE_VPHYSICS)
+    ent:SetSolid(SOLID_VPHYSICS)
+    local phys = ent:GetPhysicsObject()
+    if IsValid(phys) then
+        phys:EnableMotion(true)
+        phys:SetMass(4000)
+        phys:Wake()
+        phys:SetVelocity(Vector(math.Rand(-90, 90), math.Rand(-90, 90), lift))
+        phys:AddAngleVelocity(Vector(math.Rand(-90, 90), math.Rand(-60, 60), math.Rand(-40, 40)))
+    end
+    ent:Ignite(25, 160)
+end
+
+--- The fuel tanker goes up: huge blast that flings everything around it
+function ENT:Detonate(attacker)
+    if self.Detonated then return end
+    self.Detonated   = true
+    self.IsDestroyed = true
+    self.CurSpeed    = 0
+    self:SetCabSpeed(0)
+    self:SetNWInt("TBMG_TurnSignal", 0)
+    if self.EnginePatch then
+        self.EnginePatch:Stop()
+        self.EnginePatch = nil
+    end
+
+    local trailer = self.Trailer
+    local center  = IsValid(trailer) and trailer:LocalToWorld(Vector(0, 0, 102)) or self:LocalToWorld(Vector(-60, 0, 90))
+
+    if not self.DriverDead and not self.DriverHijacked then
+        self:KillDriver(attacker)
+    end
+    local driver = self.PlayerDriver
+    if IsValid(driver) and driver:InVehicle() then driver:ExitVehicle() end
+
+    local rig = { [self] = true }
+    if IsValid(trailer) then rig[trailer] = true end
+    if TBMG_BLAST then TBMG_BLAST.Explode(center, attacker, self, rig) end
+
+    -- One tick later, so the blast has finished before the wreck turns solid and loose
+    timer.Simple(0, function()
+        if not IsValid(self) then return end
+        self.Wrecked = true
+        MakeWreck(self, 330)
+        if IsValid(trailer) then
+            MakeWreck(trailer, 460)
+            constraint.NoCollide(self, trailer, 0, 0)
+        end
+    end)
+    timer.Simple(30, function() if IsValid(self) then self:Remove() end end)
+end
+
 --- Checks forward lane corridor (110u–960u) for any player, NPC, or vehicle and blasts the semi/train horn!
 function ENT:CheckForwardHorn(now, pos, fwd, right)
     if now < (self.NextHornTime or 0) then return end
@@ -381,6 +445,7 @@ function ENT:CheckForwardHorn(now, pos, fwd, right)
         local e = tr.Entity
         if e:IsPlayer() or e:IsNPC() or e:IsVehicle() or e.IsSimfphyscar or e.LVS or e.IsGlideVehicle
             or e:GetClass() == "ent_tbmg_civilian_car"
+            or e:GetClass() == "ent_tbmg_taxi"
             or e:GetClass() == "ent_mcpd_cruiser"
             or e:GetClass() == "ent_mcpd_suspect_car"
             or e:GetClass() == "ent_mcpd_apc"
@@ -491,7 +556,7 @@ function ENT:RunPlowThroughSweep(now, pos, fwd, right)
 
                             -- Also deal crush damage to custom traffic/police vehicles so they spark/bail cleanly
                             local cls = ent:GetClass()
-                            if cls == "ent_tbmg_civilian_car" or cls == "ent_tbmg_van" or cls == "ent_mcpd_cruiser" or cls == "ent_mcpd_swat_van" or cls == "ent_mcpd_semi" or cls == "ent_mcpd_suspect_car" or cls == "ent_mcpd_apc" then
+                            if cls == "ent_tbmg_civilian_car" or cls == "ent_tbmg_taxi" or cls == "ent_tbmg_van" or cls == "ent_mcpd_cruiser" or cls == "ent_mcpd_swat_van" or cls == "ent_mcpd_semi" or cls == "ent_mcpd_suspect_car" or cls == "ent_mcpd_apc" then
                                 local dmg = DamageInfo()
                                 dmg:SetDamage(140)
                                 dmg:SetDamageType(DMG_CRUSH)
@@ -522,6 +587,11 @@ function ENT:Think()
     local now = CurTime()
     local dt  = 0.025
     local pos = self:GetPos()
+
+    if self.Detonated then
+        self:NextThink(now + 0.5)
+        return true
+    end
 
     if now >= (self.NextBiasFlip or 0) then
         self.NextBiasFlip = now + math.Rand(6.0, 12.0)

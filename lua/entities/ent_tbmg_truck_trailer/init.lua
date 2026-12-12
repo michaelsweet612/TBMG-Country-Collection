@@ -25,7 +25,9 @@ function ENT:Initialize()
     self.TrailerRoll        = 0
     self.RecentHits         = {}
 
-    self:SetModel(TBMG_VehInfo("trailer").model)
+    self:SetModel(TBMG_VehInfo(self.IsTanker and "tanker" or "trailer").model)
+    self:SetNWBool("TBMG_Tanker", self.IsTanker == true)
+    self.TankHP = 500
     -- Real full-length kinematic VPhysics box covering the ENTIRE 53-foot semi trailer!
     self:PhysicsInit(SOLID_VPHYSICS)   -- the compiled model's own collision shape
     self:SetSolid(SOLID_VPHYSICS)
@@ -44,7 +46,8 @@ function ENT:Initialize()
     end
 end
 
--- Indestructible GTA 5 train behavior: bullets/explosions spark harmlessly!
+-- Box trailers are indestructible (bullets and explosions just spark).
+-- A fuel tanker takes the damage and, shot too many times, blows up.
 function ENT:OnTakeDamage(dmginfo)
     local ed = EffectData()
     ed:SetOrigin(dmginfo:GetDamagePosition())
@@ -53,6 +56,11 @@ function ENT:OnTakeDamage(dmginfo)
     ed:SetScale(0.9)
     util.Effect("MetalSpark", ed, true, true)
     self:SetHealth(999999)
+
+    local cab = self.CabOwner
+    if not self.IsTanker or not IsValid(cab) or cab.Detonated then return end
+    self.TankHP = self.TankHP - dmginfo:GetDamage()
+    if self.TankHP <= 0 then cab:Detonate(dmginfo:GetAttacker()) end
 end
 
 --- Called every tick by the linked `ent_tbmg_truck_driver` cab!

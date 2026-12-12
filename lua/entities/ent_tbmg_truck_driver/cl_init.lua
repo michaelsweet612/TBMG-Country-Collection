@@ -64,6 +64,7 @@ function ENT:Draw()
 end
 
 function ENT:DrawTranslucent()
+    if self:GetNWBool("TBMG_Wreck", false) then return end
     render.SetMaterial(GlowMat)
     local honking = CurTime() < (self:GetHornUntil() or 0)
     local headSz  = honking and 54 or 38

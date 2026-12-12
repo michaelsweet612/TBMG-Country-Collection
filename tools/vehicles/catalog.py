@@ -28,5 +28,7 @@ VEHICLES = {
     "semi_police": lambda: semi("semi_police", True),
     "semi_civ": lambda: semi("semi_civ"),
     "trailer": trailer,
+    "tanker": tanker,
+    "taxi": lambda: crown("taxi", police=False, taxi=True, skins=[(245, 186, 14)]),
 }
 EXTRAS = {"amb_door_l": lambda: amb_door(-1), "amb_door_r": lambda: amb_door(1), "steer": steering_model}

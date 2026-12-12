@@ -21,7 +21,7 @@ if not CLIENT then return end
 
 TBMG_LIVE_ICONS = TBMG_LIVE_ICONS or {}
 
-local STUDIO_VERSION  = 17
+local STUDIO_VERSION  = 18
 local ICON_SIZE       = 256
 local FRAMES_PER_SNAP = 2
 local CACHE_ROOT      = "tbmg_live_icons"
@@ -724,6 +724,8 @@ local KEY_ALIASES = {
     tbmg_veh_charger            = "tbmg_charger_civ",
     tbmg_veh_f150               = "tbmg_f150",
     tbmg_veh_rancher            = "tbmg_rancher",
+    tbmg_veh_taxi               = "tbmg_taxi",
+    tbmg_veh_tanker             = "tbmg_tanker",
     tbmg_veh_truck_driver       = "tbmg_truck_driver",
     tbmg_veh_suspect_car        = "tbmg_fleeing_suspect_chase",
     tbmg_veh_ambulance          = "tbmg_ems_ambulance",
@@ -939,6 +941,25 @@ local STUDIO_SPECS = {
         lookOffset = CAR_LOOK_STD,
         fov = 39,
         backdrop = "slate",
+    },
+    tbmg_taxi = {
+        kind = "jeep",
+        variant = "taxi",
+        color = Color(245, 186, 14),
+        driverModel = "models/player/group01/male_05.mdl",
+        siren = false,
+        camOffset = CAR_CAM_STD,
+        lookOffset = CAR_LOOK_STD,
+        fov = 39,
+        backdrop = "slate",
+    },
+    tbmg_tanker = {
+        kind = "civilian_semi",
+        extra = { peaceful = true, tanker = true },
+        camOffset = Vector(398, 336, 166),
+        lookOffset = Vector(-30, 0, 74),
+        fov = 44,
+        backdrop = "cool",
     },
     tbmg_charger_civ = {
         kind = "jeep",
@@ -1792,6 +1813,7 @@ local function RenderEntitySpec3D(spec, origin)
         })
         local trailer = CreateStudioProxy("ent_tbmg_truck_trailer", origin + Vector(-182, 0, 0), Angle(0, 0, 0), {
             vars = { CabEnt = cab, PaintStyle = pStyle, AdVariant = isPeaceful and 2 or 1 },
+            nw = { TBMG_Tanker = spec.extra ~= nil and spec.extra.tanker == true },
         })
         local cabTbl = rawget(cab, "_entTbl")
         local trlTbl = rawget(trailer, "_entTbl")

@@ -3045,7 +3045,7 @@ function MCPD_POLICE.FindParkedTicketableVehicle(searchPos, maxDist, ignoreEnt)
     for _, ent in ipairs(ents.FindInSphere(searchPos, maxDist or 850)) do
         if IsValid(ent) and ent ~= ignoreEnt and not ent:IsWorld() and not ent.IsParkingEnforcement then
             local cls = ent:GetClass()
-            local isCustomVeh = (cls == "ent_tbmg_civilian_car" or cls == "ent_tbmg_van" or cls == "ent_mcpd_cruiser"
+            local isCustomVeh = (cls == "ent_tbmg_civilian_car" or cls == "ent_tbmg_taxi" or cls == "ent_tbmg_van" or cls == "ent_mcpd_cruiser"
                 or cls == "ent_mcpd_swat_van" or cls == "ent_tbmg_truck_driver" or cls == "ent_mcpd_semi")
             local isStockOrModVeh = (ent:IsVehicle() and cls ~= "prop_vehicle_prisoner_pod")
                 or ent.IsSimfphyscar or ent.LVS or ent.IsGlideVehicle
@@ -3394,7 +3394,7 @@ local function FindEmptyVehicleNear(pos, radius, excludeVeh)
     local bestAny, bestAnyD2     = nil, radius * radius
     for _, ent in ipairs(ents.FindInSphere(pos, radius)) do
         if IsValid(ent) and ent ~= excludeVeh and not HijackedVehicles[ent]
-            and ent:GetClass() ~= "ent_mcpd_cruiser" and ent:GetClass() ~= "ent_mcpd_suspect_car" and ent:GetClass() ~= "ent_tbmg_civilian_car"
+            and ent:GetClass() ~= "ent_mcpd_cruiser" and ent:GetClass() ~= "ent_mcpd_suspect_car" and ent:GetClass() ~= "ent_tbmg_civilian_car" and ent:GetClass() ~= "ent_tbmg_taxi"
         then
             local cls = string.lower(ent:GetClass() or "")
             local isVeh = ent:IsVehicle() or ent.IsSimfphyscar or ent.LVS or ent.IsGlideVehicle
@@ -7584,7 +7584,7 @@ concommand.Add("tbmg_cleanup_vehicles", function(ply)
     if IsValid(ply) and not (TBMG_IsServerOwner and TBMG_IsServerOwner(ply)) then return end
     local classes = {
         "ent_mcpd_cruiser", "ent_mcpd_swat_van", "ent_mcpd_semi", "ent_mcpd_suspect_car",
-        "ent_mcpd_apc", "ent_mcpd_chopper", "ent_tbmg_civilian_car",
+        "ent_mcpd_apc", "ent_mcpd_chopper", "ent_tbmg_civilian_car", "ent_tbmg_taxi",
         "ent_tbmg_van", "ent_tbmg_ambulance", "ent_tbmg_firetruck",
         "ent_tbmg_truck_driver", "ent_tbmg_truck_trailer",
     }

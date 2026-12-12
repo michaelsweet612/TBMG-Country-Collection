@@ -153,6 +153,7 @@ local function IsTrafficObstacleEnt(ent)
     if ent.IsSimfphyscar or ent.LVS or ent.IsGlideVehicle or ent.IsTBMGTruckPart then return true end
     local cls = ent:GetClass()
     return cls == "ent_tbmg_civilian_car"
+        or cls == "ent_tbmg_taxi"
         or cls == "ent_tbmg_van"
         or cls == "ent_tbmg_ambulance"
         or cls == "ent_tbmg_firetruck"
@@ -536,6 +537,7 @@ local DYN_BY_CLASS = {
     ent_mcpd_apc          = { L = 144, maxDeg = 36, latA = 240, accel = 360, brake = 640, rev = 200, grip = 6.8 },
     ent_mcpd_cruiser      = { L = 128, maxDeg = 42, latA = 360, accel = 560, brake = 820, rev = 270, grip = 8.4 },
     ent_mcpd_suspect_car  = { L = 128, maxDeg = 42, latA = 340, accel = 580, brake = 820, rev = 270, grip = 8.2 },
+    ent_tbmg_taxi         = { L = 128, maxDeg = 42, latA = 320, accel = 520, brake = 800, rev = 260, grip = 8.4 },
     ent_tbmg_civilian_car = { L = 128, maxDeg = 42, latA = 300, accel = 540, brake = 800, rev = 270, grip = 8.2 },
     -- kinematic semis (driven by their own Think): long wheelbase, limited lock
     ent_mcpd_semi         = { L = 165, maxDeg = 33, latA = 210 },
@@ -579,6 +581,11 @@ function TBMG_TRAFFIC.GetJeepAxes(ent)
 end
 
 function TBMG_TRAFFIC.ApplyJeepSuspensionPhysics(ent, phys, dt, desiredSteer, desiredSpeed, isReversing)
+    if (ent.TBMG_ThrownUntil or 0) > CurTime() then     -- flying from a blast: don't steer or brake it
+        local nose = TBMG_TRAFFIC.GetJeepAxes(ent)
+        return phys:GetVelocity():Dot(nose)
+    end
+
     local ang = ent:GetAngles()
     -- Self-right smoothly ONLY if genuinely flipped onto roof/side
     if math.abs(ang.p) > 58 or math.abs(ang.r) > 58 then
@@ -860,8 +867,21 @@ function TBMG_TRAFFIC.SpawnCivilianCar(pos, yaw, spawnerPly, isGlobalTraffic)
     return car
 end
 
+--- A cab that wanders the streets until someone flags it down
+function TBMG_TRAFFIC.SpawnTaxi(pos, yaw)
+    local cab = ents.Create("ent_tbmg_taxi")
+    if not IsValid(cab) then return NULL end
+    cab:SetPos(pos + Vector(0, 0, 22))
+    cab:SetAngles(Angle(0, (yaw or 0) - 90, 0))
+    cab.IsGlobalTraffic = true
+    cab:Spawn()
+    cab:Activate()
+    TrafficVehicles[cab] = true
+    return cab
+end
+
 --- Spawns an articulated TBMG Truck Driver semi (Aggressive bullbar plower OR Peaceful law-abiding trucker!).
-function TBMG_TRAFFIC.SpawnTruckDriver(pos, yaw, spawnerPly, isGlobalTraffic, isPeaceful)
+function TBMG_TRAFFIC.SpawnTruckDriver(pos, yaw, spawnerPly, isGlobalTraffic, isPeaceful, isTanker)
     if not pos then return NULL end
     local groundTr = util.TraceLine({
         start  = pos + Vector(0, 0, 80),
@@ -902,6 +922,7 @@ function TBMG_TRAFFIC.SpawnTruckDriver(pos, yaw, spawnerPly, isGlobalTraffic, is
     local truck = ents.Create("ent_tbmg_truck_driver")
     if not IsValid(truck) then return NULL end
     truck.InitialPeaceful = isPeaceful == true
+    truck.InitialTanker   = isTanker == true
     truck:SetPos(base + Vector(0, 0, 2))
     truck:SetAngles(Angle(0, bestYaw, 0))
     truck.IsGlobalTraffic = isGlobalTraffic and true or false
@@ -1232,6 +1253,24 @@ hook.Add("PlayerSpawnedVehicle", "TBMG_ConvertSpawnmenuVehicles", function(ply, 
     elseif vType == "tbmg_veh_mcpd_semi" then
         local semi = TBMG_TRAFFIC.SpawnPoliceSemi(pos, yaw, nil, false)
         MarkVehicleReadyForPlayer(semi, ply, "MCPD Police Semi Truck")
+    elseif vType == "tbmg_veh_taxi" then
+        -- not parked like the others: it has a driver, waits a while, then goes looking for fares
+        local cab = ents.Create("ent_tbmg_taxi")
+        if IsValid(cab) then
+            cab:SetPos(spawnPos)
+            cab:SetAngles(spawnAng)
+            cab:Spawn()
+            cab:Activate()
+            cab:Wait(30)
+            undo.Create("TbMg Taxi")
+                undo.AddEntity(cab)
+                undo.SetPlayer(ply)
+            undo.Finish()
+            ply:ChatPrint("[TbMg Taxi] Press [E] at the taxi to get in, then pick where to go.")
+        end
+    elseif vType == "tbmg_veh_tanker" then
+        local trk = TBMG_TRAFFIC.SpawnTruckDriver(pos, yaw, nil, false, true, true)
+        MarkVehicleReadyForPlayer(trk, ply, "Fuel Tanker Truck")
     elseif vType == "tbmg_veh_truck_driver" then
         local trk = TBMG_TRAFFIC.SpawnTruckDriver(pos, yaw, nil, false, true)
         MarkVehicleReadyForPlayer(trk, ply, "Semi-Truck & Trailer")
@@ -1316,7 +1355,7 @@ concommand.Add("tbmg_traffic_set", function(ply, cmd, args)
         for veh, _ in pairs(TrafficVehicles) do
             if IsValid(veh) then
                 local cls = veh:GetClass()
-                if (mode == "civilians" and (cls == "ent_mcpd_cruiser" or cls == "ent_mcpd_swat_van" or cls == "ent_mcpd_semi")) or (mode == "police" and (cls == "ent_tbmg_civilian_car" or cls == "ent_tbmg_van" or cls == "ent_tbmg_truck_driver")) then
+                if (mode == "civilians" and (cls == "ent_mcpd_cruiser" or cls == "ent_mcpd_swat_van" or cls == "ent_mcpd_semi")) or (mode == "police" and (cls == "ent_tbmg_taxi" or cls == "ent_tbmg_civilian_car" or cls == "ent_tbmg_van" or cls == "ent_tbmg_truck_driver")) then
                     veh:Remove()
                     TrafficVehicles[veh] = nil
                 end
@@ -1358,14 +1397,14 @@ hook.Add("Think", "TBMG_GlobalTrafficManager", function()
         if not IsValid(veh) or (veh.Dismounted and not IsValid(veh.PlayerDriver)) or (veh.BailedOut and not IsValid(veh.PlayerDriver)) then
             TrafficVehicles[veh] = nil
         else
-            local tooFar = (#players > 0) and (not IsValid(veh.PlayerDriver))
+            local tooFar = (#players > 0) and (not IsValid(veh.PlayerDriver)) and (not IsValid(veh.Rider))
             for _, p in ipairs(players) do
                 if IsValid(p) and p:GetPos():DistToSqr(veh:GetPos()) < (5200 * 5200) then
                     tooFar = false
                     break
                 end
             end
-            if (tooFar or mode == "off") and not IsValid(veh.PlayerDriver) then
+            if (tooFar or mode == "off") and not IsValid(veh.PlayerDriver) and not IsValid(veh.Rider) then
                 veh:Remove()
                 TrafficVehicles[veh] = nil
             else
@@ -1441,7 +1480,9 @@ hook.Add("Think", "TBMG_GlobalTrafficManager", function()
             local spawned = false
             if allowTrucks and truckCount < 2 and roll < 0.24 then
                 local spawnPeaceful = (math.random() < 0.55)
-                spawned = IsValid(TBMG_TRAFFIC.SpawnTruckDriver(pos, yaw, nil, true, spawnPeaceful))
+                spawned = IsValid(TBMG_TRAFFIC.SpawnTruckDriver(pos, yaw, nil, true, spawnPeaceful, math.random() < 0.25))
+            elseif roll > 0.86 then
+                spawned = IsValid(TBMG_TRAFFIC.SpawnTaxi(pos, yaw))
             elseif allowVans and roll < 0.50 then
                 spawned = IsValid(TBMG_TRAFFIC.SpawnCivilianVan(pos, yaw, nil, true))
             end

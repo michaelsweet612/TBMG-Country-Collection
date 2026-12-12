@@ -19,7 +19,7 @@ ICONS = [   # picture name, model, background, paint skin
     ("tbmg_mcpd_foot_explorer", "foot_explorer", POLICE, 0), ("tbmg_mcpd_interceptor", "interceptor", POLICE, 0),
     ("tbmg_mcpd_pink_interceptor", "pink_interceptor", POLICE, 0), ("tbmg_mcpd_parking_car", "parking_enforce", POLICE, 0),
     ("tbmg_mcpd_police_van", "police_van", POLICE, 0), ("tbmg_mcpd_swat_van", "swat_van", POLICE, 0),
-    ("tbmg_mcpd_semi", "semi_police", POLICE, 0),
+    ("tbmg_mcpd_semi", "semi_police", POLICE, 0), ("tbmg_taxi", "taxi", CIVIL, 0), ("tbmg_tanker", "tanker", CIVIL, 0),
 ]
 
 
@@ -38,7 +38,13 @@ def main():
         v.paint = v.paint
         if skin:
             v.skins = v.skins[skin:] + v.skins[:skin]
-        im = preview.render(v, 38, 15, 768, 768, zoom=1.02, bg=backdrop(bg, 768))
+        mesh = None
+        if key == "tanker":                              # show the whole rig: a tractor hitched in front
+            cab = preview.assemble(VEHICLES["semi_civ"](), extras=False)
+            cab.tris = [t for t in cab.tris if t[0] != "decal"]
+            mesh = preview.assemble(v)
+            mesh.extend(cab.moved(lambda p: (p[0], p[1]+201, p[2])))
+        im = preview.render(v, 38, 15, 768, 768, zoom=1.02, bg=backdrop(bg, 768), mesh=mesh)
         im.resize((256, 256), Image.LANCZOS).save(os.path.join(OUT, name + ".png"))
         print(name)
 

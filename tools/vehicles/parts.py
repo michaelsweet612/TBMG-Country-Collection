@@ -48,8 +48,11 @@ class Vehicle:
                 self.wheels.append(dict(x=s*(x-w*2-0.8), y=y, z=z, r=r, w=w, style=style, front=front))
 
     def lights(self, bar_y, bar_z, hw, left, right, **kw):
+        """bar_z is only a hint: the bar is seated on whatever roof is under it."""
+        under, skirt = roof_mount(self.m, bar_y, bar_z, hw+0.6, 5.0)
+        bar_z = under + 1.1
         self.bars = [Mesh(), Mesh(), Mesh()]
-        lightbar(self.bars, bar_y, bar_z, hw, left, right, **kw)
+        lightbar(self.bars, bar_y, bar_z, hw, left, right, skirt=skirt, **kw)
         self.strobes += [dict(p=(-hw*0.6, bar_y, bar_z+2.5), c=left, ph=1), dict(p=(hw*0.6, bar_y, bar_z+2.5), c=right, ph=2)]
 
     def grille_strobes(self, y, z, x, left, right):

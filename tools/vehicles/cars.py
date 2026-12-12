@@ -7,7 +7,7 @@ from parts import *
 
 
 # ---------------------------------------------------------------- Ford Crown Victoria
-def crown(key, police=True, parking=False, skins=None):
+def crown(key, police=True, parking=False, skins=None, taxi=False):
     v = Vehicle(key, skins or [WHITE])
     m = v.m
     b = Body(m, v.paint, -108, 106,
@@ -37,8 +37,9 @@ def crown(key, police=True, parking=False, skins=None):
     lamps(m, [(27, -108.2, 33.5), (-27, -108.2, 33.5)], (8.5, 0.9, 3.8), LAMP_R)
     lamps(m, [(16.5, -108.3, 33.5), (-16.5, -108.3, 33.5)], (2.0, 0.8, 3.6), LAMP_W, False)
     bumper(m, -106.6, 20.5, 38, 4.8, 3.4, v.paint)
-    plate(v, -109.0, 30.5, "back")
-    plate(v, 108.6, 20, "front")
+    number = "TAXI-07" if taxi else "187-7CST"
+    plate(v, -109.0, 30.5, "back", number)
+    plate(v, 108.6, 20, "front", number)
     m.tube([(-13, -109, 38), (13, -109, 38)], 0.6, C(CHROME, shiny=True))
     style = "steel" if police else "alloy"
     for y, fr in ((65, True), (-61, False)):
@@ -49,9 +50,11 @@ def crown(key, police=True, parking=False, skins=None):
     v.turnr = [(33, -109, 33.5), (-33, -109, 33.5)]
     v.rev = [(16.5, -110, 33.5), (-16.5, -110, 33.5)]
     car_phys(v, -108, 106, 40, 41, (-58, -35, 10, 37), 57, 28)
-    if not police:
+    if not police and not taxi:
         return v
     black = C((18, 19, 22))
+    if taxi:
+        return taxi_livery(v, b)
     b.band(C(ROYAL), -104, 93, 34.7, 37.9)
     b.band(C(ROYAL), -44, 46, 19.2, 21.6)
     police_text(v, b, 8, -28, 27, 28.3, sh=17, mh=10.5)
@@ -69,6 +72,31 @@ def crown(key, police=True, parking=False, skins=None):
     v.grille_strobes(113, 30, 14, lc, rc)
     if parking:
         b.decal(v.txt("park", ["PARKING ENFORCEMENT"], ROYAL, "bold", size=80), -10, 19.0, 3.4)
+    return v
+
+
+def taxi_livery(v, b):
+    """Yellow cab: checker stripe, door lettering and the roof sign (lit while for hire)."""
+    m = v.m
+    black, white = C((18, 19, 22)), C(WHITE)
+    for i, ya in enumerate(range(-100, 90, 4)):
+        for row, z0 in enumerate((33.6, 36.2)):
+            b.band(black if (i + row) % 2 == 0 else white, ya, ya+4, z0, z0+2.6)
+    b.decal(v.txt("taxi", ["TAXI"], BLACK, "black", size=190), 8, 26.5, 11)
+    b.decal(v.txt("cab", ["TBMG CAB CO.", "555 - TAXI"], BLACK, "bold", size=72), -28, 26.5, 8.6)
+    b.decal(v.txt("num", ["07"], BLACK, "black", size=120), -88, 28, 6)
+
+    under, skirt = roof_mount(m, -14, b.top_z(-14, 0), 13.0, 5.0)
+    v.bars = [Mesh(), Mesh(), Mesh()]
+    label = v.txt("sign", ["TAXI"], BLACK, "black", size=150)
+    for k, bm in enumerate(v.bars):
+        face = C((255, 226, 90), glow=True) if k else C((150, 128, 60))
+        skirt(bm, black)
+        bm.box((0, -14, under+0.9), (13.2, 5.0, 0.9), black, bevel=0.5)
+        bm.box((0, -14, under+6.0), (11.0, 3.2, 4.4), face, bevel=1.6)
+        flat_decal(bm, label, (0, -10.55, under+6.0), 17, "front")
+        flat_decal(bm, label, (0, -17.45, under+6.0), 17, "back")
+    antenna(m, 0, -72, b.top_z(-72, 0), 18)
     return v
 
 

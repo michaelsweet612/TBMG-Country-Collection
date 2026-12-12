@@ -271,11 +271,40 @@ def pushbar(m, y, w=17, z0=13, z1=38, wrap=34):
     for z in (z0+7, z1-9, z1-2):
         m.tube([(-w, y+4.2, z), (w, y+4.2, z)], 1.4, black)
 
-def lightbar(bars, y, z, hw, left, right, mid=(232, 238, 248)):
+def roof_height(mesh, x, y, below):
+    """Highest surface of mesh straight under (x, y), ignoring anything above `below`."""
+    tri = np.array([t[2] for t in mesh.tris])
+    a, b, c = tri[:, 0], tri[:, 1], tri[:, 2]
+    d = (b[:, 1]-c[:, 1])*(a[:, 0]-c[:, 0]) + (c[:, 0]-b[:, 0])*(a[:, 1]-c[:, 1])
+    ok = np.abs(d) > 1e-6
+    d = np.where(ok, d, 1)
+    u = ((b[:, 1]-c[:, 1])*(x-c[:, 0]) + (c[:, 0]-b[:, 0])*(y-c[:, 1]))/d
+    w = ((c[:, 1]-a[:, 1])*(x-c[:, 0]) + (a[:, 0]-c[:, 0])*(y-c[:, 1]))/d
+    z = u*a[:, 2] + w*b[:, 2] + (1-u-w)*c[:, 2]
+    hit = ok & (u >= -1e-6) & (w >= -1e-6) & (u+w <= 1+1e-6) & (z <= below)
+    return float(z[hit].max()) if hit.any() else None
+
+def roof_mount(body, y, hint, half_w, half_d):
+    """Where something sits on a roof: its underside height, and a skirt closing the gap down to the roof."""
+    xs = np.linspace(-half_w, half_w, 17)
+    ys = np.linspace(y-half_d, y+half_d, 5)
+    grid = {(i, j): roof_height(body, x, yy, hint+4) for i, x in enumerate(xs) for j, yy in enumerate(ys)}
+    top = max(h for h in grid.values() if h is not None)
+    z = top - 0.25
+    def skirt(m, mat):
+        edge = [(i, 0) for i in range(len(xs))] + [(len(xs)-1, j) for j in range(1, len(ys))]
+        edge += [(i, len(ys)-1) for i in range(len(xs)-2, -1, -1)] + [(0, j) for j in range(len(ys)-2, -1, -1)]
+        pts = [(float(xs[i]), float(ys[j]), (grid[(i, j)] if grid[(i, j)] is not None else top) - 0.6) for i, j in edge]
+        m.new_group()
+        for p, q in zip(pts, pts[1:]):
+            m.quad(p, q, (q[0], q[1], z+0.2), (p[0], p[1], z+0.2), mat)
+    return z, skirt
+
+def lightbar(bars, y, z, hw, left, right, mid=(232, 238, 248), skirt=None):
     """bars = [off, phaseA, phaseB] meshes: left modules flash in A, right modules in B."""
     dim = lambda c: tuple(int(v*0.34) for v in c)
     for k, m in enumerate(bars):
-        for s in (1, -1): m.box((s*hw*0.72, y, z-2.2), (1.6, 3.4, 1.6), C(BLACK))
+        if skirt: skirt(m, C(BLACK))
         m.box((0, y, z-0.3), (hw+0.6, 5.0, 0.8), C(BLACK), bevel=0.5)
         for s, col, on in ((-1, left, k == 1), (1, right, k == 2)):
             for i in range(3):
