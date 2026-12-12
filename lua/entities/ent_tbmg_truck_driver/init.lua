@@ -617,7 +617,13 @@ function ENT:Think()
     -- 2. Apply unstoppable kinematic forward motion + heavy semi yaw turn rate
     local speedRatio = math.Clamp(math.abs(self.CurSpeed) / 140, 0.2, 1.0)
     local dirSign    = (self.CurSpeed >= 0) and 1 or -1
-    self.CurYaw = (self.CurYaw + self.SmoothSteer * MAX_YAW_RATE * speedRatio * dirSign * dt) % 360
+    if TBMG_TRAFFIC and TBMG_TRAFFIC.GetYawRate then
+        -- real turning geometry: no spinning on the spot, wide at low speed, grip-limited at high speed
+        local lockMul = playerDriven and Lerp(math.Clamp((math.abs(self.CurSpeed) - 120) / 420, 0, 1), 1.0, 0.5) or 1
+        self.CurYaw = (self.CurYaw + TBMG_TRAFFIC.GetYawRate(self, self.CurSpeed, self.SmoothSteer, 1, lockMul) * dt) % 360
+    else
+        self.CurYaw = (self.CurYaw + self.SmoothSteer * MAX_YAW_RATE * speedRatio * dirSign * dt) % 360
+    end
 
     fwd   = Angle(0, self.CurYaw, 0):Forward()
     right = Vector(fwd.y, -fwd.x, 0)

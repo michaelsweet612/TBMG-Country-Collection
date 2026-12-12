@@ -525,18 +525,42 @@ local WHEEL_LOCAL_OFFSETS = {
 -- Steering / grip limits per vehicle class: wheelbase (units), full-lock angle (deg), max sideways accel (units/s^2).
 -- AI cars steer like a real car: turn rate = speed * tan(lock) / wheelbase, so they can't spin on the spot and
 -- sweep wide at speed; heavy trucks turn wider and corner slower than cars.
+-- L = wheelbase, maxDeg = full-lock angle, latA = max sideways accel before the tyres slide,
+-- accel/brake = player acceleration & braking (units/s^2), rev = reverse top speed, grip = sideways tyre grip.
 local DYN_BY_CLASS = {
-    ent_tbmg_firetruck    = { L = 150, maxDeg = 36, latA = 230 },
-    ent_tbmg_ambulance    = { L = 140, maxDeg = 38, latA = 250 },
-    ent_tbmg_coroner_van  = { L = 134, maxDeg = 40, latA = 270 },
-    ent_tbmg_van          = { L = 134, maxDeg = 40, latA = 270 },
-    ent_mcpd_swat_van     = { L = 138, maxDeg = 38, latA = 260 },
-    ent_mcpd_apc          = { L = 144, maxDeg = 36, latA = 240 },
-    ent_mcpd_cruiser      = { L = 128, maxDeg = 42, latA = 360 },
-    ent_mcpd_suspect_car  = { L = 128, maxDeg = 42, latA = 340 },
-    ent_tbmg_civilian_car = { L = 128, maxDeg = 42, latA = 300 },
+    ent_tbmg_firetruck    = { L = 150, maxDeg = 36, latA = 230, accel = 330, brake = 600, rev = 190, grip = 6.6 },
+    ent_tbmg_ambulance    = { L = 140, maxDeg = 38, latA = 250, accel = 420, brake = 700, rev = 220, grip = 7.2 },
+    ent_tbmg_coroner_van  = { L = 134, maxDeg = 40, latA = 270, accel = 440, brake = 720, rev = 230, grip = 7.4 },
+    ent_tbmg_van          = { L = 134, maxDeg = 40, latA = 270, accel = 450, brake = 720, rev = 230, grip = 7.4 },
+    ent_mcpd_swat_van     = { L = 138, maxDeg = 38, latA = 260, accel = 410, brake = 700, rev = 220, grip = 7.2 },
+    ent_mcpd_apc          = { L = 144, maxDeg = 36, latA = 240, accel = 360, brake = 640, rev = 200, grip = 6.8 },
+    ent_mcpd_cruiser      = { L = 128, maxDeg = 42, latA = 360, accel = 560, brake = 820, rev = 270, grip = 8.4 },
+    ent_mcpd_suspect_car  = { L = 128, maxDeg = 42, latA = 340, accel = 580, brake = 820, rev = 270, grip = 8.2 },
+    ent_tbmg_civilian_car = { L = 128, maxDeg = 42, latA = 300, accel = 540, brake = 800, rev = 270, grip = 8.2 },
+    -- kinematic semis (driven by their own Think): long wheelbase, limited lock
+    ent_mcpd_semi         = { L = 165, maxDeg = 33, latA = 210 },
+    ent_tbmg_truck_driver = { L = 170, maxDeg = 32, latA = 200 },
 }
-local DYN_DEFAULT = { L = 132, maxDeg = 40, latA = 300 }
+local DYN_DEFAULT = { L = 132, maxDeg = 40, latA = 300, accel = 520, brake = 800, rev = 250, grip = 8.0 }
+
+local function GetDyn(ent)
+    local d = DYN_BY_CLASS[ent:GetClass()] or DYN_DEFAULT
+    -- low-slung supercar variants of the cruiser grip and pull harder
+    local vs = ent.VariantStats
+    if vs and (vs.maxSpeed or 0) >= 800 then
+        return { L = d.L, maxDeg = d.maxDeg, latA = d.latA * 1.25, accel = (d.accel or 520) * 1.2, brake = d.brake, rev = d.rev, grip = (d.grip or 8) + 0.6 }
+    end
+    return d
+end
+
+--- Turn rate (deg/s, + = left) of a real car: speed * tan(steer angle) / wheelbase, limited by tyre grip.
+--- Shared by the physics cars (AI & player) and the kinematic semis.
+function TBMG_TRAFFIC.GetYawRate(ent, fwdSpeed, steer, latMul, lockMul)
+    local dyn  = GetDyn(ent)
+    local rate = fwdSpeed * math.tan(math.rad(dyn.maxDeg * (lockMul or 1)) * steer) / dyn.L
+    local rMax = dyn.latA * (latMul or 1) / math.max(math.abs(fwdSpeed), 60)
+    return math.deg(math.Clamp(rate, -rMax, rMax))
+end
 
 local SUSPENSION_REST_LEN = 34.0 -- Target clearance from wheel mount (z=26) to ground -> glides over 16-22u curbs!
 local SUSPENSION_MAX_LEN  = 52.0
@@ -653,13 +677,19 @@ function TBMG_TRAFFIC.ApplyJeepSuspensionPhysics(ent, phys, dt, desiredSteer, de
     -- 3. Smooth Longitudinal Acceleration / Braking + Realistic Lateral Tire Grip
     local isPlayerDriven = IsValid(ent.PlayerDriver)
     local accelRate
+    local dyn = GetDyn(ent)
     if isPlayerDriven then
-        if ent.PlayerBraking then
-            accelRate = 820
+        if ent.PlayerHandbrake then
+            -- straight handbrake = hard stop; handbrake + steering at speed = a slide that keeps most of its momentum
+            accelRate = dyn.brake * ((math.abs(ent.SmoothSteer) > 0.3 and absSpeed > 200) and 0.28 or 0.7)
+        elseif ent.PlayerBraking then
+            accelRate = dyn.brake
         elseif ent.PlayerCoasting then
             accelRate = 135 -- Smooth realistic rolling coast when throttle is released!
         else
-            accelRate = ent.PlayerBoosting and 680 or 520
+            -- engine pulls hard from a standstill and tapers off towards top speed
+            local topRef = math.max(ent.PlayerTopSpeed or 600, 200)
+            accelRate = dyn.accel * (ent.PlayerBoosting and 1.3 or 1.0) * Lerp(math.Clamp(absSpeed / topRef, 0, 1), 1.0, 0.45)
         end
     elseif ent.IsCivilianTraffic then
         accelRate = (math.abs(desiredSpeed) < absSpeed) and 420 or 370
@@ -681,7 +711,7 @@ function TBMG_TRAFFIC.ApplyJeepSuspensionPhysics(ent, phys, dt, desiredSteer, de
 
     local lateralGrip
     if isPlayerDriven then
-        lateralGrip = ent.PlayerHandbrake and 2.6 or ((absSpeed > 440 and math.abs(ent.SmoothSteer) > 0.65) and 4.8 or 8.4)
+        lateralGrip = ent.PlayerHandbrake and 2.2 or ((absSpeed > 440 and math.abs(ent.SmoothSteer) > 0.65) and (dyn.grip * 0.57) or dyn.grip)
     else
         lateralGrip = (absSpeed > 420 and math.abs(ent.SmoothSteer) > 0.65) and 3.8 or 7.4
     end
@@ -699,22 +729,18 @@ function TBMG_TRAFFIC.ApplyJeepSuspensionPhysics(ent, phys, dt, desiredSteer, de
 
     -- 4. Speed-Coupled Ackermann Steering + Suspension Leveling
     --    When parked (absSpeed < 12), player cars NEVER spin in place!
-    local speedRatio
-    if isPlayerDriven then
-        speedRatio = (absSpeed < 12) and 0 or math.Clamp(absSpeed / 145, 0.14, 1.0)
-    else
-        speedRatio = math.Clamp(absSpeed / 115, 0.08, 1.0)
-    end
-    local highSpdDamp = Lerp(math.Clamp((absSpeed - 280) / 520, 0, 1), 1.0, isPlayerDriven and 0.52 or 0.64)
     local yawVel
     if isPlayerDriven then
-        local dirSign = (fwdSpeed >= -12) and 1 or -1
-        yawVel = ent.SmoothSteer * 106 * speedRatio * highSpdDamp * dirSign
+        -- full lock when crawling, much less at speed (so tapping A/D at 100 mph doesn't flip the car)
+        local lockMul = Lerp(math.Clamp((absSpeed - 90) / 420, 0, 1), 1.0, 0.45)
+        if ent.PlayerHandbrake and absSpeed > 120 then
+            -- handbrake turn: the tail lets go and the car rotates much more than the tyres could normally allow
+            yawVel = TBMG_TRAFFIC.GetYawRate(ent, fwdSpeed, ent.SmoothSteer, 1.7, 1.0)
+        else
+            yawVel = TBMG_TRAFFIC.GetYawRate(ent, fwdSpeed, ent.SmoothSteer, 1.12, lockMul)
+        end
     else
-        local dyn  = DYN_BY_CLASS[ent:GetClass()] or DYN_DEFAULT
-        local rate = fwdSpeed * math.tan(math.rad(dyn.maxDeg) * ent.SmoothSteer) / dyn.L     -- rad/s, + = left
-        local rMax = dyn.latA / math.max(absSpeed, 60)                                       -- tyres give up (understeer)
-        yawVel = math.deg(math.Clamp(rate, -rMax, rMax))
+        yawVel = TBMG_TRAFFIC.GetYawRate(ent, fwdSpeed, ent.SmoothSteer, 1, 1)
     end
 
     -- Body motion: nose dips when braking and squats when accelerating, the body leans outward in a corner
@@ -1065,6 +1091,8 @@ function TBMG_TRAFFIC.DriveStolenJeep(veh, phys, dt, maxFwdSpd)
     local handbrake = ply:KeyDown(IN_JUMP)
     local boosting  = ply:KeyDown(IN_SPEED) and (throttle > 0) and (not handbrake)
     local topSpd    = (maxFwdSpd or 680) * (boosting and 1.22 or 1.0)
+    veh.PlayerTopSpeed = maxFwdSpd or 680
+    local revSpd    = (DYN_BY_CLASS[veh:GetClass()] or DYN_DEFAULT).rev or 250
 
     local isBraking  = handbrake
     local isReversing = false
@@ -1073,8 +1101,6 @@ function TBMG_TRAFFIC.DriveStolenJeep(veh, phys, dt, maxFwdSpd)
 
     if handbrake then
         targetSpd = 0
-        local v = phys:GetVelocity()
-        phys:SetVelocity(Vector(v.x * 0.90, v.y * 0.90, v.z))
     elseif throttle > 0 then
         if fwdSpd < -25 then
             -- Pressing W while reversing smoothly brakes to 0 first!
@@ -1090,7 +1116,7 @@ function TBMG_TRAFFIC.DriveStolenJeep(veh, phys, dt, maxFwdSpd)
             targetSpd = 0
         else
             isReversing = true
-            targetSpd   = -265
+            targetSpd   = -revSpd
         end
     else
         -- Smooth rolling coast when neither W nor S is pressed!
