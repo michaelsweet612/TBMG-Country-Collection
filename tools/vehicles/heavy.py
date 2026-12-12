@@ -40,11 +40,12 @@ def express(key, police=False, coroner=False):
     bumper(m, 104.6, 21.6, 40, 5.2, 4.0, black)
     lamps(m, [(39.6, -111.6, 46), (-39.6, -111.6, 46)], (2.6, 1.2, 9), LAMP_R)
     bumper(m, -110.6, 20, 41, 4.2, 3.4, black)
-    m.tube([(0, -112.6, 26), (0, -112.6, 84)], 0.35, C(BLACK))
+    rear = lambda z: -112.4 + 2.9*max(z-52, 0)/33.5
+    m.tube([(0, -112.3, 26), (0, -112.5, 52), (0, rear(84)-0.1, 84)], 0.35, C(BLACK))
     for s in (1, -1):
-        m.box((s*17, -112.6, 72), (11.5, 0.4, 7.5), C(GLASS_DARK), bevel=0.3)
-        m.box((s*4, -113.0, 50), (2.6, 0.5, 0.8), black, bevel=0.3)
-    plate(v, -113.2, 40, "back", text)
+        m.box((s*17, rear(72)-0.2, 72), (11.5, 0.4, 7.5), C(GLASS_DARK), bevel=0.3, pitch=-4.95)
+        m.box((s*4, -112.7, 50), (2.6, 0.5, 0.8), black, bevel=0.3)
+    plate(v, -112.5, 40, "back", text)
     plate(v, 112.8 if police else 109.0, 21.6, "front", text)
     for y, fr in ((68, True), (-64, False)):
         v.wheel(37.4, y, 17.5, 17.5, 5.0, "steel" if fleet else "alloy", fr)
@@ -60,9 +61,9 @@ def express(key, police=False, coroner=False):
         b.band(C(ROYAL), -108, 52, 30.0, 32.8)
         b.decal(v.badge(), 31, 42.4, 24, off=0.7)
         b.decal(v.txt("mcpd", ["MCPD"], ROYAL, size=190), -10, 41.4, 13.5)
-        b.decal(v.txt("motto", ["CONTAIN", "PROSECUTION", "RESISTING"], ROYAL, "bold", size=72), -49, 41.4, 11.6)
+        b.decal(v.txt("motto", ["CONTAIN", "PROSECUTION", "RESISTING"], ROYAL, "bold", size=72), -49, 44.2, 9.4)
         b.decal(v.txt("police", ["POLICE"], ROYAL, "black", size=80), 73, 44.6, 4.0)
-        flat_decal(m, v.txt("mcpd", ["MCPD"], ROYAL, size=190), (0, -113.2, 62), 26, "back")
+        flat_decal(m, v.txt("mcpd", ["MCPD"], ROYAL, size=190), (0, -112.2, 62), 26, "back")
         pushbar(m, 109.0, 19, 15, 44, 36)
         antenna(m, 14, -60, 89, 12)
         v.lights(24, b.top_z(24, 0)+2.2, 28, BLUE_LAMP, RED_LAMP)
@@ -126,7 +127,7 @@ def bearcat():
     b.decal(v.txt("mcpd", ["MCPD"], blue, size=190), -20, 58, 15)
     b.decal(v.txt("motto", ["CONTAIN", "PROSECUTION", "RESISTING"], blue, "bold", size=72), -20, 45, 9.0)
     b.decal(v.txt("swat", ["MCPD SWAT"], blue, size=150), -62, 70.5, 8.0, maxw=42)
-    flat_decal(m, v.txt("tac", ["MCPD", "TACTICAL"], blue, size=110), (-19, -109.3, 66), 22, "back")
+    flat_decal(m, v.txt("tac", ["MCPD", "TACTICAL"], blue, size=110), (-19, -108.4, 66), 22, "back")
     plate(v, -112.6, 34, "back")
     plate(v, 115.0, 30, "front")
     for y, fr in ((58, True), (-62, False)):
@@ -236,17 +237,17 @@ def ambulance():
             m.cyl((x, y, fz), (x, y, fz+12), 0.9, chrome)
     for y in (-78, -56):
         m.tube([(-21.4, y, fz+19.4), (-1, y, fz+19.4)], 0.9, C((30, 30, 34)))
-    m.box((34, -62, fz+10), (11, 38, 6), C((40, 74, 140)), bevel=2.4)                 # squad bench
+    m.box((34, -62, fz+8), (11, 38, 8), C((40, 74, 140)), bevel=2.4)                 # squad bench
     m.box((44, -62, fz+26), (2, 38, 10), C((40, 74, 140)), bevel=1.6)
-    m.box((-39.5, -52, fz+46), (6, 44, 14), C((238, 240, 244)), bevel=1.0)           # cabinets
+    m.box((-40.2, -52, fz+46), (6, 44, 14), C((238, 240, 244)), bevel=1.0)           # cabinets
     for y in (-82, -52, -22):
-        m.box((-33.3, y, fz+46), (0.5, 12, 11), C(GLASS_DARK), bevel=0.3)
-        m.box((-32.8, y, fz+37), (0.4, 4, 0.7), chrome, bevel=0.3)
-    m.box((-39.5, -16, fz+12), (6, 12, 12), C((200, 36, 40)), bevel=1.4)
+        m.box((-34.0, y, fz+46), (0.5, 12, 11), C(GLASS_DARK), bevel=0.3)
+        m.box((-33.5, y, fz+37), (0.4, 4, 0.7), chrome, bevel=0.3)
+    m.box((-40.2, -16, fz+12), (6, 12, 12), C((200, 36, 40)), bevel=1.4)
     m.box((0, -62, top-1.6), (6, 52, 0.6), C((255, 250, 232), glow=True))           # ceiling light
-    m.tube([(14, -108, top-6), (14, -16, top-6)], 0.8, chrome)                       # grab rail
-    m.box((24, -8, fz+34), (9, 4, 8), C((52, 56, 66)), bevel=1.2)                    # monitor
-    m.box((24, -12.4, fz+36), (6, 0.4, 4), C((80, 220, 140), glow=True))
+    m.tube([(14, -108, top), (14, -108, top-6), (14, -16, top-6), (14, -16, top)], 0.8, chrome)   # grab rail
+    m.box((24, -2, fz+34), (9, 4, 8), C((52, 56, 66)), bevel=1.2)                    # monitor
+    m.box((24, -6.4, fz+36), (6, 0.4, 4), C((80, 220, 140), glow=True))
     # ---- livery
     for s in (1, -1):
         b.band(red, 4, 92, 40, 46, sides=(s,))
@@ -425,7 +426,7 @@ def semi(key, police=False):
         m.box((s*19, -4, 33), (2.6, 116, 4.6), black, bevel=0.6)
     for y in (-110, -76, -34, 40, 96):
         m.box((0, y, 33), (19, 2.2, 2.6), black)
-    m.box((0, -66, 42), (23, 17, 2.0), C((44, 46, 52)), bevel=1.4)
+    m.box((0, -66, 40.9), (23, 17, 3.4), C((44, 46, 52)), bevel=1.4)
     m.box((0, -66, 45), (6, 6, 1.4), black, bevel=0.6)
     for s in (1, -1):
         m.cyl((s*42, -20, 30), (s*42, 40, 30), 12, chrome, n=18)
@@ -433,13 +434,20 @@ def semi(key, police=False):
             m.cyl((s*42, y, 30), (s*42, y+2.4, 30), 12.6, black, n=18)
         m.box((s*48, 52, 24), (6, 11, 1.2), steel, bevel=0.6)
         m.box((s*47, 52, 37), (5, 10, 1.2), steel, bevel=0.6)
+        m.box((s*43, 52, 30.5), (1.0, 8, 7.7), black, bevel=0.4)                     # step hanger
+        m.box((s*32, 52, 36), (11, 1.5, 1.5), black)
+        for y in (-55, -95):                                                          # fender brackets
+            m.box((s*21, y, 41), (1.5, 1.5, 5), black)
+            m.box((s*28, y, 45), (8, 1.5, 1.2), black)
+        m.box((s*28, -120.5, 38), (9, 1.5, 1.5), black)                               # mud flap arm
+        m.box((s*19, 131.5, 33), (2.6, 20.5, 4.6), black, bevel=0.6)                  # bumper horn
         m.cyl((s*48.5, -40, 44), (s*48.5, -40, 158), 4.2, chrome, n=14)
         m.cyl((s*48.5, -40, 80), (s*48.5, -40, 130), 5.0, steel, n=14)
         for y in (-55, -95):
             m.box((s*46, y, 46.6), (12, 19, 1.4), black, bevel=1.0)
         m.box((s*45, -122, 24), (10, 1.0, 16), black, bevel=0.4)
         # mirrors, air horns
-        m.tube([(s*45, 66, 108), (s*56, 70, 108), (s*56, 70, 78), (s*45, 66, 80)], 0.9, chrome)
+        m.tube([(s*(cab.side_x(66, 108)-0.6), 66, 108), (s*56, 70, 108), (s*56, 70, 78), (s*(cab.side_x(66, 80)-0.6), 66, 80)], 0.9, chrome)
         m.box((s*57, 69.6, 94), (2.6, 2.0, 12), C((240, 242, 246)) if police else v.paint, bevel=1.4)
         m.box((s*57, 67.4, 94), (2.0, 0.3, 10), C(SILVER, shiny=True))
         m.cyl((s*20, 26, 128), (s*20, 46, 128), 1.6, chrome)
@@ -554,7 +562,12 @@ def trailer():
     m.box((0, -195, 32), (50, 0.4, 3.0), C((236, 238, 242)))
     for s in (1, -1):
         lamps(m, [(s*42, -196, 52)], (6, 0.7, 3), LAMP_R)
-    m.box((0, 135, 45), (24, 24, 1.6), black, bevel=0.8)
+        m.box((s*42, -194.6, 52), (7, 1.2, 4), black)                        # tail lamp housing
+        m.box((s*31, -190, 36), (2, 5.4, 4), black)                          # underride bar bracket
+        m.box((s*37, -188, 40), (9, 2.4, 1.2), black)                        # mud flap arm
+        for y in (-80, -28, 24):                                             # side guard hangers
+            m.box((s*48, y, 35), (1.2, 1.2, 14), black)
+    m.box((0, 135, 45.8), (24, 24, 2.6), black, bevel=0.8)
     for y in (-118, -162):
         v.wheel(44, y, 22, 22, 6.0, "truck", False, True)
     v.tail = [(42, -198, 52), (-42, -198, 52)]
@@ -563,8 +576,8 @@ def trailer():
     return v
 
 
-def wrap_decal(m, rect, s, r, zc, y, h, width):
-    """Lettering wrapped onto the side of a round tank (radius r, centre height zc)."""
+def wrap_decal(m, rect, s, r, zc, y, h, width, dz=0):
+    """Lettering wrapped onto the side of a round tank (radius r, centre height zc), dz above its middle."""
     u0, v0, u1, v1, asp = rect
     if h*asp > width: h = width/asp
     w = h*asp
@@ -572,8 +585,8 @@ def wrap_decal(m, rect, s, r, zc, y, h, width):
     m.new_group()
     n = 8
     def P(i, j):
-        a = half - 2*half*j/n
-        return (s*(r+0.35)*math.cos(a), y + s*(i-0.5)*w, zc + (r+0.35)*math.sin(a))
+        a = math.asin(dz/r) + half - 2*half*j/n
+        return (s*(r+0.65)*math.cos(a), y + s*(i-0.5)*w, zc + (r+0.65)*math.sin(a))     # just over the hoops
     uv = lambda i, j: (u0 + (u1-u0)*i, v0 + (v1-v0)*j/n)
     for j in range(n):
         m.quad(P(0, j), P(1, j), P(1, j+1), P(0, j+1), ("decal", (0, 0)), [uv(0, j), uv(1, j), uv(1, j+1), uv(0, j+1)])
@@ -597,8 +610,8 @@ def tanker():
     for a, b in ((y0, y0-12), (y1, y1+12)):                                 # domed ends
         m.cyl((0, a, ZC), (0, (a+b)/2, ZC), R, steel, n=28, caps=False, r1=R*0.88)
         m.cyl((0, (a+b)/2, ZC), (0, b, ZC), R*0.88, steel, n=28, r1=R*0.55)
-    for y in (y0, -96, -18, 60, y1):                                        # reinforcing hoops
-        m.cyl((0, y-1.6, ZC), (0, y+1.6, ZC), R+0.8, alu, n=28, caps=False)
+    for y in (y0+1.6, -96, -18, 60, y1-1.6):                                # reinforcing hoops
+        m.cyl((0, y-1.6, ZC), (0, y+1.6, ZC), R+0.5, alu, n=28, caps=False)
     for y in (-130, -18, 100):                                              # saddles down to the frame
         m.box((0, y, 54), (33, 9, 9), black, bevel=2.0)
     for s in (1, -1):
@@ -612,7 +625,7 @@ def tanker():
             m.tube([(s*9, y, ZC+R-1), (s*9, y, ZC+R+9)], 0.6, alu, 6)
         m.tube([(s*9, -189, 30), (s*9, -189, ZC+R+9), (s*9, -150, ZC+R+9)], 0.9, alu, 6)   # rear ladder
         wrap_decal(m, v.txt("fuel", ["TBMG FUEL CO."], (26, 56, 140), "black", size=120), s, R, ZC, -30, 17, 150)
-        wrap_decal(m, v.txt("danger", ["DANGER  -  HIGHLY FLAMMABLE"], (190, 24, 24), "black", size=90), s, R, ZC-20, -30, 7.5, 140)
+        wrap_decal(m, v.txt("danger", ["DANGER  -  HIGHLY FLAMMABLE"], (190, 24, 24), "black", size=90), s, R, ZC, -30, 7.5, 140, dz=-20)
         wrap_decal(m, v.atlas.add("haz", hazard_placard()), s, R, ZC, 93, 27, 40)
         m.box((s*31.6, -18, 56), (0.3, 172, 2.6), ("trailer_stripe", (0.5, 0.5)))
     m.box((0, -10, ZC+R+0.6), (10, 140, 0.8), black)                        # walkway and filler hatches
@@ -627,7 +640,9 @@ def tanker():
     for s in (1, -1):
         lamps(m, [(s*42, -196, 52)], (6, 0.7, 3), LAMP_R)
         m.box((s*42, -192, 46), (8, 4, 2), black)
-    m.box((0, 135, 45), (24, 24, 1.6), black, bevel=0.8)
+        m.box((s*31, -190, 36), (2, 5.4, 8), black)                          # underride bar bracket
+        m.box((s*37, -188, 42), (9, 2.4, 1.8), black)                        # mud flap arm
+    m.box((0, 135, 45), (30, 24, 1.6), black, bevel=0.8)
     for y in (-118, -162):
         v.wheel(44, y, 22, 22, 6.0, "truck", False, True)
     v.tail = [(42, -198, 52), (-42, -198, 52)]

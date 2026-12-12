@@ -41,7 +41,7 @@ def crown(key, police=True, parking=False, skins=None, taxi=False):
     plate(v, -109.0, 30.5, "back", number)
     plate(v, 108.6, 20, "front", number)
     m.tube([(-13, -109, 38), (13, -109, 38)], 0.6, C(CHROME, shiny=True))
-    style = "steel" if police else "alloy"
+    style = "cop"          # every Crown Vic (patrol, civilian, taxi) rides on black steelies
     for y, fr in ((65, True), (-61, False)):
         v.wheel(34.4, y, 16.5, 16.5, 4.6, style, fr)
     v.head = [(23.5, 107, 30.6), (-23.5, 107, 30.6)]
@@ -57,8 +57,8 @@ def crown(key, police=True, parking=False, skins=None, taxi=False):
         return taxi_livery(v, b)
     b.band(C(ROYAL), -104, 93, 34.7, 37.9)
     b.band(C(ROYAL), -44, 46, 19.2, 21.6)
-    police_text(v, b, 8, -28, 27, 28.3, sh=17, mh=10.5)
-    b.decal(v.txt("police", ["POLICE"], ROYAL, "black", size=80), 40, 31.0, 3.4, maxw=13)
+    police_text(v, b, 0, -28, 22.5, 28.3, sh=15.5, mh=9.8)
+    b.decal(v.txt("police", ["POLICE"], ROYAL, "black", size=80), 37, 31.0, 3.4, maxw=11)
     b.decal(v.txt("tbmg", ["TBMG"], ROYAL, "black", size=80), -87, 29, 3.6)
     pushbar(m, 108, 17, 13, 36, 33)
     for s in (1, -1):   # A-pillar spotlights
@@ -81,9 +81,9 @@ def taxi_livery(v, b):
     black, white = C((18, 19, 22)), C(WHITE)
     for i, ya in enumerate(range(-100, 90, 4)):
         for row, z0 in enumerate((33.6, 36.2)):
-            b.band(black if (i + row) % 2 == 0 else white, ya, ya+4, z0, z0+2.6)
+            b.band(black if (i + row) % 2 == 0 else white, ya, ya+4, z0, z0+2.6, top=38.8)
     b.decal(v.txt("taxi", ["TAXI"], BLACK, "black", size=190), 8, 26.5, 11)
-    b.decal(v.txt("cab", ["TBMG CAB CO.", "555 - TAXI"], BLACK, "bold", size=72), -28, 26.5, 8.6)
+    b.decal(v.txt("cab", ["TBMG CAB CO.", "555 - TAXI"], BLACK, "bold", size=72), -27, 26.5, 8.6, maxw=27)
     b.decal(v.txt("num", ["07"], BLACK, "black", size=120), -88, 28, 6)
 
     under, skirt = roof_mount(m, -14, b.top_z(-14, 0), 13.0, 5.0)
@@ -169,7 +169,7 @@ def charger(key, police=True, skins=None):
         return 34.6 + max(0, (-y-30))*0.075 - max(0, y-50)*0.07
 
     b.band(C(ROYAL), -101, 90, lambda y: stripe(y), lambda y: stripe(y)+3.0)
-    b.band(C(GOLD), -101, 90, lambda y: stripe(y)-1.4, lambda y: stripe(y)-0.5)
+    b.band(C(GOLD), -101, 90, lambda y: stripe(y)-1.4, lambda y: stripe(y)-0.5, top=lambda y: stripe(y)+3.0)
     b.band(C(ROYAL), -44, 46, 17.6, 19.8)
     police_text(v, b, 2, -30, 27, 27.0, motto=("CONTAIN", "PROSECUTION", "RESISTING"), sh=17.5, mh=10.6)
     b.decal(v.txt("police", ["POLICE"], ROYAL, "black", size=80), 40, 31.4, 3.2, maxw=12)
@@ -274,7 +274,7 @@ def explorer():
     bumper(m, 104.2, 21, 38, 6.2, 3.8, black)
     lamps(m, [(36.2, -101.6, 46), (-36.2, -101.6, 46)], (2.8, 1.2, 7.0), LAMP_R)
     bumper(m, -101, 21, 39, 6.4, 3.4, black)
-    m.box((0, -100.0, 69.6), (24, 3.6, 0.8), v.paint, bevel=0.6)
+    m.box((0, -95.0, b.top_z(-91, 0)-0.2), (24, 4.0, 0.8), v.paint, bevel=0.6)
     for s in (1, -1):
         m.tube([(s*27, -86, 71.6), (s*27, 6, 72)], 1.0, black)
         for y in (-84, -40, 4):
@@ -325,7 +325,8 @@ def sedan():
     mirrors(m, b.side_x(34, 40), 34, 40, v.paint)
     grille(m, 103.6, 19.5, 17, 4.6, frame=CHROME, bars=3)
     lamps(m, [(23, 101.8, 27), (-23, 101.8, 27)], (7.6, 1.4, 2.0), LAMP_W)
-    m.tube([(-14, 104.6, 26.6), (14, 104.6, 26.6)], 0.6, C(CHROME, shiny=True))
+    strip = face_y(m, 0.0, 26.6, True) + 0.3
+    m.tube([(-14, strip, 26.6), (14, strip, 26.6)], 0.6, C(CHROME, shiny=True))
     for s in (1, -1):
         m.box((s*29, 100.4, 15.5), (3.4, 1.4, 2.0), C(BLACK), bevel=0.8, yaw=-s*25)
     lamps(m, [(25.5, -102.2, 36), (-25.5, -102.2, 36)], (8.5, 0.9, 2.4), LAMP_R)
@@ -397,7 +398,7 @@ def pickup(key, fictional=False):
             lamps(m, [(x, 18, 79.6)], (3.6, 2.0, 2.0), LAMP_W)
         b.band(C((236, 232, 220)), -108, 94, 40.0, 42.4)
         b.decal(v.txt("r4", ["RANCHER 4x4"], (236, 232, 220), "black", size=90), -92, 46.5, 5.0, maxw=30)
-        flat_decal(m, v.txt("tail", ["RANCHER 1500"], white, "black", size=90), (0, -117.4, 40.5), 42, "back")
+        flat_decal(m, v.txt("tail", ["RANCHER 1500"], white, "black", size=90), (0, -116.35, 40.5), 42, "back")
     else:
         silver = (226, 230, 236)
         grille(m, 108.0, 37.5, 20, 9.6, frame=CHROME, bars=0, depth=1.2)
@@ -412,8 +413,8 @@ def pickup(key, fictional=False):
             m.box((s*28, 107.4, 37.7), (8.4, 1.0, 7.4), black, bevel=0.8)
         bumper(m, 107.4, 23, 42, 5.2, 4.0, chrome)
         b.decal(v.txt("f150", ["F-150"], silver, "black", size=90), 46, 44, 4.6)
-        flat_decal(m, v.txt("tail", ["F-150"], silver, "black", size=90), (0, -117.4, 40.5), 24, "back")
-        m.box((0, -117.2, 45), (4.2, 0.4, 2.0), C((20, 60, 150)), bevel=1.0)
+        flat_decal(m, v.txt("tail", ["F-150"], silver, "black", size=90), (0, -116.35, 40.5), 24, "back")
+        m.box((0, -116.2, 45), (4.2, 0.4, 2.0), C((20, 60, 150)), bevel=1.0)
     lamps(m, [(37.6, -115.6, 43), (-37.6, -115.6, 43)], (2.8, 1.2, 7.2), LAMP_R)
     bumper(m, -115, 23, 42, 4.6, 3.4, black if fictional else chrome)
     m.box((0, -119.6, 18), (2.4, 2.6, 2.4), black, bevel=0.5)

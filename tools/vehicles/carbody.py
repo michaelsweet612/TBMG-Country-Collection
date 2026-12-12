@@ -72,6 +72,21 @@ class Body:
             if z1 <= z <= z2 and z2 > z1: return lerp(x1, x2, (z-z1)/(z2-z1))
         return pts[-1][0]
 
+    def edge_z(self, y):
+        """Highest point of the side of the body at y: the roof edge in the cabin, else the hood / deck line.
+        Anything drawn above this would hang in mid air."""
+        y = min(max(y, self.y0), self.y1)
+        top = self.top(y)
+        if top is not None and top - self.zs(y) > 2: return top - 1.4
+        return self.zs(y)
+
+    def hug_z(self, y, z):
+        """Move a trim height onto real bodywork: below the hood line, and above any wheel opening."""
+        z = min(z, self.edge_z(y))
+        a = self.arch(y)
+        if a > -1e8: z = max(z, min(a+0.3, self.zs(y)-1.3))
+        return z
+
     def top_z(self, y, x):
         """Height of the upper surface (roof if there is a greenhouse, else hood / deck)."""
         x = abs(x); t = self.top(y)
@@ -118,6 +133,8 @@ class Body:
                 if self.bed and y == self.y0 and s >= 6: continue
                 if flip: half.tri((0, y, cz), b, a, self.paint)
                 else: half.tri((0, y, cz), a, b, self.paint)
+            if self.bed and y == self.y0:
+                half.tri((0, y, cz), (ring[6][0], y, ring[6][1]), (0, y, ring[6][1]), self.paint)
         if self.gh: self._greenhouse(half)
         if self.bed: self._bed(half)
         for ay, r in self.arches: self._well(half, ay, r)
@@ -194,14 +211,22 @@ class Body:
             n = max(int(math.hypot(y2-y1, z2-z1)/2.5), 1)
             fine += [(lerp(y1, y2, i/n), lerp(z1, z2, i/n)) for i in range(n)]
         fine.append(seq[-1])
+        fine = [(y, self.hug_z(y, z)) for y, z in fine]
+        fine = [p for i, p in enumerate(fine) if i == 0 or math.dist(p, fine[i-1]) > 0.05]
+        if len(fine) < 2: return
         for s in sides: self.m.tube([(s*(self.side_x(y, z)+off), y, z) for y, z in fine], r, mat, 5)
 
     def window_frame(self, poly):
         self.line(list(poly), r=0.75, off=0.05, closed=True)
 
-    def band(self, mat, ya, yb, zlo, zhi, off=0.28, sides=(1, -1)):
+    def band(self, mat, ya, yb, zlo, zhi, off=0.28, sides=(1, -1), top=None):
+        """A stripe along the side. Where the body drops away (hood, deck) the stripe bends down with it.
+        top: upper edge of the whole stripe set, so stripes stacked together bend together."""
         f = lambda v: v if callable(v) else (lambda y, v=v: v)
         zlo, zhi = f(zlo), f(zhi)
+        ref = f(top) if top is not None else zhi
+        drop = lambda y: max(0.0, ref(y) - (self.edge_z(y) - 0.15))
+        zlo, zhi = (lambda y, g=zlo: g(y) - drop(y)), (lambda y, g=zhi: g(y) - drop(y))
         self.m.new_group()
         ys = self.stations(ya, yb, 2.2)
         for s in sides:
@@ -211,6 +236,7 @@ class Body:
                 for k in range(3):
                     def P(y, k):
                         z = lerp(low(y), zhi(y), k/3)
+                        if self.arch(y) > -1e8: z = max(z, min(self.arch(y)+0.3, self.zs(y)-1.3))
                         return (s*(self.side_x(y, z)+off), y, z)
                     self.m.quad(P(y1, k), P(y2, k), P(y2, k+1), P(y1, k+1), mat)
 
@@ -283,6 +309,20 @@ def roof_height(mesh, x, y, below):
     z = u*a[:, 2] + w*b[:, 2] + (1-u-w)*c[:, 2]
     hit = ok & (u >= -1e-6) & (w >= -1e-6) & (u+w <= 1+1e-6) & (z <= below)
     return float(z[hit].max()) if hit.any() else None
+
+def face_y(mesh, x, z, front=True):
+    """Where a line running nose to tail at (x, z) meets the outermost surface, or None."""
+    tri = np.array([t[2] for t in mesh.tris])
+    a, b, c = tri[:, 0], tri[:, 1], tri[:, 2]
+    d = (b[:, 2]-c[:, 2])*(a[:, 0]-c[:, 0]) + (c[:, 0]-b[:, 0])*(a[:, 2]-c[:, 2])
+    ok = np.abs(d) > 1e-6
+    d = np.where(ok, d, 1)
+    u = ((b[:, 2]-c[:, 2])*(x-c[:, 0]) + (c[:, 0]-b[:, 0])*(z-c[:, 2]))/d
+    w = ((c[:, 2]-a[:, 2])*(x-c[:, 0]) + (a[:, 0]-c[:, 0])*(z-c[:, 2]))/d
+    y = u*a[:, 1] + w*b[:, 1] + (1-u-w)*c[:, 1]
+    hit = ok & (u >= -1e-6) & (w >= -1e-6) & (u+w <= 1+1e-6)
+    if not hit.any(): return None
+    return float(y[hit].max() if front else y[hit].min())
 
 def roof_mount(body, y, hint, half_w, half_d):
     """Where something sits on a roof: its underside height, and a skirt closing the gap down to the roof."""

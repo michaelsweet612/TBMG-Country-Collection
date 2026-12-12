@@ -10,7 +10,7 @@ HERE = os.path.dirname(os.path.abspath(__file__))
 NAVY, ROYAL, GOLD, PINK = (16, 34, 74), (14, 78, 196), (232, 188, 52), (244, 150, 196)
 GLASS_DARK = (30, 40, 52)
 BLUE_LAMP, RED_LAMP, AMBER_LAMP = (30, 110, 255), (255, 40, 40), (255, 176, 24)
-WHEELS = ["steel", "alloy", "sport", "lambo", "offroad", "pickup", "truck"]
+WHEELS = ["cop", "steel", "alloy", "sport", "lambo", "offroad", "pickup", "truck"]
 
 
 def paint(rgb):
@@ -65,6 +65,9 @@ def steering(v, x, y, z):
 
 def plate(v, y, z, face, text="187-7CST"):
     s = 1 if face == "front" else -1
+    hits = [face_y(v.m, x, zz, s > 0) for x in (-6.0, 0.0, 6.0) for zz in (z-3.0, z, z+3.0)]
+    hits = [h for h in hits if h is not None]
+    if hits: y = (max(hits) if s > 0 else min(hits)) + s*0.25
     v.m.box((0, y, z), (7.5, 0.35, 4.0), C(WHITE), bevel=0.3)
     flat_decal(v.m, v.txt("plate"+text, [text], (24, 36, 84), "bold", size=90), (0, y+s*0.45, z), 13.5, face)
 
@@ -133,21 +136,34 @@ def wheel_model(style):
                 P = lambda x, r, t: (x, r*math.cos(t), r*math.sin(t))
                 m.quad(P(x1, r1, a), P(x1, r1, b), P(x2, r2, b), P(x2, r2, a), mat)
 
-    rim = {"steel": 10.4, "alloy": 11.4, "sport": 12.2, "lambo": 12.4, "offroad": 9.4, "pickup": 10.6, "truck": 10.0}[style]
+    rim = {"cop": 10.6, "steel": 10.4, "alloy": 11.4, "sport": 12.2, "lambo": 12.4, "offroad": 9.4, "pickup": 10.6, "truck": 10.0}[style]
     revolve([(-W, rim), (-W, R-2.2), (-W+1.6, R), (W-1.6, R), (W, R-2.2), (W, rim)], rubber)
     revolve([(W, rim), (W-0.4, rim-0.7), (W-3.0, rim-1.0), (W-3.6, 2.0), (W-3.6, 0.1)], black if style != "truck" else C(CHROME, shiny=True))
     revolve([(-W, rim), (-W+1.0, 0.1)], black)
-    lip = {"steel": black, "alloy": C(SILVER, shiny=True), "sport": black, "lambo": C((26, 34, 60)),
+    lip = {"cop": black, "steel": black, "alloy": C(SILVER, shiny=True), "sport": black, "lambo": C((26, 34, 60)),
            "offroad": black, "pickup": C(SILVER, shiny=True), "truck": C(CHROME, shiny=True)}[style]
     m.tube([(W-0.2, (rim-0.2)*math.cos(t), (rim-0.2)*math.sin(t)) for t in np.linspace(0, 2*math.pi, 29)[:-1]], 0.75, lip, 6, closed=True)
-    spokes, sw, col = {"steel": (0, 0, black), "alloy": (5, 2.2, C(SILVER, shiny=True)), "sport": (10, 1.0, black),
+    spokes, sw, col = {"cop": (0, 0, black), "steel": (0, 0, black), "alloy": (5, 2.2, C(SILVER, shiny=True)), "sport": (10, 1.0, black),
                        "lambo": (5, 1.4, C((30, 44, 82))), "offroad": (8, 1.8, black),
                        "pickup": (6, 2.0, C(SILVER, shiny=True)), "truck": (10, 1.4, C(CHROME, shiny=True))}[style]
     for i in range(spokes):
         a = 2*math.pi*i/spokes
         for off in ((-0.14, 0.14) if style in ("sport", "lambo") else (0.0,)):
             m.tube([(W-1.6, 2.6*math.cos(a), 2.6*math.sin(a)), (W-0.9, (rim-0.8)*math.cos(a+off), (rim-0.8)*math.sin(a+off))], sw*0.75, col, 6)
-    if style == "steel":
+    if style == "cop":       # classic police / taxi steelie: black stamped dish, small bare-metal centre cap
+        dish, ring = C((8, 8, 10)), C((40, 42, 48))
+        silver, shade = C((168, 172, 180), shiny=True), C((96, 100, 108))
+        for i in range(10):                                    # vent slots round the dish
+            a = 2*math.pi*i/10
+            m.cyl((W-3.5, 7.7*math.cos(a), 7.7*math.sin(a)), (W-2.9, 7.7*math.cos(a), 7.7*math.sin(a)), 1.25, dish, n=10)
+        m.tube([(W-2.9, 5.6*math.cos(t), 5.6*math.sin(t)) for t in np.linspace(0, 2*math.pi, 25)[:-1]], 0.55, ring, 6, closed=True)
+        m.cyl((W-3.6, 0, 0), (W-2.2, 0, 0), 3.9, silver, n=20)
+        m.cyl((W-2.2, 0, 0), (W-1.0, 0, 0), 2.5, shade, n=16)
+        m.cyl((W-1.0, 0, 0), (W-0.2, 0, 0), 1.3, silver, n=12, r1=0.8)
+        for i in range(5):                                     # wheel nuts poking through the cap
+            a = 2*math.pi*i/5 + 0.3
+            m.cyl((W-2.2, 3.0*math.cos(a), 3.0*math.sin(a)), (W-1.3, 3.0*math.cos(a), 3.0*math.sin(a)), 0.6, silver, n=6)
+    elif style == "steel":
         m.cyl((W-3.6, 0, 0), (W-1.4, 0, 0), 5.4, C(CHROME, shiny=True), n=20)
         m.cyl((W-1.4, 0, 0), (W-0.4, 0, 0), 5.0, C(CHROME, shiny=True), n=20, r1=2.6)
         for i in range(8):

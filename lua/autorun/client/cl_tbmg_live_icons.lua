@@ -21,7 +21,7 @@ if not CLIENT then return end
 
 TBMG_LIVE_ICONS = TBMG_LIVE_ICONS or {}
 
-local STUDIO_VERSION  = 18
+local STUDIO_VERSION  = 19
 local ICON_SIZE       = 256
 local FRAMES_PER_SNAP = 2
 local CACHE_ROOT      = "tbmg_live_icons"
