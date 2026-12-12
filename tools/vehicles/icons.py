@@ -9,6 +9,7 @@ from heavy import AMB
 
 OUT = os.path.join(os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__)))), "materials", "entities")
 CIVIL, EMS, POLICE = (26, 74, 82), (104, 24, 30), (24, 46, 100)
+DOT = (52, 58, 72)
 ICONS = [   # picture name, model, background, paint skin
     ("tbmg_civilian_car", "civilian", CIVIL, 1), ("tbmg_civilian_van", "van", CIVIL, 0), ("tbmg_crown_civ", "crown_civ", CIVIL, 3),
     ("tbmg_charger_civ", "charger_civ", CIVIL, 0), ("tbmg_f150", "f150", CIVIL, 0), ("tbmg_rancher", "rancher", CIVIL, 0),
@@ -20,6 +21,7 @@ ICONS = [   # picture name, model, background, paint skin
     ("tbmg_mcpd_pink_interceptor", "pink_interceptor", POLICE, 0), ("tbmg_mcpd_parking_car", "parking_enforce", POLICE, 0),
     ("tbmg_mcpd_police_van", "police_van", POLICE, 0), ("tbmg_mcpd_swat_van", "swat_van", POLICE, 0),
     ("tbmg_mcpd_semi", "semi_police", POLICE, 0), ("tbmg_taxi", "taxi", CIVIL, 0), ("tbmg_tanker", "tanker", CIVIL, 0),
+    ("tbmg_dot_tow_truck", "tow_truck", DOT, 0), ("tbmg_dot_heavy_wrecker", "heavy_wrecker", DOT, 0), ("tbmg_dot_closure", "dot_truck", DOT, 0),
 ]
 
 

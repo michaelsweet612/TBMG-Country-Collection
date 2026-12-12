@@ -163,6 +163,7 @@ local function IsTrafficObstacleEnt(ent)
         or cls == "ent_mcpd_semi"
         or cls == "ent_mcpd_suspect_car"
         or cls == "ent_mcpd_apc"
+        or cls == "ent_tbmg_dot_truck"
 end
 
 --- Smart road-following steering with TRUE Right-Hand Lane Keeping & ZERO random U-turns for cars!
@@ -546,7 +547,7 @@ local DYN_BY_CLASS = {
 local DYN_DEFAULT = { L = 132, maxDeg = 40, latA = 300, accel = 520, brake = 800, rev = 250, grip = 8.0 }
 
 local function GetDyn(ent)
-    local d = DYN_BY_CLASS[ent:GetClass()] or DYN_DEFAULT
+    local d = ent.TBMG_Dyn or DYN_BY_CLASS[ent:GetClass()] or DYN_DEFAULT
     -- low-slung supercar variants of the cruiser grip and pull harder
     local vs = ent.VariantStats
     if vs and (vs.maxSpeed or 0) >= 800 then
@@ -801,6 +802,7 @@ local SPRUNG = {
     ent_mcpd_cruiser = true, ent_mcpd_suspect_car = true, ent_mcpd_swat_van = true,
     ent_tbmg_ambulance = true, ent_tbmg_civilian_car = true, ent_tbmg_coroner_van = true,
     ent_tbmg_firetruck = true, ent_tbmg_van = true, ent_tbmg_taxi = true,
+    ent_tbmg_dot_truck = true,
 }
 local sprungEnts = {}
 
@@ -1377,6 +1379,17 @@ hook.Add("PlayerSpawnedVehicle", "TBMG_ConvertSpawnmenuVehicles", function(ply, 
                 undo.SetPlayer(ply)
             undo.Finish()
             ply:ChatPrint("[TbMg Taxi] Press [E] at the taxi to get in, then pick where to go.")
+        end
+    elseif vType == "tbmg_veh_dot_tow" or vType == "tbmg_veh_dot_heavy" or vType == "tbmg_veh_dot_truck" then
+        local variant = vType == "tbmg_veh_dot_tow" and "tow_truck" or vType == "tbmg_veh_dot_heavy" and "heavy_wrecker" or "dot_truck"
+        local e = TBMG_DOT and TBMG_DOT.SpawnTruck(variant, pos, yaw, "player") or NULL
+        if IsValid(e) then
+            undo.Create("DOT Truck")
+                undo.AddEntity(e)
+                undo.SetPlayer(ply)
+            undo.Finish()
+            ply:ChatPrint("[DOT] Parked and ready. Press [E] to drive." ..
+                (variant == "dot_truck" and "" or " Left click loads the vehicle behind you."))
         end
     elseif vType == "tbmg_veh_tanker" then
         local trk = TBMG_TRAFFIC.SpawnTruckDriver(pos, yaw, nil, false, true, true)

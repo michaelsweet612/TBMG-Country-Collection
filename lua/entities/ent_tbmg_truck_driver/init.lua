@@ -358,7 +358,7 @@ function ENT:OnTakeDamage(dmginfo)
         sound.Play("ambient/explosions/explode_4.wav", self:GetPos(), 105, 95, 1.0)
 
         timer.Simple(22, function()
-            if IsValid(self) and not IsValid(self.PlayerDriver) then
+            if IsValid(self) and not IsValid(self.PlayerDriver) and not self.TBMG_DOTClaimed then
                 self:Remove()
             end
         end)
@@ -384,6 +384,28 @@ local function MakeWreck(ent, lift)
         phys:AddAngleVelocity(Vector(math.Rand(-90, 90), math.Rand(-60, 60), math.Rand(-40, 40)))
     end
     ent:Ignite(25, 160)
+end
+
+-- Torn scraps of the tank
+local function FlingDebris(center)
+    for i = 1, 9 do
+        local scrap = ents.Create("prop_physics")
+        if IsValid(scrap) then
+            scrap:SetModel("models/gibs/metal_gib" .. (i % 5 + 1) .. ".mdl")
+            scrap:SetPos(center + VectorRand() * 40 + Vector(0, 0, 40))
+            scrap:SetAngles(AngleRand())
+            scrap:Spawn()
+            scrap:SetCollisionGroup(COLLISION_GROUP_DEBRIS)
+            scrap:SetColor(Color(70, 55, 45))
+            if i <= 4 then scrap:Ignite(8) end
+            local phys = scrap:GetPhysicsObject()
+            if IsValid(phys) then
+                phys:SetVelocity(Vector(math.Rand(-600, 600), math.Rand(-600, 600), math.Rand(350, 800)))
+                phys:AddAngleVelocity(VectorRand() * 500)
+            end
+            SafeRemoveEntityDelayed(scrap, 25)
+        end
+    end
 end
 
 --- The fuel tanker goes up: huge blast that flings everything around it
@@ -418,11 +440,17 @@ function ENT:Detonate(attacker)
         self.Wrecked = true
         MakeWreck(self, 330)
         if IsValid(trailer) then
+            if trailer.IsTanker then
+                trailer:SetModel(TBMG_VehInfo("tanker_wreck").model)
+                trailer:SetNWBool("TBMG_TankBlown", true)
+                FlingDebris(center)
+            end
             MakeWreck(trailer, 460)
+            if trailer.IsTanker then trailer:SetColor(Color(215, 205, 195)) end      -- the wreck model is already burnt
             constraint.NoCollide(self, trailer, 0, 0)
         end
     end)
-    timer.Simple(30, function() if IsValid(self) then self:Remove() end end)
+    timer.Simple(30, function() if IsValid(self) and not self.TBMG_DOTClaimed then self:Remove() end end)
 end
 
 --- Checks forward lane corridor (110u–960u) for any player, NPC, or vehicle and blasts the semi/train horn!

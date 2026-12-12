@@ -349,7 +349,7 @@ function ENT:OnTakeDamage(dmginfo)
             self:DeploySquad(self:GetPursuitTarget(), false)
         end
         timer.Simple(16, function()
-            if IsValid(self) and not IsValid(self.PlayerDriver) then self:Remove() end
+            if IsValid(self) and not IsValid(self.PlayerDriver) and not self.TBMG_DOTClaimed then self:Remove() end
         end)
     end
 end

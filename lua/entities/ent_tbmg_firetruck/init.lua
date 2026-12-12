@@ -180,7 +180,7 @@ function ENT:OnTakeDamage(dmginfo)
         self:StopSiren()
         self:SetEngineActive(false)
         timer.Simple(12, function()
-            if IsValid(self) and not IsValid(self.PlayerDriver) then self:Remove() end
+            if IsValid(self) and not IsValid(self.PlayerDriver) and not self.TBMG_DOTClaimed then self:Remove() end
         end)
     end
 end

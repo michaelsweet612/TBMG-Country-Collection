@@ -28,6 +28,14 @@ local VEHICLE_CATALOG = {
     { key = "tbmg_veh_firetruck", model = "fire_truck",           name = "Fire Truck (Engine 01)",      icon = "entities/tbmg_fire_truck.png" },
     { key = "tbmg_veh_coroner_van", model = "coroner_van",         name = "The Coroner (MCPD Van)",      icon = "entities/tbmg_coroner_van.png" },
 
+    -- DOT
+    { key = "tbmg_veh_dot_tow", model = "tow_truck",             name = "DOT Tow Truck",               icon = "entities/tbmg_dot_tow_truck.png",
+      info = "Press [E] to drive • back up to a car and Left click to load it, click again to unload" },
+    { key = "tbmg_veh_dot_heavy", model = "heavy_wrecker",       name = "DOT Heavy Wrecker",           icon = "entities/tbmg_dot_heavy_wrecker.png",
+      info = "Press [E] to drive • Left click hooks the semi or big vehicle behind you, click again to unhook" },
+    { key = "tbmg_veh_dot_truck", model = "dot_truck",           name = "DOT Arrow Board Truck",       icon = "entities/tbmg_dot_closure.png",
+      info = "Press [E] to drive • Left click turns the lights and arrow board on and off" },
+
     -- MCPD Police Fleet
     { key = "tbmg_veh_mcpd_cruiser", model = "police",        name = "MCPD Police Crown Victoria",         icon = "entities/tbmg_mcpd_patrol_cruiser.png" },
     { key = "tbmg_veh_mcpd_crown_vic", model = "police",      name = "MCPD Crown Vic Interceptor",              icon = "entities/tbmg_mcpd_crown_vic.png" },

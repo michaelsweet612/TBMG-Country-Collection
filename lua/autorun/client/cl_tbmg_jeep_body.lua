@@ -296,7 +296,7 @@ hook.Add("CalcVehicleView", "TBMG_VehicleThirdPersonCam", function(vehSeat, ply,
     local vType = parentVeh:GetNWString("TBMG_VehicleType", "")
     local cls   = parentVeh:GetClass()
     local isBig = (cls == "ent_tbmg_truck_driver" or cls == "ent_mcpd_semi" or cls == "ent_mcpd_apc")
-    local isVan = (cls == "ent_tbmg_van" or cls == "ent_tbmg_ambulance" or cls == "ent_tbmg_firetruck"
+    local isVan = (cls == "ent_tbmg_dot_truck" or cls == "ent_tbmg_van" or cls == "ent_tbmg_ambulance" or cls == "ent_tbmg_firetruck"
                 or cls == "ent_tbmg_coroner_van" or cls == "ent_mcpd_swat_van"
                 or vType == "police_van" or vType == "swat_van")
 

@@ -347,9 +347,25 @@ def sedan():
     return v
 
 
+def dot_gear(v, b):
+    """Amber light bar and a lit arrow board (pointing drivers behind to move left)."""
+    m = v.m
+    black = C((18, 19, 22))
+    v.lights(2, b.top_z(2, 0)+2.2, 24, AMBER_LAMP, AMBER_LAMP)
+    for s in (1, -1):
+        m.tube([(s*26, -68, 34), (s*26, -68, 84)], 1.5, black)
+        m.tube([(s*26, -68, 62), (s*26, -52, 34)], 1.0, black)
+    m.box((0, -68, 94), (36, 1.6, 14), black, bevel=0.8)
+    dots = [(x, 94) for x in (24, 16, 8, 0, -8, -16, -24)] + [(-29, 94)] + [
+        (x, 94 + s*z) for s in (1, -1) for x, z in ((-22, 4.5), (-16, 8.5), (-10, 11))]
+    for x, z in dots:
+        for k, bm in enumerate(v.bars):
+            bm.box((x, -70, z), (2.2, 0.5, 2.2), C((255, 170, 30), glow=True) if k else C((88, 60, 20)), bevel=0.8)
+
+
 # ---------------------------------------------------------------- Ford F-150 and the fictional TbMg Rancher
-def pickup(key, fictional=False):
-    skins = ([(196, 90, 24), (60, 84, 60), (34, 36, 40), (170, 150, 116), (150, 30, 34)] if fictional
+def pickup(key, fictional=False, dot=False):
+    skins = ([(244, 140, 18)] if dot else [(196, 90, 24), (60, 84, 60), (34, 36, 40), (170, 150, 116), (150, 30, 34)] if fictional
              else [(24, 62, 124), (168, 30, 34), (236, 238, 240), (30, 32, 36), (140, 146, 156)])
     v = Vehicle(key, skins)
     m = v.m
@@ -412,7 +428,10 @@ def pickup(key, fictional=False):
             lamps(m, [(s*33.8, 107.8, 37.7)], (1.8, 1.2, 4.6), LAMP_W, False)
             m.box((s*28, 107.4, 37.7), (8.4, 1.0, 7.4), black, bevel=0.8)
         bumper(m, 107.4, 23, 42, 5.2, 4.0, chrome)
-        b.decal(v.txt("f150", ["F-150"], silver, "black", size=90), 46, 44, 4.6)
+        if dot:
+            b.decal(v.txt("dot", ["TBMG DOT"], (18, 19, 22), "black", size=100), 8, 41, 7.5)
+        else:
+            b.decal(v.txt("f150", ["F-150"], silver, "black", size=90), 46, 44, 4.6)
         flat_decal(m, v.txt("tail", ["F-150"], silver, "black", size=90), (0, -116.35, 40.5), 24, "back")
         m.box((0, -116.2, 45), (4.2, 0.4, 2.0), C((20, 60, 150)), bevel=1.0)
     lamps(m, [(37.6, -115.6, 43), (-37.6, -115.6, 43)], (2.8, 1.2, 7.2), LAMP_R)
@@ -428,6 +447,8 @@ def pickup(key, fictional=False):
     v.turnf = [(36, 108, 40), (-36, 108, 40)]
     v.turnr = [(39, -117, 48), (-39, -117, 48)]
     v.rev = [(30, -117, 30), (-30, -117, 30)]
+    if dot:
+        dot_gear(v, b)
     v.phys.append(taper_hull(-112, 104, 18, 51, 39, 38))
     v.phys.append(taper_hull(-23, 43, 50, 76, 37, 31, -20, 20))
     return v

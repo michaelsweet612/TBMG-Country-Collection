@@ -417,6 +417,7 @@ function ENT:FollowRoute(phys, dt)
         steer, want, signal = pullSteer, pullSpeed, sirenSignal
         self.StuckCheck, self.StuckPos = now + 2.5, pos
     else
+        if TBMG_DOT and TBMG_DOT.Detour then steer, want = TBMG_DOT.Detour(pos, nose, right, steer, want, 52, 104) end
         local cap = TBMG_TRAFFIC.ComputeTrafficFollowSpeed(self, pos, nose, want)
         if cap then want = math.min(want, cap) end
     end
@@ -540,5 +541,5 @@ function ENT:OnTakeDamage(dmginfo)
     self:EndRide()
     local phys = self:GetPhysicsObject()
     if IsValid(phys) then phys:SetMaterial("metalvehicle") end
-    timer.Simple(18, function() if IsValid(self) then self:Remove() end end)
+    timer.Simple(18, function() if IsValid(self) and not self.TBMG_DOTClaimed then self:Remove() end end)
 end

@@ -75,6 +75,16 @@ local PROFILES = {
         cruise = 440, pursuit = 680, corner = 255,
         revSpeed = 175, maxRevSteer = 0.62, isArticulated = false,
     },
+    dot_tow = {
+        halfW = 48, halfL = 140, height = 90,
+        cruise = 300, pursuit = 340, corner = 190,
+        revSpeed = 170, maxRevSteer = 0.75, isArticulated = false,
+    },
+    dot_wrecker = {
+        halfW = 54, halfL = 148, height = 124,
+        cruise = 260, pursuit = 310, corner = 180,
+        revSpeed = 150, maxRevSteer = 0.70, isArticulated = false,
+    },
     semi_trailer = {
         halfW = 56, halfL = 156, height = 124,
         cruise = 390, pursuit = 540, corner = 235,
@@ -428,6 +438,7 @@ local function IsMovingTrafficEnt(hitEnt)
         or cls == "ent_mcpd_semi"
         or cls == "ent_mcpd_suspect_car"
         or cls == "ent_mcpd_apc"
+        or cls == "ent_tbmg_dot_truck"
 end
 
 --- Sweeps a curb-clearing vehicle-width hull along `dir` up to `wantBumperDist`
@@ -471,13 +482,18 @@ local function SweepBumperClearance(pos, dir, wantBumperDist, prof, filterTbl, m
         })
     end
 
-    if not tr.Hit then
-        return wantBumperDist, nil, false, false
+    local clear, hitEnt, didHit, startSolid = wantBumperDist, nil, false, false
+    if tr.Hit then
+        clear, hitEnt, didHit, startSolid = math.max(0, tr.Fraction * sweepDist - bumperOff), tr.Entity, true, tr.StartSolid
     end
 
-    local rawTravel   = tr.Fraction * sweepDist
-    local bumperClear = math.max(0, rawTravel - bumperOff)
-    return bumperClear, tr.Entity, true, tr.StartSolid
+    -- DOT cones are lower than the sweep, so they are checked separately
+    local me = filterTbl[1]
+    if TBMG_DOT and TBMG_DOT.ConeClearance and not (me and me.AP_IgnoreCones) then
+        local coneClear, cone = TBMG_DOT.ConeClearance(pos, dir, prof.halfW + 12, prof.halfL, math.min(clear, wantBumperDist))
+        if cone then return coneClear, cone, true, false end
+    end
+    return clear, hitEnt, didHit, startSolid
 end
 
 --- Rejects narrow human doorways / hallways when outdoors (allows wide bridges & tunnels!).
@@ -575,6 +591,7 @@ function TBMG_AUTOPILOT.ComputeDriveCommand(ent, pos, nose, carRight, curFwdSpee
 
     local isEmergency     = opts.isEmergency == true
     local brushOnly       = opts.brushOnly == true
+    if not ent.IsDOTUnit then ent.AP_IgnoreCones = brushOnly end    -- the Aggressive Truck Driver flattens them
     local ignoreRedLights = opts.ignoreRedLights == true or brushOnly
     local goalPos         = opts.goalPos
     local isFleeing       = opts.isFleeing == true

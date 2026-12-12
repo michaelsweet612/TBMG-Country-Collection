@@ -392,6 +392,7 @@ TBMG_SAVED_CONVARS = {
     tbmg_mcpd_civ_help_cops             = true,
     tbmg_mcpd_nonlethal_arrest_players  = true,
     tbmg_swat_always_arrest             = true,
+    tbmg_dot_cleanup                    = true,
     tbmg_mcpd_nonlethal_arrest_npcs     = true,
     tbmg_angel_follow             = true,
     tbmg_angel_teleport           = true,

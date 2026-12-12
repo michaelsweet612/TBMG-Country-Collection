@@ -4,6 +4,7 @@
     Part of "TbMg's Country Collection" (Q -> Weapons).
       • Stand BEHIND someone with the cuffs out and press [E] (or left click).
         They are cuffed and you are holding them straight away.
+      • Held up like a pistol. Once on, the cuffs are on their wrists and you have them by the arms.
       • While holding: [LMB] take to jail, [RMB] teleport them where you aim,
         [R] uncuff, [E] let go (press [E] on them to grab them again).
     The rules live in sh_tbmg_handcuffs.lua / sv_tbmg_handcuffs.lua.
@@ -26,11 +27,11 @@ SWEP.AutoSwitchTo       = false
 SWEP.AutoSwitchFrom     = false
 SWEP.Weight             = 1
 
-SWEP.ViewModel          = "models/weapons/c_smg1.mdl"
+SWEP.ViewModel          = "models/weapons/c_pistol.mdl"
 SWEP.WorldModel         = ""
 SWEP.UseHands           = true
 SWEP.ViewModelFOV       = 68
-SWEP.HoldType           = "slam"
+SWEP.HoldType           = "pistol"
 
 SWEP.Primary.ClipSize       = -1
 SWEP.Primary.DefaultClip    = -1
@@ -42,13 +43,32 @@ SWEP.Secondary.DefaultClip  = -1
 SWEP.Secondary.Automatic    = false
 SWEP.Secondary.Ammo         = "none"
 
+local GRAB_VIEWMODEL = "models/weapons/c_arms.mdl"
+
 function SWEP:Initialize()
     self:SetHoldType(self.HoldType)
 end
 
 function SWEP:Deploy()
     self:SetHoldType(self.HoldType)
+    self.Grabbing = false
     return true
+end
+
+-- Cuffs in the hand until they are on someone; then both hands hold that person
+function SWEP:Think()
+    if CLIENT then return end
+    local ply = self:GetOwner()
+    if not IsValid(ply) or not ply:IsPlayer() then return end
+    local grabbing = IsValid(ply:GetNWEntity("TBMG_Escorting"))
+    if grabbing == (self.Grabbing == true) then return end
+    self.Grabbing = grabbing
+    self:SetHoldType(grabbing and "duel" or "pistol")
+    local vm = ply:GetViewModel()
+    if not IsValid(vm) then return end
+    vm:SetWeaponModel(grabbing and GRAB_VIEWMODEL or self.ViewModel, self)
+    local seq = grabbing and vm:LookupSequence("fists_idle_01") or vm:SelectWeightedSequence(ACT_VM_DRAW)
+    if seq and seq >= 0 then vm:SendViewModelMatchingSequence(seq) end
 end
 
 function SWEP:PrimaryAttack()
@@ -100,48 +120,97 @@ if CLIENT then
         render.EndBeam()
     end
 
-    -- two rings and a short chain
-    local function DrawCuffs(pos, ang)
+    local InvisMat = CreateMaterial("tbmg_cuffs_invis_v1", "UnlitGeneric", {
+        ["$basetexture"] = "color/white",
+        ["$alpha"]       = "0",
+        ["$translucent"] = "1",
+    })
+
+    local function RestoreRender()
+        render.OverrideDepthEnable(false, false)
+        render.MaterialOverride(nil)
+        render.SetBlend(1)
+    end
+
+    local function Escorting(ply)
+        return IsValid(ply) and IsValid(ply:GetNWEntity("TBMG_Escorting"))
+    end
+
+    -- the pistol still animates, it just isn't seen
+    function SWEP:PreDrawViewModel()
+        if Escorting(LocalPlayer()) then return end
+        render.SetBlend(0)
+        render.MaterialOverride(InvisMat)
+        render.OverrideDepthEnable(true, false)
+    end
+
+    hook.Add("PreDrawPlayerHands", "TBMG_Cuffs_Hands", function(_, _, _, wep)
+        if IsValid(wep) and wep:GetClass() == "weapon_tbmg_handcuffs" then RestoreRender() end
+    end)
+
+    -- one ring in the fist, held up, the other swinging under it
+    local function DrawHeldCuffs(pos, ang)
         local side, up = ang:Right(), ang:Up()
+        local swing = math.sin(CurTime() * 2.2) * 0.4
+        local low = pos - up * 6.2 + side * swing
         render.SetMaterial(Steel)
-        Ring(pos - side * 2.6, side, up, 1.9)
-        Ring(pos + side * 2.6, side, up, 1.9)
-        render.DrawBeam(pos - side * 0.8, pos + side * 0.8, 0.6, 0, 1, SteelColor)
-    end
-
-    -- the gun is shrunk away so only the hands are left
-    local function HideGun(vm, hide)
-        local bone = IsValid(vm) and vm:LookupBone("ValveBiped.base")
-        if bone then vm:ManipulateBoneScale(bone, hide and Vector(0.009, 0.009, 0.009) or Vector(1, 1, 1)) end
-    end
-
-    function SWEP:PreDrawViewModel(vm)
-        HideGun(vm, true)
+        Ring(pos, side, up, 2.1)
+        Ring(low, side, up, 2.1)
+        render.DrawBeam(pos - up * 2.1, low + up * 2.1, 0.55, 0, 1, SteelColor)
     end
 
     function SWEP:PostDrawViewModel()
+        RestoreRender()
+        if Escorting(LocalPlayer()) then return end     -- they're on the suspect now
         local ang = EyeAngles()
-        DrawCuffs(EyePos() + ang:Forward() * 16 + ang:Right() * 3 - ang:Up() * 6, ang)
-    end
-
-    function SWEP:Holster()
-        local ply = self:GetOwner()
-        if IsValid(ply) and ply == LocalPlayer() then HideGun(ply:GetViewModel(), false) end
-        return true
-    end
-
-    function SWEP:OnRemove()
-        self:Holster()
+        DrawHeldCuffs(EyePos() + ang:Forward() * 17 + ang:Right() * 5 - ang:Up() * 1.5, ang)
     end
 
     function SWEP:DrawWorldModel()
         local ply = self:GetOwner()
-        if not IsValid(ply) then return end
+        if not IsValid(ply) or Escorting(ply) then return end
         local bone = ply:LookupBone("ValveBiped.Bip01_R_Hand")
         if not bone then return end
-        local pos, ang = ply:GetBonePosition(bone)
-        DrawCuffs(pos + ang:Forward() * 3, ang)
+        local pos = ply:GetBonePosition(bone)
+        local ang = Angle(0, ply:EyeAngles().y, 0)
+        DrawHeldCuffs(pos + Vector(0, 0, 4), ang)
     end
+
+    -- ---- cuffs around the wrists of anyone who is cuffed
+    local cuffed, nextLook = {}, 0
+
+    hook.Add("PostDrawOpaqueRenderables", "TBMG_Cuffs_OnWrists", function(depth, sky)
+        if sky then return end
+        if CurTime() >= nextLook then
+            nextLook = CurTime() + 0.25
+            cuffed = {}
+            for _, ent in ipairs(ents.GetAll()) do
+                if IsValid(ent) and ent:GetNWBool("TBMG_Cuffed", false) then cuffed[#cuffed + 1] = ent end
+            end
+        end
+        for _, ent in ipairs(cuffed) do
+            if IsValid(ent) and ent ~= LocalPlayer() then
+                local wrists = {}
+                for _, hand in ipairs({ "R", "L" }) do
+                    local h = ent:LookupBone("ValveBiped.Bip01_" .. hand .. "_Hand")
+                    local f = ent:LookupBone("ValveBiped.Bip01_" .. hand .. "_Forearm")
+                    local hp = h and ent:GetBonePosition(h)
+                    local fp = f and ent:GetBonePosition(f)
+                    if hp and fp then
+                        local along = (hp - fp):GetNormalized()
+                        local side = along:Cross(Vector(0, 0, 1)):GetNormalized()
+                        local up = side:Cross(along)
+                        render.SetMaterial(Steel)
+                        Ring(hp - along * 0.6, side, up, 2.2)
+                        wrists[#wrists + 1] = hp - along * 0.6
+                    end
+                end
+                if #wrists == 2 then
+                    render.DrawBeam(wrists[1], wrists[2], 0.55, 0, 1, SteelColor)
+                end
+            end
+        end
+    end)
 
     local function Prompt(text, color)
         local x, y = ScrW() * 0.5, ScrH() * 0.62

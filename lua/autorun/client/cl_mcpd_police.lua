@@ -271,6 +271,14 @@ local function PopulateTBMGSettings(parentScroll)
     OwnerCheckBox(swatForm, "SWAT arrest you instead of killing you (Default OFF)", "tbmg_swat_always_arrest")
     swatForm:ControlHelp("When ON, SWAT use Beanbag Shotguns at EVERY wanted level and take you to prison. While SWAT are close, police officers hold their fire so the arrest can happen. Military soldiers still shoot.")
 
+    -- DOT
+    local dotForm = vgui.Create("DForm", parentScroll)
+    dotForm:Dock(TOP)
+    dotForm:DockMargin(4, 4, 4, 8)
+    dotForm:SetName("DOT Settings")
+    OwnerCheckBox(dotForm, "DOT trucks haul away destroyed vehicles (Default ON)", "tbmg_dot_cleanup")
+    dotForm:ControlHelp("A tow truck (or the heavy wrecker for big rigs) comes, cones off the wreck, loads it, drives away and despawns.")
+
     -- Section 2A: Player Police (All settings for playing as an on-duty MCPD Officer!)
     local plyPoliceForm = vgui.Create("DForm", parentScroll)
     plyPoliceForm:Dock(TOP)

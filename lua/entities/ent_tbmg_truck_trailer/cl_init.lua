@@ -29,10 +29,32 @@ function ENT:Draw()
 
     local cab    = self:GetCabEnt()
     local tanker = self:GetNWBool("TBMG_Tanker", false)
-    TBMG_JEEP_BODY.Draw(self, tanker and "tanker" or "trailer", {
+    local blown = self:GetNWBool("TBMG_TankBlown", false)
+    TBMG_JEEP_BODY.Draw(self, blown and "tanker_wreck" or tanker and "tanker" or "trailer", {
         skin  = tanker and 0 or (math.Clamp(self:GetAdVariant(), 1, 8) - 1),
         speed = IsValid(cab) and cab:GetCabSpeed() or 0,
     })
+end
+
+-- black smoke pouring out of a ripped-open tank
+function ENT:Think()
+    if not self:GetNWBool("TBMG_TankBlown", false) or CurTime() < (self.NextSmoke or 0) then return end
+    self.NextSmoke = CurTime() + 0.12
+    local pos = self:LocalToWorld(Vector(math.Rand(-20, 80), math.Rand(-20, 20), 130))
+    local emitter = ParticleEmitter(pos)
+    if not emitter then return end
+    local p = emitter:Add("particle/particle_smokegrenade", pos)
+    if p then
+        p:SetVelocity(Vector(math.Rand(-15, 15), math.Rand(-15, 15), math.Rand(55, 100)))
+        p:SetDieTime(math.Rand(2.5, 3.6))
+        p:SetStartAlpha(190)
+        p:SetEndAlpha(0)
+        p:SetStartSize(math.Rand(22, 32))
+        p:SetEndSize(math.Rand(90, 130))
+        p:SetColor(24, 22, 22)
+        p:SetAirResistance(30)
+    end
+    emitter:Finish()
 end
 
 function ENT:DrawTranslucent()

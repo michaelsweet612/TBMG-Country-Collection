@@ -304,8 +304,8 @@ def amb_door(side):
 
 
 # ---------------------------------------------------------------- rescue engine
-def firetruck():
-    v = Vehicle("fire_truck", [(206, 24, 26)])
+def big_cab(v):
+    """Tall heavy-truck cab (fire engine, DOT heavy wrecker)."""
     m = v.m
     b = Body(m, v.paint, 6, 112,
              w=[(6, 45), (92, 45.5), (104, 43.5), (112, 39)],
@@ -329,6 +329,16 @@ def firetruck():
         lamps(m, [(s*31, 110.6, 34.6)], (6.4, 1.2, 1.6), LAMP_A, False)
     bumper(m, 114, 27, 46, 5.6, 5.6, chrome)
     m.cyl((-22, 116, 34), (-22, 121, 34), 4.6, chrome)
+    return b
+
+
+def firetruck():
+    v = Vehicle("fire_truck", [(206, 24, 26)])
+    m = v.m
+    b = big_cab(v)
+    black, chrome, white = C((18, 19, 22)), C(CHROME, shiny=True), C((240, 242, 246))
+    silver = C((190, 194, 202), shiny=True)
+    yellow = (250, 196, 40)
     # rear equipment body with roll-up compartments
     y0, y1, hw = -136, 5, 47.5
     for a, c in ((y0, -102), (-50, y1)):
@@ -382,6 +392,63 @@ def firetruck():
     v.phys.append(taper_hull(8, 110, 20, 57, 44, 43))
     v.phys.append(taper_hull(8, 86, 56, 96, 43, 39, 10, 62))
     v.phys.append(taper_hull(y0, y1, 24, 96, hw, hw))
+    return v
+
+
+# ---------------------------------------------------------------- DOT heavy wrecker (tows the big rigs)
+def heavywrecker():
+    v = Vehicle("heavy_wrecker", [(244, 140, 18)])
+    m = v.m
+    b = big_cab(v)
+    black, chrome, steel = C((18, 19, 22)), C(CHROME, shiny=True), C(STEEL, shiny=True)
+    y0 = -150.0
+    for s in (1, -1):
+        m.box((s*20, (y0+10)/2, 32), (3.6, (10-y0)/2, 6.0), black)                      # frame rails
+        m.box((s*38, -38, 49), (10, 42, 19), v.paint, bevel=2.0)                        # equipment lockers
+        for yy in (-62, -38, -14):
+            m.box((s*48.4, yy, 50), (0.4, 10.5, 14), steel, bevel=0.3)
+            m.box((s*49.0, yy, 58), (0.3, 4.0, 0.8), black, bevel=0.2)
+        m.box((s*44, -112, 45), (8, 31, 1.6), black, bevel=0.8)                         # tandem fenders
+        m.box((s*44, -145, 30), (6, 3.0, 12), v.paint, bevel=1.0)
+        m.box((s*48, -76, 28), (3.0, 4.0, 18), steel, bevel=0.8)                        # outriggers
+        m.box((s*50, -76, 9), (6, 6, 1.6), black, bevel=0.6)
+        lamps(m, [(s*40, y0-3.4, 33)], (6, 0.8, 3.0), LAMP_R)
+        box_decal(m, v.txt("dot", ["TBMG DOT"], (18, 19, 22), "black", size=100), s, 49.0, -38, 44, 10, maxw=78)
+        box_decal(m, v.txt("heavy", ["HEAVY RECOVERY"], (18, 19, 22), "black", size=90), s, 49.0, -38, 35, 5.0, maxw=78)
+        b.decal(v.txt("dot", ["TBMG DOT"], (18, 19, 22), "black", size=100), 32, 52, 6.0, sides=(s,))
+    m.box((0, -100, 40), (38, 52, 2.4), C((88, 90, 98), shiny=True), bevel=0.6)         # deck
+    m.box((0, -40, 70), (30, 16, 3.0), black, bevel=1.0)                                # boom turntable
+    m.cyl((0, -40, 72), (0, -40, 84), 12, steel, n=20)
+    for s in (1, -1):                                                                   # twin recovery booms
+        m.tube([(s*11, -40, 82), (s*13, -150, 128)], 4.4, v.paint, 8)
+        m.tube([(s*13, -138, 123), (s*15, -176, 138)], 2.8, steel, 8)
+        m.tube([(s*11, -68, 46), (s*12, -92, 103)], 2.2, chrome, 8)                     # lift rams
+        m.tube([(s*15, -176, 138), (s*15, -176, 78)], 0.45, black, 5)                   # winch cable and hook
+        m.tube([(s*15, -176, 78), (s*15, -180, 72), (s*15, -176, 68), (s*15, -172, 73)], 1.0, chrome, 6)
+        m.cyl((s*8, -22, 76), (s*20, -22, 76), 6.0, steel, n=16)                        # winch drums
+    m.tube([(-13, -150, 128), (13, -150, 128)], 2.4, v.paint, 8)
+    m.tube([(-12, -96, 104), (12, -96, 104)], 1.8, v.paint, 8)
+    m.box((0, -158, 16), (8, 16, 3.0), black, bevel=0.8)                                # underlift arm
+    m.box((0, -173, 16), (40, 3.2, 2.8), steel, bevel=0.8)
+    for s in (1, -1):
+        m.box((s*36, -179, 19), (3.0, 4.0, 6.0), black, bevel=0.8)
+    m.tube([(0, -146, 34), (0, -154, 18)], 3.0, chrome, 8)
+    m.box((0, y0-1.6, 33), (48, 1.6, 6.0), black, bevel=0.8)
+    for i in range(-5, 6, 2):
+        m.box((i*8.6, y0-3.4, 33), (2.6, 0.3, 5.6), C((250, 196, 40)), roll=32)
+    plate(v, y0-3.6, 45, "back", "DOT-HVY")
+    plate(v, 120.0, 27, "front", "DOT-HVY")
+    for yy, fr, dual in ((72, True, False), (-90, False, True), (-134, False, True)):
+        v.wheel(38.4 if fr else 43.6, yy, 20.5, 20.5, 5.4, "steel", fr, dual)
+    v.lights(52, b.top_z(52, 0)+2.2, 32, AMBER_LAMP, AMBER_LAMP)
+    v.head = [(31, 113, 42), (-31, 113, 42)]
+    v.tail = [(40, y0-4, 33), (-40, y0-4, 33)]
+    v.turnf = [(38, 113, 34.6), (-38, 113, 34.6)]
+    v.turnr = [(46, y0-2, 40), (-46, y0-2, 40)]
+    v.rev = [(24, y0-4, 33), (-24, y0-4, 33)]
+    v.phys.append(taper_hull(8, 110, 20, 57, 44, 43))
+    v.phys.append(taper_hull(8, 86, 56, 96, 43, 39, 10, 62))
+    v.phys.append(taper_hull(y0, 4, 24, 68, 48, 48))
     return v
 
 
@@ -600,18 +667,120 @@ def hazard_placard():
         d.text((128, yy), text, font=font("black", size), fill=(255, 255, 255, 255), anchor="mm")
     return im
 
-def tanker():
-    v = Vehicle("tanker", [(206, 212, 222)])
+# ---- the tank after it has blown up: burnt, swollen, ripped open with the metal peeled back
+CHAR, RUSTED, SOOT, SCORCHED, INNER = (20, 18, 18), (104, 66, 46), (58, 50, 46), (128, 124, 122), (34, 24, 20)
+HOLE_A, HOLE_Y, HOLE_HA, HOLE_HY = math.radians(78), -26.0, math.radians(92), 92.0
+
+
+def hole_dist(a, y):
+    """Below 1 is inside the rip. a = angle round the tank (90 degrees = top)."""
+    da = (a - HOLE_A + math.pi) % (2*math.pi) - math.pi
+    return math.hypot(da/HOLE_HA, (y - HOLE_Y)/HOLE_HY)
+
+
+def facing(m, a, b, c, mat, want):
+    """A triangle wound so it is seen from the `want` side."""
+    if np.dot(np.cross(np.subtract(b, a), np.subtract(c, a)), want) < 0:
+        b, c = c, b
+    m.tri(a, b, c, mat)
+
+
+def blown_tank(m, R, ZC, y0, y1):
+    rng = np.random.default_rng(11)
+    NA, NY = 32, 28
+    out = lambda a: (math.cos(a), 0.0, math.sin(a))
+    back = lambda a: (-math.cos(a), 0.0, -math.sin(a))
+
+    def pt(a, y, r):
+        return (r*math.cos(a), y, ZC + r*math.sin(a))
+
+    grid = {}
+    for i in range(NA):
+        for j in range(NY+1):
+            a, y = 2*math.pi*i/NA, y0 + (y1-y0)*j/NY
+            if 0 < j < NY and hole_dist(a, y) < 1.6:     # ragged edge
+                a += rng.uniform(-0.09, 0.09)
+                y += rng.uniform(-5.0, 5.0)
+            swell = 1.0 + 0.11*max(0.0, 1.75 - hole_dist(a, y))
+            grid[i, j] = (a, y, R*swell)
+    shell = m.new_group()
+    inside = m.new_group()
+    for i in range(NA):
+        for j in range(NY):
+            q = [grid[i, j], grid[(i+1) % NA, j], grid[(i+1) % NA, j+1], grid[i, j+1]]
+            for tri in ((q[0], q[1], q[2]), (q[0], q[2], q[3])):
+                ax = math.atan2(sum(math.sin(p[0]) for p in tri), sum(math.cos(p[0]) for p in tri))
+                ay = sum(p[1] for p in tri)/3
+                d = hole_dist(ax, ay)
+                if d < 1.0:
+                    continue
+                col = (CHAR if d < 1.22 else RUSTED if d < 1.45 else SOOT if d < 1.9 else SCORCHED)
+                if col is SCORCHED and rng.random() < 0.28:
+                    col = SOOT
+                m.group = shell
+                facing(m, *[pt(*p) for p in tri], C(col), out(ax))
+                m.group = inside
+                facing(m, *[pt(p[0], p[1], p[2]-1.8) for p in tri], C(INNER), back(ax))
+    # metal petals folded back out of the rip
+    n = 17
+    for k in range(n):
+        t = 2*math.pi*k/n
+        def edge(tt, scale, lift):
+            a = HOLE_A + math.cos(tt)*HOLE_HA*scale
+            y = min(max(HOLE_Y + math.sin(tt)*HOLE_HY*scale, y0+3), y1-3)
+            return pt(a, y, R*(1.0 + 0.11*0.75) + lift), a
+        (p0, a0), (p1, a1) = edge(t - 0.17, 1.04, 0), edge(t + 0.17, 1.04, 0)
+        tip, a2 = edge(t + float(rng.uniform(-0.15, 0.15)), float(rng.uniform(1.12, 1.5)), float(rng.uniform(10, 34)))
+        m.new_group()
+        facing(m, p0, p1, tip, C(CHAR if k % 3 else RUSTED), out(a2))
+        m.new_group()
+        facing(m, p0, p1, tip, C(INNER), back(a2))
+    # two big slabs blown straight up
+    for base_y, lean, h in ((-66.0, -28.0, 52.0), (22.0, 34.0, 40.0)):
+        a = math.radians(34 if lean > 0 else 130)
+        p0, p1 = pt(a, base_y-22, R+3), pt(a, base_y+20, R+3)
+        p2 = (p1[0] + lean, base_y+8, p1[2] + h)
+        p3 = (p0[0] + lean*0.7, base_y-30, p0[2] + h*0.62)
+        for col, side in ((SOOT, out(a)), (INNER, back(a))):
+            m.new_group()
+            facing(m, p0, p1, p2, C(col), side)
+            facing(m, p0, p2, p3, C(col), side)
+    # torn baffle walls you can see inside
+    for by in (-68.0, 14.0):
+        arc = [math.radians(x) for x in range(180, 361, 20)]
+        rim = [pt(a, by, R-3) for a in arc]
+        jag = [pt(a, by + float(rng.uniform(-6, 6)), R*float(rng.uniform(0.15, 0.6))) for a in arc]
+        for k in range(len(arc)-1):
+            for col, side in ((RUSTED, (0, 1, 0)), (INNER, (0, -1, 0))):
+                m.new_group()
+                facing(m, rim[k], rim[k+1], jag[k+1], C(col), side)
+                facing(m, rim[k], jag[k+1], jag[k], C(col), side)
+
+
+def tanker(wreck=False):
+    v = Vehicle("tanker_wreck" if wreck else "tanker", [(206, 212, 222)])
     v.xnose = True
     m = v.m
     steel, black, alu = C((206, 212, 222), shiny=True), C((18, 19, 22)), C(SILVER, shiny=True)
     R, ZC, y0, y1 = 46.0, 102.0, -174.0, 136.0
-    m.cyl((0, y0, ZC), (0, y1, ZC), R, steel, n=28, caps=False)
+    dome = C(SOOT) if wreck else steel
+    if wreck:
+        blown_tank(m, R, ZC, y0, y1)
+    else:
+        m.cyl((0, y0, ZC), (0, y1, ZC), R, steel, n=28, caps=False)
     for a, b in ((y0, y0-12), (y1, y1+12)):                                 # domed ends
-        m.cyl((0, a, ZC), (0, (a+b)/2, ZC), R, steel, n=28, caps=False, r1=R*0.88)
-        m.cyl((0, (a+b)/2, ZC), (0, b, ZC), R*0.88, steel, n=28, r1=R*0.55)
+        m.cyl((0, a, ZC), (0, (a+b)/2, ZC), R, dome, n=28, caps=False, r1=R*0.88)
+        m.cyl((0, (a+b)/2, ZC), (0, b, ZC), R*0.88, dome, n=28, r1=R*0.55)
     for y in (y0+1.6, -96, -18, 60, y1-1.6):                                # reinforcing hoops
-        m.cyl((0, y-1.6, ZC), (0, y+1.6, ZC), R+0.5, alu, n=28, caps=False)
+        if not wreck:
+            m.cyl((0, y-1.6, ZC), (0, y+1.6, ZC), R+0.5, alu, n=28, caps=False)
+            continue
+        for i in range(24):
+            t0, t1 = 2*math.pi*i/24, 2*math.pi*(i+1)/24
+            if hole_dist((t0+t1)/2, y) > 1.12:
+                r0 = (R+0.8)*(1 + 0.11*max(0, 1.75-hole_dist(t0, y)))
+                r1 = (R+0.8)*(1 + 0.11*max(0, 1.75-hole_dist(t1, y)))
+                m.tube([(r0*math.cos(t0), y, ZC+r0*math.sin(t0)), (r1*math.cos(t1), y, ZC+r1*math.sin(t1))], 1.4, C(RUSTED), 6)
     for y in (-130, -18, 100):                                              # saddles down to the frame
         m.box((0, y, 54), (33, 9, 9), black, bevel=2.0)
     for s in (1, -1):
@@ -620,20 +789,27 @@ def tanker():
         m.box((s*30, 82, 4), (5, 5, 1.4), black, bevel=0.6)
         m.box((s*44, -190, 22), (10, 0.8, 20), black, bevel=0.3)
         m.tube([(s*34, -40, 40), (s*34, 30, 40)], 4.0, black, 10)           # discharge pipes
+        m.tube([(s*9, -189, 30), (s*9, -189, ZC+R+9), (s*9, -150, ZC+R+9)], 0.9, alu, 6)   # rear ladder
+        if wreck:
+            continue
         m.tube([(s*9, -150, ZC+R+9), (s*9, 120, ZC+R+9)], 0.7, alu, 6)      # catwalk rails
         for y in range(-150, 121, 45):
             m.tube([(s*9, y, ZC+R-1), (s*9, y, ZC+R+9)], 0.6, alu, 6)
-        m.tube([(s*9, -189, 30), (s*9, -189, ZC+R+9), (s*9, -150, ZC+R+9)], 0.9, alu, 6)   # rear ladder
         wrap_decal(m, v.txt("fuel", ["TBMG FUEL CO."], (26, 56, 140), "black", size=120), s, R, ZC, -30, 17, 150)
         wrap_decal(m, v.txt("danger", ["DANGER  -  HIGHLY FLAMMABLE"], (190, 24, 24), "black", size=90), s, R, ZC, -30, 7.5, 140, dz=-20)
         wrap_decal(m, v.atlas.add("haz", hazard_placard()), s, R, ZC, 93, 27, 40)
         m.box((s*31.6, -18, 56), (0.3, 172, 2.6), ("trailer_stripe", (0.5, 0.5)))
-    m.box((0, -10, ZC+R+0.6), (10, 140, 0.8), black)                        # walkway and filler hatches
-    for y in (-110, -20, 70):
-        m.cyl((0, y, ZC+R), (0, y, ZC+R+4.5), 9, alu, n=18)
+    if wreck:                                                                 # walkway torn loose
+        m.box((-30, 66, ZC+R+12), (9, 44, 0.8), C(SOOT), roll=-38, pitch=9)
+        m.tube([(9, 40, ZC+R+4), (26, 8, ZC+R+30), (44, -6, ZC+R+22)], 0.8, C(SOOT), 6)
+    else:
+        m.box((0, -10, ZC+R+0.6), (10, 140, 0.8), black)                        # walkway and filler hatches
+        for y in (-110, -20, 70):
+            m.cyl((0, y, ZC+R), (0, y, ZC+R+4.5), 9, alu, n=18)
     for z in range(40, 150, 13):
         m.tube([(-9, -189, z), (9, -189, z)], 0.6, alu, 5)
-    flat_decal(m, v.atlas.add("haz", hazard_placard()), (0, -186.6, ZC), 28, "back")
+    if not wreck:
+        flat_decal(m, v.atlas.add("haz", hazard_placard()), (0, -186.6, ZC), 28, "back")
     for i in range(-5, 6, 2):
         m.box((i*8.6, -195.4, 32), (4.3, 0.5, 3.0), C((220, 40, 36)))
     m.box((0, -195, 32), (50, 0.4, 3.0), C((236, 238, 242)))
@@ -647,5 +823,58 @@ def tanker():
         v.wheel(44, y, 22, 22, 6.0, "truck", False, True)
     v.tail = [(42, -198, 52), (-42, -198, 52)]
     v.turnr = [(49, -198, 44), (-49, -198, 44)]
-    v.phys.append(taper_hull(-186, 148, 40, 148, 46, 40))
+    v.phys.append(taper_hull(-186, 148, 40, 136 if wreck else 148, 46, 40))
+    return v
+
+
+# ---------------------------------------------------------------- DOT flatbed tow truck
+TOW_BED = dict(y0=-206.0, y1=-2.0, top=43.0)     # sv_tbmg_dot.lua loads the car at (0, -104, 43)
+
+
+def towtruck():
+    v = Vehicle("tow_truck", [(244, 140, 18)])
+    m = v.m
+    b = cab_front(v)
+    black, chrome, steel = C((18, 19, 22)), C(CHROME, shiny=True), C(STEEL, shiny=True)
+    y0, y1, top = TOW_BED["y0"], TOW_BED["y1"], TOW_BED["top"]
+    mid, half = (y0+y1)/2, (y1-y0)/2
+    for s in (1, -1):
+        m.box((s*20, (y0+8)/2, 29), (3.2, (8-y0)/2, 4.0), black)                      # frame rails
+        m.box((s*45, mid, top+1.6), (1.4, half, 2.2), v.paint, bevel=0.6)             # bed side rails
+        m.box((s*45.4, mid, top-3.6), (0.8, half, 2.0), black)
+        m.box((s*42, -44, 30), (5, 22, 8), v.paint, bevel=1.4)                        # tool boxes
+        m.box((s*47.2, -44, 33), (0.4, 14, 0.8), chrome, bevel=0.3)
+        m.box((s*43, -140, 37.6), (7, 27, 1.0), black, bevel=0.6)                     # fenders
+        for y in (-196, -150, -104, -58, -12):
+            lamps(m, [(s*46.6, y, top-3.6)], (1.0, 3.0, 1.2), LAMP_A, False)
+    m.box((0, mid, top-1.6), (44, half, 1.6), C((88, 90, 98), shiny=True), bevel=0.4)  # deck
+    for k in range(int(half*2/18)):
+        m.box((0, y0+12+k*18, top+0.1), (40, 1.0, 0.25), C((50, 52, 58)))             # grip strips
+    for x in (-38, -19, 0, 19, 38):                                                   # headboard
+        m.tube([(x, -1, top), (x, -1, 82)], 1.2, black, 8)
+    for z in (60, 82):
+        m.tube([(-40, -1, z), (40, -1, z)], 1.4, black, 8)
+    m.cyl((-14, -8, top+5), (14, -8, top+5), 4.4, steel)                              # winch
+    for s in (1, -1):
+        m.box((s*16, -8, top+4), (1.6, 6, 5), black, bevel=0.8)
+    m.tube([(0, -10, top+2), (0, -36, top+0.8)], 0.35, chrome, 5)
+    m.box((0, y0-2.4, 35), (46, 2.4, 4.4), black, bevel=1.0)                          # tail board
+    for i in range(-4, 5):
+        m.box((i*10, y0-5.0, 35), (2.6, 0.3, 4.2), C((250, 196, 40)), roll=32)
+    for s in (1, -1):
+        lamps(m, [(s*40, y0-5.2, 25)], (6, 0.8, 2.6), LAMP_R)
+        m.box((s*40, y0-2.6, 26), (7, 2.0, 3.4), black)
+        b.decal(v.txt("dot", ["TBMG DOT"], (18, 19, 22), "black", size=100), 24, 43, 6.4, sides=(s,))
+        b.decal(v.txt("tow", ["TOWING  -  511"], (18, 19, 22), "bold", size=80), 24, 35.6, 3.8, sides=(s,))
+    plate(v, y0-5.6, 26, "back", "DOT-511")
+    plate(v, 109.4, 21.6, "front", "DOT-511")
+    v.lights(19, b.top_z(19, 0)+2.2, 26, AMBER_LAMP, AMBER_LAMP)
+    for y, fr, dual in ((68, True, False), (-140, False, True)):
+        v.wheel(37.4 if fr else 41.4, y, 17.5, 17.5, 4.6, "steel", fr, dual)
+    v.tail = [(40, y0-6, 25), (-40, y0-6, 25)]
+    v.turnr = [(46, y0-4, 33), (-46, y0-4, 33)]
+    v.rev = [(28, y0-6, 25), (-28, y0-6, 25)]
+    v.phys.append(taper_hull(4, 106, 16, 51, 40, 38))
+    v.phys.append(taper_hull(5, 60, 50, 86, 39, 36, 7, 32))
+    v.phys.append(taper_hull(y0, y1, 22, top, 45, 45))
     return v

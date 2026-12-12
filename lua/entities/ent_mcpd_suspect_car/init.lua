@@ -107,7 +107,7 @@ function ENT:BailOutSuspect()
     end
 
     timer.Simple(16, function()
-        if IsValid(self) then self:Remove() end
+        if IsValid(self) and not self.TBMG_DOTClaimed then self:Remove() end
     end)
 end
 
@@ -115,6 +115,7 @@ function ENT:OnTakeDamage(dmginfo)
     local dmg = dmginfo:GetDamage()
     if dmg <= 0 then return end
     self:SetHealth(self:Health() - dmg)
+    if self:Health() <= 0 then self.IsDestroyed = true end
     if self:Health() <= 0 and not self.BailedOut then
         self:Ignite(7)
         self:BailOutSuspect()
