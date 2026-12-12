@@ -251,6 +251,11 @@ function BARNACLE_GIANT.IsNPCSwallowed(npc)
     return IsValid(npc) and SwallowedNPCs[npc] ~= nil
 end
 
+function BARNACLE_GIANT.GetNPCHolder(npc)
+    local state = SwallowedNPCs[npc]
+    if state then return state.barnacle, state.phase == "eaten" end
+end
+
 function BARNACLE_GIANT.CanGrabPlayer(ply, barnacle)
     if (TBMG_IsAIDisabled and TBMG_IsAIDisabled()) or (TBMG_IgnorePlayers and TBMG_IgnorePlayers()) then return false end
     if not IsValid(ply) or not ply:IsPlayer() or not ply:Alive() then return false end
@@ -265,10 +270,11 @@ function BARNACLE_GIANT.CanGrabPlayer(ply, barnacle)
 end
 
 function BARNACLE_GIANT.CanGrabNPC(ent, barnacle)
-    if not IsValid(ent) or not ent:IsNPC() then return false end
+    if not TBMG_IsNPC(ent) then return false end
     if ent:Health() <= 0 then return false end
     if SwallowedNPCs[ent] ~= nil then return false end
-    if ent.IsGiantBarnacle or ent.BG_BullseyeOwner then return false end
+    -- Angel has a stomach of his own, but he can still be eaten
+    if (ent.IsGiantBarnacle and not ent.IsAngelWolf) or ent.BG_BullseyeOwner then return false end
     if UNEATABLE_NPC_CLASSES[ent:GetClass()] then return false end
     if CurTime() < (ent.BG_ImmuneUntil or 0) then return false end
 
@@ -285,7 +291,7 @@ function BARNACLE_GIANT.CanGrabTarget(ent, barnacle)
     if not IsValid(ent) then return false end
     if ent:IsPlayer() then
         return BARNACLE_GIANT.CanGrabPlayer(ent, barnacle)
-    elseif ent:IsNPC() then
+    elseif TBMG_IsNPC(ent) then
         return BARNACLE_GIANT.CanGrabNPC(ent, barnacle)
     end
     return false

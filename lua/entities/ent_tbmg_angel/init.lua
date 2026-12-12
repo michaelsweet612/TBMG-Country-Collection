@@ -168,6 +168,15 @@ function ENT:Initialize()
     self.VoluntaryPredator  = NULL
     self.GaveLonelyPat      = false
     self.NextComfortPatAt   = 0
+    self.CaughtBy           = nil   -- creature that has hold of him
+    self.PreyImmuneUntil    = 0
+    self.FleeUntil          = 0
+    self.FallVel            = nil   -- set while he is in the air
+    self.GroundFilter       = function(e)
+        -- What he can stand on: the world and props, never people or what he carries
+        return e ~= self and not e:IsPlayer() and not e:IsNPC() and not e:IsWeapon()
+            and not e.IsAngelWolf and e ~= self.HeldProp and e ~= self.HeldGrenade
+    end
 
     self:SetModel("models/hunter/blocks/cube05x05x05.mdl")
     self:SetNoDraw(false)
@@ -246,6 +255,202 @@ function ENT:Initialize()
         end
     end)
 end
+
+-- ============================================================================
+-- CAUGHT BY A CREATURE: punch like mad, burst out, run for it
+-- ============================================================================
+local PUNCH_GAP   = 0.09 -- other NPCs manage a punch every 0.35s or so
+local PUNCHES_OUT = 14
+
+-- Creatures handle what they catch like an NPC; these are the NPC calls they make
+function ENT:GetActiveWeapon() return NULL end
+function ENT:ClearSchedule() end
+function ENT:SetNPCState() end
+function ENT:StopMoving() end
+
+function ENT:TickCaptured(now)
+    local holder, canBreak = TBMG_FindHolder(self)
+    if not IsValid(holder) then
+        if self.CaughtBy ~= nil then self:FinishEscape(now) end
+        return false
+    end
+
+    if self.CaughtBy ~= holder then
+        self.CaughtBy    = holder
+        self.CaughtAt    = now
+        self.Punches     = 0
+        self.NextPunchAt = now + 0.2
+        self.CurSpeed    = 0
+        self.FallVel     = nil
+        self.FleeUntil   = 0
+        self:SetMoveSpeed(0)
+        self:SetTurnRate(0)
+        self:SetIsQuadruped(false)
+        self:SetIsSitting(false)
+        self:SetAskingGoodJob(false)
+        self:DropHeldObject(false)
+        local own = self:GetOwnerPlayer()
+        if IsValid(own) then self:NotifyOwner(own, "[Angel] HEY!! Let go of me!") end
+    end
+
+    if now >= self.NextPunchAt then
+        self.NextPunchAt = now + PUNCH_GAP
+        self.Punches     = self.Punches + 1
+        self:SetStruggleUntil(now + 0.2)
+        self:EmitSound("physics/body/body_medium_impact_soft" .. math.random(1, 7) .. ".wav", 82, math.random(125, 150), 0.8, CHAN_AUTO)
+        if holder.TriggerStruggleBump then
+            holder.NextStruggleAt = 0
+            holder:TriggerStruggleBump(nil)
+        elseif holder.OnVictimPunch then
+            holder:OnVictimPunch()
+        end
+    end
+
+    -- The time limit frees him if a creature never finishes reeling him in
+    if (canBreak and self.Punches >= PUNCHES_OUT) or now - self.CaughtAt > 6 then
+        if BARNACLE_GIANT and BARNACLE_GIANT.IsNPCSwallowed(self) then
+            BARNACLE_GIANT.ReleaseNPCVictim(self, false)
+        elseif holder.ReleaseVictim then
+            holder:ReleaseVictim(true)
+        end
+        self:FinishEscape(now)
+    end
+    return true
+end
+
+function ENT:FinishEscape(now)
+    local holder = self.CaughtBy
+    self.CaughtBy        = nil
+    self.PreyImmuneUntil = now + 6 -- time to get away
+    self.BG_ImmuneUntil  = now + 6
+    self:SetNoDraw(false)
+    self:DrawShadow(false)
+    self:SetNotSolid(false)
+    self:SetMoveType(MOVETYPE_NONE)
+    self:SetStruggleUntil(0)
+
+    local away = IsValid(holder) and (self:GetPos() - holder:GetPos()) or self:GetForward()
+    away.z = 0
+    if away:LengthSqr() < 1 then away = self:GetForward() end
+    away:Normalize()
+
+    -- Leap clear, then sprint off
+    self.FleeDir   = away
+    self.FleeUntil = now + 2.5
+    self.WalkYaw   = away:Angle().y
+    self.FallVel   = away * 240 + Vector(0, 0, 260)
+    self:SetAngles(Angle(0, self.WalkYaw, 0))
+    self:SetHopStart(now)
+    self:EmitAngelBark(150, 175, 0.6)
+    local own = self:GetOwnerPlayer()
+    if IsValid(own) then self:NotifyOwner(own, "[Angel] *bursts out* Ha! Too slow!") end
+end
+
+-- ============================================================================
+-- GRAVITY: he is moved by script, so he has to be made to fall like an NPC
+-- ============================================================================
+local STEP_DOWN = 20 -- gaps up to this are just a step, not a fall
+
+function ENT:GroundUnder(pos, depth)
+    local data = {
+        start  = pos + Vector(0, 0, 8),
+        endpos = pos - Vector(0, 0, depth),
+        mins   = Vector(-10, -10, 0),
+        maxs   = Vector(10, 10, 4),
+        filter = self.GroundFilter,
+        mask   = MASK_NPCSOLID,
+    }
+    local tr = util.TraceHull(data)
+    -- Brushing a wall or prop must not hold him up, so look straight down instead
+    if tr.StartSolid then tr = util.TraceLine(data) end
+    return tr
+end
+
+-- Returns true while he is airborne
+function ENT:TickGravity(dt)
+    -- Stomach floors are placed by script, not solid ground
+    if IsValid(self.VoluntaryStomach) then
+        self.FallVel = nil
+        return false
+    end
+
+    local pos = self:GetPos()
+    if not self.FallVel then
+        local tr = self:GroundUnder(pos, STEP_DOWN)
+        if tr.Hit then
+            if not tr.StartSolid and tr.HitPos.z < pos.z - 0.5 then
+                self:SetPos(Vector(pos.x, pos.y, math.max(tr.HitPos.z, pos.z - 220 * dt)))
+            end
+            return false
+        end
+        self.FallVel = Vector(0, 0, 0)
+    end
+
+    local vel = self.FallVel
+    vel.z = math.max(vel.z + physenv.GetGravity().z * dt, -3000)
+    local nextPos = pos + vel * dt
+
+    if vel.x ~= 0 or vel.y ~= 0 then
+        local side = util.TraceHull({
+            start  = pos + Vector(0, 0, 22),
+            endpos = Vector(nextPos.x, nextPos.y, pos.z + 22),
+            mins   = Vector(-14, -14, 0),
+            maxs   = Vector(14, 14, 46),
+            filter = self.GroundFilter,
+            mask   = MASK_NPCSOLID,
+        })
+        if side.Hit then
+            nextPos.x, nextPos.y = pos.x, pos.y
+            vel.x, vel.y = 0, 0
+        end
+    end
+
+    if vel.z <= 0 then
+        local tr = self:GroundUnder(Vector(nextPos.x, nextPos.y, pos.z), pos.z - nextPos.z)
+        if tr.Hit then
+            self.FallVel = nil
+            self:SetPos(Vector(nextPos.x, nextPos.y, tr.StartSolid and pos.z or tr.HitPos.z))
+            return false
+        end
+    else
+        local roof = util.TraceLine({
+            start  = pos + Vector(0, 0, 82),
+            endpos = nextPos + Vector(0, 0, 82),
+            filter = self.GroundFilter,
+            mask   = MASK_NPCSOLID,
+        })
+        if roof.Hit then
+            vel.z = 0
+            nextPos.z = pos.z
+        end
+    end
+
+    self:SetPos(nextPos)
+    return true
+end
+
+local function AngelPickedUp(ply, ent)
+    if IsValid(ent) and ent.IsAngelWolf then ent.HeldByGun = ply end
+end
+
+local function AngelDropped(ply, ent)
+    if not IsValid(ent) or not ent.IsAngelWolf then return end
+    ent.HeldByGun = nil
+    ent.FallVel   = nil
+    ent.CurSpeed  = 0
+    ent.WalkYaw   = ent:GetAngles().y
+    ent:SetAngles(Angle(0, ent.WalkYaw, 0))
+    local phys = ent:GetPhysicsObject()
+    if IsValid(phys) then
+        phys:EnableMotion(false)
+        phys:Sleep()
+    end
+end
+
+hook.Add("OnPhysgunPickup", "TBMG_Angel_PickedUp", AngelPickedUp)
+hook.Add("GravGunOnPickedUp", "TBMG_Angel_PickedUp", AngelPickedUp)
+hook.Add("PhysgunDrop", "TBMG_Angel_Dropped", AngelDropped)
+hook.Add("GravGunOnDropped", "TBMG_Angel_Dropped", AngelDropped)
 
 -- ============================================================================
 -- STOMACH CHAMBER INTERFACE (for starving eat-player & Global Eating support)
@@ -1063,16 +1268,15 @@ function ENT:SteerToward(targetPos, maxSpeed, arriveDist, dt)
         end
     end
 
-    -- Smooth ground height tracking (gentle vertical step-up/down smoothing!)
+    -- Follow steps and slopes; bigger drops are left to gravity
     local gTr = util.TraceLine({
-        start  = nextPos + Vector(0, 0, 44),
-        endpos = nextPos - Vector(0, 0, 96),
-        filter = { self, self:GetOwnerPlayer() },
-        mask   = MASK_NPCSOLID_BRUSHONLY,
+        start  = nextPos + Vector(0, 0, 26),
+        endpos = nextPos - Vector(0, 0, 26),
+        filter = self.GroundFilter,
+        mask   = MASK_NPCSOLID,
     })
     if gTr.Hit and not gTr.StartSolid then
-        local targetZ = gTr.HitPos.z
-        nextPos.z = (math.abs(targetZ - pos.z) > 26) and targetZ or Lerp(math.Clamp(dt * 18, 0, 1), pos.z, targetZ)
+        nextPos.z = Lerp(math.Clamp(dt * 18, 0, 1), pos.z, gTr.HitPos.z)
     end
 
     self:SetPos(nextPos)
@@ -1155,6 +1359,21 @@ function ENT:Think()
     -- 6. Tick active suspect digestion struggle
     self:TickDigestingSuspect(now)
 
+    -- Caught by a creature: nothing else matters until he is out
+    if self:TickCaptured(now) then
+        self:NextThink(now + 0.02)
+        return true
+    end
+
+    -- On the physgun or falling: no walking in mid air
+    if IsValid(self.HeldByGun) or self:TickGravity(dt) then
+        self.CurSpeed = 0
+        self:SetMoveSpeed(0)
+        self:SetTurnRate(0)
+        self:NextThink(now + 0.02)
+        return true
+    end
+
     -- Pause walking smoothly while receiving head rubs!
     if now < self:GetPatUntil() then
         self.CurSpeed = math.Approach(self.CurSpeed or 0, 0, 750 * dt)
@@ -1207,6 +1426,15 @@ function ENT:Think()
             self:SetHopStart(now) -- playful spring-launch into gallop!
         end
         self:SetIsQuadruped(wantQ)
+    end
+
+    -- Just escaped: run!
+    if now < (self.FleeUntil or 0) then
+        self:SetIsSitting(false)
+        SetQuadSmooth(allowQuad)
+        self:SteerToward(self:GetPos() + self.FleeDir * 200, allowQuad and 430 or 260, 10, dt)
+        self:NextThink(now + 0.02)
+        return true
     end
 
     -- (A) Returning caught prop or live grenade!

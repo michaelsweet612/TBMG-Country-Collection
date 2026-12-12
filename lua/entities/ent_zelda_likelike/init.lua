@@ -73,7 +73,7 @@ function ENT:SnapToFloor()
     local pos = self:GetPos()
     local me, bull = self, self.Bullseye
     local function floorFilter(e)
-        return e ~= me and e ~= bull and not e:IsPlayer() and not e:IsNPC()
+        return e ~= me and e ~= bull and not e:IsPlayer() and not TBMG_IsNPC(e)
     end
     for _, zOff in ipairs({ 64, 140, 240 }) do
         local tr = util.TraceLine({
@@ -197,7 +197,7 @@ function ENT:CanGrabEnt(ent)
         if TrappedPlayers[ent] or ent:GetNWBool("BG_Swallowed", false) then return false end
         if ent:GetNWBool("MCPD_InPrison", false) then return false end
         return true
-    elseif ent:IsNPC() then
+    elseif TBMG_IsNPC(ent) then
         local cv = GetConVar("barnacle_eat_npcs")
         if cv and not cv:GetBool() then return false end
         if ent:Health() <= 0 or ent.BG_BullseyeOwner or ent.ZLL_Trapped then return false end
@@ -214,7 +214,7 @@ function ENT:GrabVictim(ent)
     if not IsValid(ent) or IsValid(self.Victim) then return end
 
     self.Victim      = ent
-    self.VictimIsNPC = ent:IsNPC()
+    self.VictimIsNPC = TBMG_IsNPC(ent)
     self.NextChew    = CurTime() + 1.2
     self:SetIsVacuuming(false)
     self:SetVacuumTarget(NULL)
@@ -460,7 +460,7 @@ function ENT:Think()
     -- 1. Currently holding a victim inside (HEAD STICKING OUT THE TOP!)
     if IsValid(self.Victim) then
         local v = self.Victim
-        local alive = (v:IsPlayer() and v:Alive()) or (v:IsNPC() and v:Health() > 0)
+        local alive = (v:IsPlayer() and v:Alive()) or (TBMG_IsNPC(v) and v:Health() > 0)
         if not alive then
             self:ReleaseVictim(false)
             self:NextThink(now + dt)
@@ -574,12 +574,16 @@ function ENT:Think()
                         self:SetAimYaw(math.ApproachAngle(self:GetAimYaw(), desiredYaw, 220 * dt))
                         self:SetVacuumTarget(bestTarget)
                         -- Apply direct suction drag to NPCs (players are smoothly pulled in SetupMove below!)
-                        if bestTarget:IsNPC() then
+                        if TBMG_IsNPC(bestTarget) then
                             local toMe = (pos + Vector(0, 0, 24) - bestTarget:GetPos())
                             local d = math.max(1, toMe:Length())
                             local closeness = 1.0 - math.Clamp((d - 75) / (VACUUM_MAX_RANGE - 75), 0, 1)
                             local pullSpd = Lerp(closeness * closeness, 95, 360)
                             bestTarget:SetVelocity((toMe / d) * pullSpd * dt * 12)
+                            -- Angel is moved by script and ignores velocity, so drag him
+                            if bestTarget.IsAngelWolf then
+                                bestTarget:SetPos(bestTarget:GetPos() + Vector(toMe.x, toMe.y, 0) * (pullSpd * dt / d))
+                            end
                         end
                     end
                 elseif canEatTarget and dist >= VACUUM_MIN_RANGE and dist <= VACUUM_MAX_RANGE and now >= (self.NextVacuumTime or 0) then

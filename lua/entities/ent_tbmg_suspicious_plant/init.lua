@@ -24,7 +24,7 @@ function ENT:SnapToFloor()
     local pos = self:GetPos()
     local me = self
     local function floorFilter(e)
-        return e ~= me and not e:IsPlayer() and not e:IsNPC()
+        return e ~= me and not e:IsPlayer() and not TBMG_IsNPC(e)
     end
     for _, zOff in ipairs({ 64, 140, 240 }) do
         local tr = util.TraceLine({
@@ -90,7 +90,7 @@ end
 
 function ENT:PruneSwallowedLists()
     for ent, _ in pairs(self.SwallowedLarge) do
-        local ok = IsValid(ent) and ((ent:IsPlayer() and ent:Alive()) or (ent:IsNPC() and ent:Health() > 0))
+        local ok = IsValid(ent) and ((ent:IsPlayer() and ent:Alive()) or (TBMG_IsNPC(ent) and ent:Health() > 0))
         if not ok then self.SwallowedLarge[ent] = nil end
     end
 end

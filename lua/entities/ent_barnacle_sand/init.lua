@@ -55,7 +55,7 @@ function ENT:SnapToFloor()
     local pos = self:GetPos()
     local me, bull = self, self.Bullseye
     local function floorFilter(e)
-        return e ~= me and e ~= bull and not e:IsPlayer() and not e:IsNPC()
+        return e ~= me and e ~= bull and not e:IsPlayer() and not TBMG_IsNPC(e)
     end
     for _, zOff in ipairs({ 64, 140, 240 }) do
         local tr = util.TraceLine({
@@ -164,7 +164,7 @@ end
 
 function ENT:HasCapacityFor(ent)
     if not IsValid(ent) or self.IsDead then return false end
-    if ent:IsNPC() and BARNACLE_GIANT and BARNACLE_GIANT.IsHeadcrabClass(ent:GetClass()) then
+    if TBMG_IsNPC(ent) and BARNACLE_GIANT and BARNACLE_GIANT.IsHeadcrabClass(ent:GetClass()) then
         return self:CountHeadcrabVictims() < 15
     end
     return self:CountLargeVictims() < 2
@@ -172,7 +172,7 @@ end
 
 function ENT:RegisterSwallowedVictim(ent)
     if not IsValid(ent) then return end
-    if ent:IsNPC() and BARNACLE_GIANT and BARNACLE_GIANT.IsHeadcrabClass(ent:GetClass()) then
+    if TBMG_IsNPC(ent) and BARNACLE_GIANT and BARNACLE_GIANT.IsHeadcrabClass(ent:GetClass()) then
         self.SwallowedCrabs[ent] = true
     else
         self.SwallowedLarge[ent] = true
@@ -294,7 +294,7 @@ function ENT:FindSandTarget()
     if IsValid(bestPly) then return bestPly end
 
     for _, ent in ipairs(ents.FindInSphere(myPos, SAND_STALK_RANGE)) do
-        if ent:IsNPC() and BARNACLE_GIANT.CanGrabNPC(ent, self) and IsEntityOnSand(ent) then
+        if TBMG_IsNPC(ent) and BARNACLE_GIANT.CanGrabNPC(ent, self) and IsEntityOnSand(ent) then
             local d2 = ent:GetPos():DistToSqr(myPos)
             if d2 < bestNPCD2 then
                 bestNPCD2 = d2
@@ -539,7 +539,7 @@ function ENT:Think()
                             BARNACLE_GIANT.BeginGrab(ent, self)
                             BARNACLE_GIANT.EnterEatenState(ent, self, self.Stomach, 0)
                             caughtAny = true
-                        elseif ent:IsNPC() then
+                        elseif TBMG_IsNPC(ent) then
                             BARNACLE_GIANT.BeginNPCGrab(ent, self)
                             BARNACLE_GIANT.EnterNPCEaten(ent, self, self.Stomach)
                             caughtAny = true

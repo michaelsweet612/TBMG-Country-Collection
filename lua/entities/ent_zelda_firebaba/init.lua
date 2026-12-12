@@ -57,7 +57,7 @@ function ENT:SnapToFloor()
     local pos = self:GetPos()
     local me, bull = self, self.Bullseye
     local function floorFilter(e)
-        return e ~= me and e ~= bull and not e:IsPlayer() and not e:IsNPC()
+        return e ~= me and e ~= bull and not e:IsPlayer() and not TBMG_IsNPC(e)
     end
     for _, zOff in ipairs({ 64, 140, 240 }) do
         local tr = util.TraceLine({
@@ -217,7 +217,7 @@ function ENT:LaunchFireballAt(target)
 
         for _, vic in ipairs(ents.FindInSphere(hitPos, 68)) do
             if IsValid(vic) and vic ~= ownerBaba and vic ~= ownerBaba.Bullseye and vic ~= ent then
-                if (vic:IsPlayer() and vic:Alive()) or (vic:IsNPC() and vic:Health() > 0) then
+                if (vic:IsPlayer() and vic:Alive()) or (TBMG_IsNPC(vic) and vic:Health() > 0) then
                     local dmg = DamageInfo()
                     dmg:SetDamage(22)
                     dmg:SetDamageType(DMG_BURN)
@@ -291,7 +291,7 @@ function ENT:CaptureVictim(ent)
         if BARNACLE_GIANT and BARNACLE_GIANT.EmitCaption then
             BARNACLE_GIANT.EmitCaption(self, "[Fire Baba chomp]", 2.4, 1200, "255,115,165", "fb_chomp", 0.5)
         end
-    elseif ent:IsNPC() then
+    elseif TBMG_IsNPC(ent) then
         ent:SetNoDraw(true)
         ent:SetNotSolid(true)
         local w = ent:GetActiveWeapon()
@@ -350,7 +350,7 @@ function ENT:ReleaseVictim(escapedByStruggle, suppressSpitState)
             if escapedByStruggle and TBMG_SendNotice then
                 TBMG_SendNotice(ent, "[Fire Baba] You burst free and were spat back out!", "255,140,185", 2.8)
             end
-        elseif ent:IsNPC() then
+        elseif TBMG_IsNPC(ent) then
             ent.TBMG_FireBabaCaptured = nil
             ent:SetNoDraw(false)
             ent:SetNotSolid(false)
@@ -685,7 +685,7 @@ function ENT:FindNearestPrey(maxRange)
     for _, ent in ipairs(ents.FindInSphere(pos, maxRange)) do
         if IsValid(ent) and ent ~= self and ent ~= self.Bullseye then
             local isPly = ent:IsPlayer()
-            local isNpc = (not isPly) and ent:IsNPC()
+            local isNpc = (not isPly) and TBMG_IsNPC(ent)
             if isPly or isNpc then
                 local d2 = pos:DistToSqr(ent:GetPos())
                 if d2 < bestD2 then
@@ -739,7 +739,7 @@ function ENT:FindTrappedPreyTrap(maxRange)
             if IsValid(other) and other ~= self and not other.IsDead then
                 local v = other.TrappedEnt
                 if IsValid(v) then
-                    local ok = (v:IsPlayer() and (not ignorePly) and v:Alive()) or (v:IsNPC() and v:Health() > 0)
+                    local ok = (v:IsPlayer() and (not ignorePly) and v:Alive()) or (TBMG_IsNPC(v) and v:Health() > 0)
                     if ok then
                         local d2 = pos:DistToSqr(other:GetPos())
                         if d2 < bestD2 then
@@ -769,7 +769,7 @@ function ENT:FindBiteVictimAt(centerPos, radius, now)
                 and not ent:GetNWBool("TBMG_HiddenInBush", false)
                 and not (BARNACLE_GIANT and BARNACLE_GIANT.IsPlayerSwallowed(ent))
                 and not self:IsVictimSelfImmune(ent, now)
-            local okNpc = (not ent:IsPlayer()) and ent:IsNPC() and ent:Health() > 0
+            local okNpc = (not ent:IsPlayer()) and TBMG_IsNPC(ent) and ent:Health() > 0
                 and not ent.BG_BullseyeOwner
                 and not ent.TBMG_FireBabaCaptured
                 and not ent.TBMG_VenusCaptured
@@ -884,8 +884,8 @@ function ENT:Think()
         local wv = self.WatchingVictim
         if IsValid(wv) then
             local stillTrapped = (wv:IsPlayer() and (wv:GetNWBool("TBMG_FireBabaTrapped", false) or wv:GetNWBool("TBMG_VenusTrapped", false)))
-                or (wv:IsNPC() and (wv.TBMG_FireBabaCaptured or wv.TBMG_VenusCaptured))
-            local alive = (wv:IsPlayer() and wv:Alive()) or (wv:IsNPC() and wv:Health() > 0)
+                or (TBMG_IsNPC(wv) and (wv.TBMG_FireBabaCaptured or wv.TBMG_VenusCaptured))
+            local alive = (wv:IsPlayer() and wv:Alive()) or (TBMG_IsNPC(wv) and wv:Health() > 0)
             if not alive then
                 self.WatchingVictim = NULL
                 self.WatchingTrap   = NULL
@@ -986,7 +986,7 @@ function ENT:Think()
         dt = 0.03
         local coilDur = self.AmbushLunge and 0.22 or 0.34
         if elapsed <= (coilDur * 0.90) and IsValid(self.LungeTarget) then
-            local alive = (self.LungeTarget:IsPlayer() and self.LungeTarget:Alive()) or (self.LungeTarget:IsNPC() and self.LungeTarget:Health() > 0)
+            local alive = (self.LungeTarget:IsPlayer() and self.LungeTarget:Alive()) or (TBMG_IsNPC(self.LungeTarget) and self.LungeTarget:Health() > 0)
             if alive then
                 local tgtPos = self:ComputeTrackedStrikePos(self.LungeTarget, self.AmbushLunge)
                 self:SetAimYaw(math.ApproachAngle(self:GetAimYaw(), (tgtPos - self:GetPos()):Angle().y, 24))
@@ -1029,7 +1029,7 @@ function ENT:Think()
             if not IsValid(caught) and IsValid(self.LungeTarget) then
                 local lt = self.LungeTarget
                 local ok = (lt:IsPlayer() and lt:Alive() and not lt:GetNWBool("TBMG_FireBabaTrapped", false))
-                    or (lt:IsNPC() and lt:Health() > 0 and not lt.TBMG_FireBabaCaptured)
+                    or (TBMG_IsNPC(lt) and lt:Health() > 0 and not lt.TBMG_FireBabaCaptured)
                 if ok and not self:IsVictimSelfImmune(lt, now) then
                     if lt:NearestPoint(strikePos):Distance(strikePos) <= 98 then
                         caught = lt
@@ -1051,7 +1051,7 @@ function ENT:Think()
 
     elseif st == FSTATE_CHOMPING then
         local victim = self.TrappedEnt
-        local alive = IsValid(victim) and ((victim:IsPlayer() and victim:Alive()) or (victim:IsNPC() and victim:Health() > 0))
+        local alive = IsValid(victim) and ((victim:IsPlayer() and victim:Alive()) or (TBMG_IsNPC(victim) and victim:Health() > 0))
         if not alive then
             self:ReleaseVictim(false)
             self:NextThink(now + dt)
@@ -1062,7 +1062,7 @@ function ENT:Think()
         self:SetMouthOpen(0.0)
         victim:SetPos(self:GetHeadWorldPos() - Vector(0, 0, 32))
 
-        if victim:IsNPC() and now >= (self.NextStruggleAt or 0) + 0.35 then
+        if TBMG_IsNPC(victim) and now >= (self.NextStruggleAt or 0) + 0.35 then
             self:TriggerStruggleBump(nil)
         end
 

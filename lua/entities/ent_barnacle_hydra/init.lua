@@ -121,7 +121,7 @@ function ENT:SnapToFloor()
     local pos = self:GetPos()
     local me, bull = self, self.Bullseye
     local function floorFilter(e)
-        return e ~= me and e ~= bull and not e:IsPlayer() and not e:IsNPC()
+        return e ~= me and e ~= bull and not e:IsPlayer() and not TBMG_IsNPC(e)
     end
     for _, zOff in ipairs({ 64, 140, 240 }) do
         local tr = util.TraceLine({
@@ -324,7 +324,7 @@ end
 
 function ENT:PruneSwallowedLists()
     for ent, _ in pairs(self.SwallowedLarge) do
-        local ok = IsValid(ent) and ((ent:IsPlayer() and ent:Alive()) or (ent:IsNPC() and ent:Health() > 0))
+        local ok = IsValid(ent) and ((ent:IsPlayer() and ent:Alive()) or (TBMG_IsNPC(ent) and ent:Health() > 0))
         if not ok then self.SwallowedLarge[ent] = nil end
     end
     for ent, _ in pairs(self.SwallowedHeadcrabs) do
@@ -343,7 +343,7 @@ function ENT:HasCapacityFor(ent)
     if not IsValid(ent) then return false end
     local large, crabs = self:GetCapacityCounts()
     local cap = GetHydraCapacity()
-    if ent:IsNPC() and BARNACLE_GIANT and BARNACLE_GIANT.IsHeadcrabClass(ent:GetClass()) then
+    if TBMG_IsNPC(ent) and BARNACLE_GIANT and BARNACLE_GIANT.IsHeadcrabClass(ent:GetClass()) then
         return crabs < cap
     end
     return large < cap
@@ -358,7 +358,7 @@ end
 
 function ENT:RegisterSwallowedVictim(ent)
     if not IsValid(ent) then return end
-    if ent:IsNPC() and BARNACLE_GIANT and BARNACLE_GIANT.IsHeadcrabClass(ent:GetClass()) then
+    if TBMG_IsNPC(ent) and BARNACLE_GIANT and BARNACLE_GIANT.IsHeadcrabClass(ent:GetClass()) then
         self.SwallowedHeadcrabs[ent] = true
     else
         self.SwallowedLarge[ent] = true
@@ -784,7 +784,7 @@ function ENT:LaunchHeadAcid(idx, target)
 
     local startPos = self:GetHeadMouthPos(idx) + Vector(0, 0, 10)
     local tgtPos   = target:WorldSpaceCenter()
-    if target:IsPlayer() or target:IsNPC() then
+    if target:IsPlayer() or TBMG_IsNPC(target) then
         tgtPos = tgtPos + target:GetVelocity() * 0.25
     end
 
@@ -975,7 +975,7 @@ function ENT:ThinkHead(head, now)
                         head.swallowingBomb = false
                         head.swallowEnt = caught
                         caught:SetNoDraw(true)
-                        if caught:IsNPC() then
+                        if TBMG_IsNPC(caught) then
                             local w = caught:GetActiveWeapon()
                             if IsValid(w) then w:SetNoDraw(true) end
                         end
@@ -1044,7 +1044,7 @@ function ENT:ThinkHead(head, now)
                 self:TakeDamageInfo(d)
             end
         else
-            local alive = IsValid(victim) and ((victim:IsPlayer() and victim:Alive()) or (victim:IsNPC() and victim:Health() > 0))
+            local alive = IsValid(victim) and ((victim:IsPlayer() and victim:Alive()) or (TBMG_IsNPC(victim) and victim:Health() > 0))
             if not alive then
                 head.swallowEnt = nil
                 self:SetHeadSwallow(idx, 0)

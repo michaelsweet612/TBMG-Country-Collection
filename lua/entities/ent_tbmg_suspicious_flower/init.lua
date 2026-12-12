@@ -35,7 +35,7 @@ function ENT:SnapToFloor()
     local pos = self:GetPos()
     local me, bull = self, self.Bullseye
     local function floorFilter(e)
-        return e ~= me and e ~= bull and not e:IsPlayer() and not e:IsNPC()
+        return e ~= me and e ~= bull and not e:IsPlayer() and not TBMG_IsNPC(e)
     end
     for _, zOff in ipairs({ 64, 140, 240 }) do
         local tr = util.TraceLine({
@@ -219,7 +219,7 @@ function ENT:FindNearestPrey(maxRange)
     for _, ent in ipairs(ents.FindInSphere(pos, maxRange)) do
         if IsValid(ent) and ent ~= self and ent ~= self.Bullseye then
             local validPly = ((not (TBMG_IgnorePlayers and TBMG_IgnorePlayers())) and ent:IsPlayer() and ent:Alive()) and not ent:GetNWBool("TBMG_HiddenInBush", false) and not (BARNACLE_GIANT and BARNACLE_GIANT.IsPlayerSwallowed(ent))
-            local validNpc = ent:IsNPC() and ent:Health() > 0 and not ent.BG_BullseyeOwner and ent:GetClass() ~= "npc_barnacle" and ent:GetClass() ~= "npc_bullseye" and not (BARNACLE_GIANT and BARNACLE_GIANT.IsNPCSwallowed(ent))
+            local validNpc = TBMG_IsNPC(ent) and ent:Health() > 0 and not ent.BG_BullseyeOwner and ent:GetClass() ~= "npc_barnacle" and ent:GetClass() ~= "npc_bullseye" and not (BARNACLE_GIANT and BARNACLE_GIANT.IsNPCSwallowed(ent))
             if validPly or validNpc then
                 local d = pos:Distance(ent:GetPos())
                 if d < bestDist then
@@ -347,7 +347,7 @@ function ENT:Think()
             if elapsed >= 0.24 then
                 local strikePos = self:GetStrikeTargetPos()
                 for _, ent in ipairs(ents.FindInSphere(strikePos, 78)) do
-                    if IsValid(ent) and ent ~= self and ent ~= self.Bullseye and ((((not (TBMG_IgnorePlayers and TBMG_IgnorePlayers())) and ent:IsPlayer() and ent:Alive())) or (ent:IsNPC() and ent:Health() > 0)) then
+                    if IsValid(ent) and ent ~= self and ent ~= self.Bullseye and ((((not (TBMG_IgnorePlayers and TBMG_IgnorePlayers())) and ent:IsPlayer() and ent:Alive())) or (TBMG_IsNPC(ent) and ent:Health() > 0)) then
                         local dmg = DamageInfo()
                         dmg:SetDamage(26)
                         dmg:SetDamageType(DMG_SLASH)

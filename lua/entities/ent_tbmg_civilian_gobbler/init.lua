@@ -218,7 +218,7 @@ end
 
 function ENT:PruneSwallowedLists()
     for ent, _ in pairs(self.SwallowedLarge) do
-        local ok = IsValid(ent) and ((ent:IsPlayer() and ent:Alive()) or (ent:IsNPC() and ent:Health() > 0))
+        local ok = IsValid(ent) and ((ent:IsPlayer() and ent:Alive()) or (TBMG_IsNPC(ent) and ent:Health() > 0))
         if not ok then self.SwallowedLarge[ent] = nil end
     end
     for ent, _ in pairs(self.SwallowedHeadcrabs) do
@@ -234,7 +234,7 @@ end
 function ENT:HasCapacityFor(ent)
     if not IsValid(ent) then return false end
     local large, crabs = self:GetCapacityCounts()
-    if ent:IsNPC() and BARNACLE_GIANT and BARNACLE_GIANT.IsHeadcrabClass(ent:GetClass()) then
+    if TBMG_IsNPC(ent) and BARNACLE_GIANT and BARNACLE_GIANT.IsHeadcrabClass(ent:GetClass()) then
         return crabs < 10
     end
     return large < 3
@@ -247,7 +247,7 @@ end
 
 function ENT:RegisterSwallowedVictim(ent)
     if not IsValid(ent) then return end
-    if ent:IsNPC() and BARNACLE_GIANT and BARNACLE_GIANT.IsHeadcrabClass(ent:GetClass()) then
+    if TBMG_IsNPC(ent) and BARNACLE_GIANT and BARNACLE_GIANT.IsHeadcrabClass(ent:GetClass()) then
         self.SwallowedHeadcrabs[ent] = true
     else
         self.SwallowedLarge[ent] = true
@@ -624,7 +624,7 @@ function ENT:FindNearestPrey(pos, maxDist)
                         end
                     end
                 end
-            elseif ent:IsNPC() and BARNACLE_GIANT and BARNACLE_GIANT.CanGrabNPC(ent, self) then
+            elseif TBMG_IsNPC(ent) and BARNACLE_GIANT and BARNACLE_GIANT.CanGrabNPC(ent, self) then
                 validTarget = true
             end
 

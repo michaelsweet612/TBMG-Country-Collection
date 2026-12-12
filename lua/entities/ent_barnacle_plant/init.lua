@@ -41,7 +41,7 @@ function ENT:SnapToFloor()
     local pos = self:GetPos()
     local me, bull = self, self.Bullseye
     local function floorFilter(e)
-        return e ~= me and e ~= bull and not e:IsPlayer() and not e:IsNPC()
+        return e ~= me and e ~= bull and not e:IsPlayer() and not TBMG_IsNPC(e)
     end
     for _, zOff in ipairs({ 64, 140, 240 }) do
         local tr = util.TraceLine({
@@ -188,7 +188,7 @@ end
 
 function ENT:PruneSwallowedLists()
     for ent, _ in pairs(self.SwallowedLarge) do
-        local ok = IsValid(ent) and ((ent:IsPlayer() and ent:Alive()) or (ent:IsNPC() and ent:Health() > 0))
+        local ok = IsValid(ent) and ((ent:IsPlayer() and ent:Alive()) or (TBMG_IsNPC(ent) and ent:Health() > 0))
         if not ok then self.SwallowedLarge[ent] = nil end
     end
     for ent, _ in pairs(self.SwallowedHeadcrabs) do
@@ -209,7 +209,7 @@ function ENT:HasCapacityFor(ent)
     if not IsValid(ent) then return false end
     local cfg = BARNACLE_GIANT and BARNACLE_GIANT.Config or {}
     local large, crabs = self:GetCapacityCounts()
-    if ent:IsNPC() and BARNACLE_GIANT.IsHeadcrabClass(ent:GetClass()) then
+    if TBMG_IsNPC(ent) and BARNACLE_GIANT.IsHeadcrabClass(ent:GetClass()) then
         return crabs < (cfg.MaxHeadcrabCapacity or 15)
     else
         return large < (cfg.MaxLargeCapacity or 2)
@@ -231,7 +231,7 @@ end
 
 function ENT:RegisterSwallowedVictim(ent)
     if not IsValid(ent) then return end
-    if ent:IsNPC() and BARNACLE_GIANT.IsHeadcrabClass(ent:GetClass()) then
+    if TBMG_IsNPC(ent) and BARNACLE_GIANT.IsHeadcrabClass(ent:GetClass()) then
         self.SwallowedHeadcrabs[ent] = true
     else
         self.SwallowedLarge[ent] = true
@@ -533,7 +533,7 @@ function ENT:LaunchHL2AntlionAcid(target)
 
     local startPos = self:GetMouthHoldPos() + Vector(0, 0, 8)
     local tgtPos   = target:WorldSpaceCenter()
-    if target:IsPlayer() or target:IsNPC() then
+    if target:IsPlayer() or TBMG_IsNPC(target) then
         tgtPos = tgtPos + target:GetVelocity() * 0.22
     end
 
@@ -599,7 +599,7 @@ function ENT:RollLungeMiss(prey)
     local eatChance
     if prey:IsPlayer() then
         eatChance = cfg.PlayerEatChance or 0.70 -- 70% hit / 30% miss
-    elseif prey:IsNPC() and BARNACLE_GIANT.IsHeadcrabClass(prey:GetClass()) then
+    elseif TBMG_IsNPC(prey) and BARNACLE_GIANT.IsHeadcrabClass(prey:GetClass()) then
         eatChance = cfg.HeadcrabEatChance or 0.90
     else
         eatChance = cfg.NPCEatChance or 0.80 -- 80% hit / 20% miss on NPCs
@@ -779,7 +779,7 @@ function ENT:Think()
                         self.SwallowingBomb = false
                         self.ActiveSwallowEnt = caught
                         caught:SetNoDraw(true)
-                        if caught:IsNPC() then
+                        if TBMG_IsNPC(caught) then
                             local w = caught:GetActiveWeapon()
                             if IsValid(w) then w:SetNoDraw(true) end
                         end
@@ -845,7 +845,7 @@ function ENT:Think()
                 return true
             end
         else
-            local alive = IsValid(victim) and ((victim:IsPlayer() and victim:Alive()) or (victim:IsNPC() and victim:Health() > 0))
+            local alive = IsValid(victim) and ((victim:IsPlayer() and victim:Alive()) or (TBMG_IsNPC(victim) and victim:Health() > 0))
             if not alive then
                 self.ActiveSwallowEnt = nil
                 self:SetSwallowProgress(0)

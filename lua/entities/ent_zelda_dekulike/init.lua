@@ -89,7 +89,7 @@ function ENT:SnapToFloor()
     local pos = self:GetPos()
     local me = self
     local function floorFilter(e)
-        return e ~= me and not e:IsPlayer() and not e:IsNPC()
+        return e ~= me and not e:IsPlayer() and not TBMG_IsNPC(e)
     end
     for _, zOff in ipairs({ 64, 140, 240 }) do
         local tr = util.TraceLine({
@@ -253,7 +253,7 @@ function ENT:CaptureVictim(ent)
         if BARNACLE_GIANT and BARNACLE_GIANT.EmitCaption then
             BARNACLE_GIANT.EmitCaption(self, "[Deku Like swallows prey]", 2.4, 1200, "235,170,80", "deku_chomp", 0.5)
         end
-    elseif ent:IsNPC() then
+    elseif TBMG_IsNPC(ent) then
         ent:SetNoDraw(true)
         ent:SetNotSolid(true)
         local w = ent:GetActiveWeapon()
@@ -310,7 +310,7 @@ function ENT:ReleaseVictim(escapedByStruggle)
             if escapedByStruggle and TBMG_SendNotice then
                 TBMG_SendNotice(ent, "[Deku Like] You burst free out of the Deku Like!", "235,185,95", 2.8)
             end
-        elseif ent:IsNPC() then
+        elseif TBMG_IsNPC(ent) then
             ent.TBMG_DekuCaptured = nil
             ent:SetNoDraw(false)
             ent:SetNotSolid(false)
@@ -571,7 +571,7 @@ function ENT:ScanOverhead()
             else
                 -- 2. Check Players / NPCs jumping over or landing on top of the Deku Like!
                 local isPly = ent:IsPlayer()
-                local isNpc = (not isPly) and ent:IsNPC()
+                local isNpc = (not isPly) and TBMG_IsNPC(ent)
                 if isPly or isNpc then
                     local valid = false
                     if isPly then
@@ -675,7 +675,7 @@ function ENT:Think()
 
     elseif st == DSTATE_CHOMPING then
         local victim = self.TrappedEnt
-        local alive = IsValid(victim) and ((victim:IsPlayer() and victim:Alive()) or (victim:IsNPC() and victim:Health() > 0))
+        local alive = IsValid(victim) and ((victim:IsPlayer() and victim:Alive()) or (TBMG_IsNPC(victim) and victim:Health() > 0))
         if not alive then
             self:ReleaseVictim(false)
             self:NextThink(now + dt)
@@ -688,7 +688,7 @@ function ENT:Think()
         victim:SetPos(self:GetPos() + Vector(0, 0, 34))
 
         -- NPCs struggle automatically inside the Deku Like
-        if victim:IsNPC() and now >= (self.NextStruggleAt or 0) + 0.38 then
+        if TBMG_IsNPC(victim) and now >= (self.NextStruggleAt or 0) + 0.38 then
             self:TriggerStruggleBump(nil)
         end
 

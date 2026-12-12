@@ -48,7 +48,7 @@ function ENT:TraceFloorZ(x, y, zStart)
     local tr = util.TraceLine({
         start  = Vector(x, y, zStart + 48),
         endpos = Vector(x, y, zStart - 340),
-        filter = function(e) return e ~= self and e ~= self.Bullseye and e ~= self.ParentStem and not e:IsPlayer() and not e:IsNPC() end,
+        filter = function(e) return e ~= self and e ~= self.Bullseye and e ~= self.ParentStem and not e:IsPlayer() and not TBMG_IsNPC(e) end,
         mask   = MASK_SOLID_BRUSHONLY,
     })
     if tr.Hit and not tr.StartSolid then
@@ -191,7 +191,7 @@ function ENT:FindNearestPrey(maxRange)
                     and not ent:GetNWBool("TBMG_VenusTrapped", false)
                     and not ent:GetNWBool("TBMG_HiddenInBush", false)
                     and not (BARNACLE_GIANT and BARNACLE_GIANT.IsPlayerSwallowed(ent))
-            elseif ent:IsNPC() then
+            elseif TBMG_IsNPC(ent) then
                 ok = ent:Health() > 0
                     and not ent.BG_BullseyeOwner
                     and not ent.TBMG_FireBabaCaptured
@@ -230,7 +230,7 @@ function ENT:LaunchAirborneLunge(preferredTarget)
     local target = preferredTarget
     if not IsValid(target)
         or (target:IsPlayer() and (not target:Alive() or target:GetNWBool("TBMG_FireBabaTrapped", false) or (TBMG_IgnorePlayers and TBMG_IgnorePlayers())))
-        or (target:IsNPC() and (target:Health() <= 0 or target.BG_BullseyeOwner))
+        or (TBMG_IsNPC(target) and (target:Health() <= 0 or target.BG_BullseyeOwner))
     then
         target = self:FindNearestPrey(IsValid(self.ParentStem) and 380 or 720)
     end
@@ -378,7 +378,7 @@ function ENT:CaptureVictim(ent)
         if BARNACLE_GIANT and BARNACLE_GIANT.EmitCaption then
             BARNACLE_GIANT.EmitCaption(self, "[Fire Baba head rolls & chews rapidly!]", 2.4, 1200, "255,115,165", "fbh_chomp", 0.5)
         end
-    elseif ent:IsNPC() then
+    elseif TBMG_IsNPC(ent) then
         ent:SetNoDraw(true)
         ent:SetNotSolid(true)
         local w = ent:GetActiveWeapon()
@@ -432,7 +432,7 @@ function ENT:ReleaseVictim(escapedByStruggle)
                 local msg = escapedByStruggle and "[Fire Baba Head] You broke free and got spat skyward!" or "[Fire Baba Head] Spat skyward out of the Fire Baba head!"
                 TBMG_SendNotice(ent, msg, "255,140,185", 2.8)
             end
-        elseif ent:IsNPC() then
+        elseif TBMG_IsNPC(ent) then
             ent.TBMG_FireBabaCaptured = nil
             ent:SetNoDraw(false)
             ent:SetNotSolid(false)
@@ -656,7 +656,7 @@ function ENT:Think()
                             and not ent:GetNWBool("TBMG_VenusTrapped", false)
                             and not ent:GetNWBool("TBMG_HiddenInBush", false)
                             and not (BARNACLE_GIANT and BARNACLE_GIANT.IsPlayerSwallowed(ent))
-                    elseif ent:IsNPC() then
+                    elseif TBMG_IsNPC(ent) then
                         ok = ent:Health() > 0
                             and not ent.BG_BullseyeOwner
                             and not ent.TBMG_FireBabaCaptured
@@ -684,7 +684,7 @@ function ENT:Think()
         -- Rolls TWO FULL TIMES across the floor before beginning intense chewing!
         dt = 0.025
         local victim = self.TrappedEnt
-        local alive = IsValid(victim) and ((victim:IsPlayer() and victim:Alive()) or (victim:IsNPC() and victim:Health() > 0))
+        local alive = IsValid(victim) and ((victim:IsPlayer() and victim:Alive()) or (TBMG_IsNPC(victim) and victim:Health() > 0))
         if not alive then
             self:ReleaseVictim(false)
             self:NextThink(now + 0.04)
@@ -718,7 +718,7 @@ function ENT:Think()
         -- VERY FAST, INTENSE CHEWING facing the sky -> auto-spits after 16 seconds!
         dt = 0.03
         local victim = self.TrappedEnt
-        local alive = IsValid(victim) and ((victim:IsPlayer() and victim:Alive()) or (victim:IsNPC() and victim:Health() > 0))
+        local alive = IsValid(victim) and ((victim:IsPlayer() and victim:Alive()) or (TBMG_IsNPC(victim) and victim:Health() > 0))
         if not alive or elapsed >= MAX_CHEW_SECONDS then
             self:ReleaseVictim(false)
             self:NextThink(now + 0.04)
@@ -727,7 +727,7 @@ function ENT:Think()
 
         victim:SetPos(self:GetPos() + Vector(0, 0, 4))
 
-        if victim:IsNPC() and now >= (self.NextStruggleAt or 0) + 0.45 then
+        if TBMG_IsNPC(victim) and now >= (self.NextStruggleAt or 0) + 0.45 then
             self:TriggerStruggleBump(nil)
         end
 
