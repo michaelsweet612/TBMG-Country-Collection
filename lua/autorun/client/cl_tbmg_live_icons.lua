@@ -21,7 +21,7 @@ if not CLIENT then return end
 
 TBMG_LIVE_ICONS = TBMG_LIVE_ICONS or {}
 
-local STUDIO_VERSION  = 16
+local STUDIO_VERSION  = 17
 local ICON_SIZE       = 256
 local FRAMES_PER_SNAP = 2
 local CACHE_ROOT      = "tbmg_live_icons"
@@ -720,6 +720,10 @@ local KEY_ALIASES = {
     -- Q -> Vehicles tab aliases (all 17 TBMG vehicles)
     tbmg_veh_civilian_car       = "tbmg_civilian_car",
     tbmg_veh_civilian_van       = "tbmg_civilian_van",
+    tbmg_veh_crown_civ          = "tbmg_crown_civ",
+    tbmg_veh_charger            = "tbmg_charger_civ",
+    tbmg_veh_f150               = "tbmg_f150",
+    tbmg_veh_rancher            = "tbmg_rancher",
     tbmg_veh_truck_driver       = "tbmg_truck_driver",
     tbmg_veh_suspect_car        = "tbmg_fleeing_suspect_chase",
     tbmg_veh_ambulance          = "tbmg_ems_ambulance",
@@ -924,6 +928,50 @@ local STUDIO_SPECS = {
         lookOffset = CAR_LOOK_STD,
         fov = 39,
         backdrop = "slate",
+    },
+    tbmg_crown_civ = {
+        kind = "jeep",
+        variant = "crown_civ",
+        color = Color(118, 22, 30),
+        driverModel = "models/player/group01/male_04.mdl",
+        siren = false,
+        camOffset = CAR_CAM_STD,
+        lookOffset = CAR_LOOK_STD,
+        fov = 39,
+        backdrop = "slate",
+    },
+    tbmg_charger_civ = {
+        kind = "jeep",
+        variant = "charger_civ",
+        color = Color(22, 24, 28),
+        driverModel = "models/player/group01/male_05.mdl",
+        siren = false,
+        camOffset = CAR_CAM_STD,
+        lookOffset = CAR_LOOK_STD,
+        fov = 39,
+        backdrop = "slate",
+    },
+    tbmg_f150 = {
+        kind = "jeep",
+        variant = "f150",
+        color = Color(28, 62, 124),
+        driverModel = "models/player/group01/male_08.mdl",
+        siren = false,
+        camOffset = CAR_CAM_STD,
+        lookOffset = CAR_LOOK_STD,
+        fov = 39,
+        backdrop = "slate",
+    },
+    tbmg_rancher = {
+        kind = "jeep",
+        variant = "rancher",
+        color = Color(196, 108, 30),
+        driverModel = "models/player/group01/male_03.mdl",
+        siren = false,
+        camOffset = CAR_CAM_STD,
+        lookOffset = CAR_LOOK_STD,
+        fov = 39,
+        backdrop = "warm",
     },
     tbmg_civilian_van = {
         kind = "jeep",

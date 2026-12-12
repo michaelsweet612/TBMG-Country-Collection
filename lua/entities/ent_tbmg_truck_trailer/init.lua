@@ -25,12 +25,11 @@ function ENT:Initialize()
     self.TrailerRoll        = 0
     self.RecentHits         = {}
 
-    self:SetModel("models/hunter/blocks/cube025x025x025.mdl")
+    self:SetModel(TBMG_VehInfo("trailer").model)
     -- Real full-length kinematic VPhysics box covering the ENTIRE 53-foot semi trailer!
-    self:PhysicsInitBox(self.TrailerMins, self.TrailerMaxs)
+    self:PhysicsInit(SOLID_VPHYSICS)   -- the compiled model's own collision shape
     self:SetSolid(SOLID_VPHYSICS)
     self:SetMoveType(MOVETYPE_NONE)
-    self:SetCollisionBounds(self.TrailerMins, self.TrailerMaxs)
     self:SetCustomCollisionCheck(true)
     self:DrawShadow(true)
     self:SetMaxHealth(999999)

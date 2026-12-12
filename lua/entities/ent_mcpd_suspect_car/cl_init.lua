@@ -34,6 +34,6 @@ end
 
 function ENT:DrawTranslucent()
     if TBMG_JEEP_BODY and TBMG_JEEP_BODY.DrawLights then
-        TBMG_JEEP_BODY.DrawLights(self, self:GetEngineActive(), false)
+        TBMG_JEEP_BODY.DrawLights(self, self:GetEngineActive(), false, "suspect")
     end
 end

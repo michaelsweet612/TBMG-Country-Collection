@@ -11,27 +11,31 @@ TBMG_VEHICLES = TBMG_VEHICLES or {}
 
 local VEHICLE_CATALOG = {
     -- Civilian & Commercial Vehicles
-    { key = "tbmg_veh_civilian_car",        name = "Civilian Sedan",              icon = "entities/tbmg_civilian_car.png" },
-    { key = "tbmg_veh_civilian_van",        name = "Civilian Cargo Van",          icon = "entities/tbmg_civilian_van.png" },
-    { key = "tbmg_veh_truck_driver",        name = "Semi-Truck & Trailer",        icon = "entities/tbmg_truck_driver.png" },
-    { key = "tbmg_veh_suspect_car",         name = "Fugitive Getaway Car",        icon = "entities/tbmg_fleeing_chase.png" },
+    { key = "tbmg_veh_civilian_car", model = "civilian",        name = "Civilian Sedan",              icon = "entities/tbmg_civilian_car.png" },
+    { key = "tbmg_veh_crown_civ", model = "crown_civ",           name = "Ford Crown Victoria",         icon = "entities/tbmg_crown_civ.png" },
+    { key = "tbmg_veh_charger", model = "charger_civ",             name = "Dodge Charger",               icon = "entities/tbmg_charger_civ.png" },
+    { key = "tbmg_veh_f150", model = "f150",                name = "Ford F-150",                  icon = "entities/tbmg_f150.png" },
+    { key = "tbmg_veh_rancher", model = "rancher",             name = "TbMg Rancher 1500",           icon = "entities/tbmg_rancher.png" },
+    { key = "tbmg_veh_civilian_van", model = "van",        name = "Civilian Cargo Van",          icon = "entities/tbmg_civilian_van.png" },
+    { key = "tbmg_veh_truck_driver", model = "semi_civ",        name = "Semi-Truck & Trailer",        icon = "entities/tbmg_truck_driver.png" },
+    { key = "tbmg_veh_suspect_car", model = "suspect",         name = "Fugitive Getaway Car",        icon = "entities/tbmg_fleeing_chase.png" },
 
     -- Emergency Services (EMS, Fire, & Coroner)
-    { key = "tbmg_veh_ambulance",           name = "EMS Ambulance",               icon = "entities/tbmg_ems_ambulance.png" },
-    { key = "tbmg_veh_firetruck",           name = "Fire Truck (Engine 01)",      icon = "entities/tbmg_fire_truck.png" },
-    { key = "tbmg_veh_coroner_van",         name = "The Coroner (MCPD Van)",      icon = "entities/tbmg_coroner_van.png" },
+    { key = "tbmg_veh_ambulance", model = "ambulance",           name = "EMS Ambulance",               icon = "entities/tbmg_ems_ambulance.png" },
+    { key = "tbmg_veh_firetruck", model = "fire_truck",           name = "Fire Truck (Engine 01)",      icon = "entities/tbmg_fire_truck.png" },
+    { key = "tbmg_veh_coroner_van", model = "coroner_van",         name = "The Coroner (MCPD Van)",      icon = "entities/tbmg_coroner_van.png" },
 
     -- MCPD Police Fleet
-    { key = "tbmg_veh_mcpd_cruiser",        name = "MCPD Patrol Cruiser",         icon = "entities/tbmg_mcpd_patrol_cruiser.png" },
-    { key = "tbmg_veh_mcpd_crown_vic",      name = "MCPD Crown Vic",              icon = "entities/tbmg_mcpd_crown_vic.png" },
-    { key = "tbmg_veh_mcpd_explorer",       name = "MCPD Foot Explorer SUV",      icon = "entities/tbmg_mcpd_foot_explorer.png" },
-    { key = "tbmg_veh_mcpd_interceptor",    name = "MCPD Street Interceptor",     icon = "entities/tbmg_mcpd_interceptor.png" },
-    { key = "tbmg_veh_mcpd_pink_interceptor", name = "MCPD Pink Interceptor",     icon = "entities/tbmg_mcpd_pink_interceptor.png" },
-    { key = "tbmg_veh_mcpd_parking",        name = "MCPD Parking Enforcement",    icon = "entities/tbmg_mcpd_parking_car.png" },
-    { key = "tbmg_veh_mcpd_police_van",     name = "MCPD Police Transport Van",   icon = "entities/tbmg_mcpd_police_van.png" },
-    { key = "tbmg_veh_mcpd_swat_van",       name = "MCPD SWAT BearCat Van",       icon = "entities/tbmg_mcpd_swat_van.png" },
+    { key = "tbmg_veh_mcpd_cruiser", model = "police",        name = "MCPD Police Crown Victoria",         icon = "entities/tbmg_mcpd_patrol_cruiser.png" },
+    { key = "tbmg_veh_mcpd_crown_vic", model = "police",      name = "MCPD Crown Vic Interceptor",              icon = "entities/tbmg_mcpd_crown_vic.png" },
+    { key = "tbmg_veh_mcpd_explorer", model = "foot_explorer",       name = "MCPD Foot Explorer SUV",      icon = "entities/tbmg_mcpd_foot_explorer.png" },
+    { key = "tbmg_veh_mcpd_interceptor", model = "interceptor",    name = "MCPD Street Interceptor",     icon = "entities/tbmg_mcpd_interceptor.png" },
+    { key = "tbmg_veh_mcpd_pink_interceptor", model = "pink_interceptor", name = "MCPD Pink Dodge Charger",     icon = "entities/tbmg_mcpd_pink_interceptor.png" },
+    { key = "tbmg_veh_mcpd_parking", model = "parking_enforce",        name = "MCPD Parking Enforcement",    icon = "entities/tbmg_mcpd_parking_car.png" },
+    { key = "tbmg_veh_mcpd_police_van", model = "police_van",     name = "MCPD Police Transport Van",   icon = "entities/tbmg_mcpd_police_van.png" },
+    { key = "tbmg_veh_mcpd_swat_van", model = "swat_van",       name = "MCPD SWAT BearCat Van",       icon = "entities/tbmg_mcpd_swat_van.png" },
     { key = "tbmg_veh_mcpd_apc",            name = "MCPD Armored APC",            icon = "entities/tbmg_mcpd_apc.png" },
-    { key = "tbmg_veh_mcpd_semi",           name = "MCPD Police Semi Truck",      icon = "entities/tbmg_mcpd_semi.png" },
+    { key = "tbmg_veh_mcpd_semi", model = "semi_police",           name = "MCPD Police Semi Truck",      icon = "entities/tbmg_mcpd_semi.png" },
 }
 
 TBMG_VEHICLES.Catalog = VEHICLE_CATALOG
@@ -43,7 +47,7 @@ for _, v in ipairs(VEHICLE_CATALOG) do
         Category     = "TbMg's Country Collection",
         Author       = "TbMg's Country Collection",
         Information  = "Press [E] to drive • W/A/S/D steer • [SPACE] handbrake • [SHIFT] boost • [CTRL] or [V] 1st/3rd person • [R] siren/horn",
-        Model        = "models/buggy.mdl",
+        Model        = v.model and ("models/tbmg/vehicles/" .. v.model .. ".mdl") or "models/combine_apc.mdl",
         IconOverride = v.icon,
         KeyValues    = {
             vehiclescript     = "scripts/vehicles/prisoner_pod.txt",

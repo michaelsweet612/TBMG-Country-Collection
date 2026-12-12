@@ -8,6 +8,7 @@ local DRIVER_MODELS = {
 }
 
 function ENT:Initialize()
+    self:SetRenderBounds(Vector(-90, -180, -10), Vector(90, 130, 130))   -- room for the open rear doors
     self.PartCube  = nil
     self.TireMdl   = nil
     self.DriverMdl = nil

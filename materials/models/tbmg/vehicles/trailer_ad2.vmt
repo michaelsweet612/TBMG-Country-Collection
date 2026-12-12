@@ -1,0 +1,6 @@
+"VertexLitGeneric"
+{
+	"$basetexture" "models/tbmg/vehicles/trailer_ad2"
+	"$nocull" "1"
+	"$halflambert" "1"
+}

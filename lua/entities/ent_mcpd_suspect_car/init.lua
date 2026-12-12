@@ -2,15 +2,6 @@ AddCSLuaFile("cl_init.lua")
 AddCSLuaFile("shared.lua")
 include("shared.lua")
 
-local GETAWAY_COLORS = {
-    Color(195, 36, 36),   -- Crimson red
-    Color(215, 110, 28),  -- Burnt orange
-    Color(200, 175, 34),  -- Getaway yellow
-    Color(42, 148, 72),   -- Street green
-    Color(150, 44, 170),  -- Purple muscle
-    Color(185, 185, 195), -- Silver sedan
-}
-
 local SUSPECT_MODELS = {
     "models/humans/group01/male_02.mdl",
     "models/humans/group01/male_04.mdl",
@@ -32,9 +23,10 @@ function ENT:Initialize()
     self.RoadTurnBias   = math.Rand(-1, 1)
     self.NextBiasFlip   = CurTime() + math.Rand(4.0, 8.5)
 
-    -- Real HL2 Jeep chassis (`models/buggy.mdl`) with 4-wheel curb-climbing suspension!
-    self:SetModel("models/buggy.mdl")
-    self:SetColor(GETAWAY_COLORS[math.random(1, #GETAWAY_COLORS)])
+    -- The compiled vehicle model is the physical body (4-wheel curb-climbing suspension)
+    local info = TBMG_VehInfo("suspect")
+    self:SetModel(info.model)
+    self:SetSkin(TBMG_VehRandomSkin(info))
     self:SetDriverVariant(math.random(1, #SUSPECT_MODELS))
     self:SetEngineActive(true)
 

@@ -65,13 +65,12 @@ function ENT:Initialize()
     self.DriverHP        = 100
     self.CabHP           = 900
 
-    self:SetModel("models/hunter/blocks/cube025x025x025.mdl")
+    self:SetModel(TBMG_VehInfo("semi_civ").model)
     -- Real full-body kinematic VPhysics box covering the ENTIRE cab, hood, sleeper, and bumper!
-    self:PhysicsInitBox(self.CabMins, self.CabMaxs)
+    self:PhysicsInit(SOLID_VPHYSICS)   -- the compiled model's own collision shape
     self:SetSolid(SOLID_VPHYSICS)
     self:SetMoveType(MOVETYPE_NONE)
     self:SetUseType(SIMPLE_USE)
-    self:SetCollisionBounds(self.CabMins, self.CabMaxs)
     self:SetCustomCollisionCheck(true)
     self:DrawShadow(true)
     self:SetMaxHealth(self.CabHP)
@@ -211,7 +210,7 @@ function ENT:Use(activator, caller)
     end
 
     if TBMG_TRAFFIC and TBMG_TRAFFIC.EnterStolenVehicle then
-        TBMG_TRAFFIC.EnterStolenVehicle(self, activator, Vector(22, 20, 64), Angle(0, -90, 0),
+        TBMG_TRAFFIC.EnterStolenVehicle(self, activator, TBMG_VehSeatPos("semi_civ"), Angle(0, -90, 0),
             "[TBMG Semi Truck] Driving! W/A/S/D steer & drive, [SPACE] brake, [R] or [CLICK] air horn, [E] exit!")
     end
 end

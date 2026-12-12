@@ -1,0 +1,32 @@
+"""Every model the generator builds."""
+from cars import *
+from heavy import *
+
+CIV_CROWN = [(20, 22, 26), (232, 234, 236), (150, 156, 166), (92, 18, 28), (30, 48, 86)]
+CIV_CHARGER = [(18, 19, 22), (244, 150, 196), (168, 24, 30), (30, 80, 170), (110, 116, 124)]
+
+GETAWAY = [(195, 36, 36), (215, 110, 28), (200, 175, 34), (42, 148, 72), (150, 44, 170), (185, 185, 195)]
+
+VEHICLES = {
+    "police": lambda: crown("police"),
+    "parking_enforce": lambda: crown("parking_enforce", parking=True),
+    "crown_civ": lambda: crown("crown_civ", police=False, skins=CIV_CROWN),
+    "pink_interceptor": lambda: charger("pink_interceptor"),
+    "charger_civ": lambda: charger("charger_civ", police=False, skins=CIV_CHARGER),
+    "suspect": lambda: charger("suspect", police=False, skins=GETAWAY),
+    "interceptor": lambo,
+    "foot_explorer": explorer,
+    "civilian": sedan,
+    "f150": lambda: pickup("f150"),
+    "rancher": lambda: pickup("rancher", True),
+    "van": lambda: express("van"),
+    "police_van": lambda: express("police_van", police=True),
+    "coroner_van": lambda: express("coroner_van", coroner=True),
+    "swat_van": bearcat,
+    "ambulance": ambulance,
+    "fire_truck": firetruck,
+    "semi_police": lambda: semi("semi_police", True),
+    "semi_civ": lambda: semi("semi_civ"),
+    "trailer": trailer,
+}
+EXTRAS = {"amb_door_l": lambda: amb_door(-1), "amb_door_r": lambda: amb_door(1), "steer": steering_model}

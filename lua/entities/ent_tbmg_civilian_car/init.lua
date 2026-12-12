@@ -2,15 +2,28 @@ AddCSLuaFile("cl_init.lua")
 AddCSLuaFile("shared.lua")
 include("shared.lua")
 
-local CIVILIAN_COLORS = {
-    Color(198, 204, 212), -- Silver sedan
-    Color( 54, 108, 168), -- Classic street blue
-    Color(156,  42,  46), -- Burgundy red
-    Color( 48, 104,  68), -- Forest green
-    Color(232, 232, 228), -- Pearl white
-    Color( 86,  92, 102), -- Slate grey
-    Color(178, 152, 114), -- Champagne tan
+-- Body styles street traffic picks from (weight, mass)
+local CIVILIAN_STYLES = {
+    { key = "civilian",    weight = 36, mass = 1280 },
+    { key = "f150",        weight = 20, mass = 1500 },
+    { key = "rancher",     weight = 14, mass = 1520 },
+    { key = "crown_civ",   weight = 18, mass = 1360 },
+    { key = "charger_civ", weight = 12, mass = 1320 },
 }
+
+local function PickStyle(wanted)
+    local total = 0
+    for _, st in ipairs(CIVILIAN_STYLES) do
+        if st.key == wanted then return st end
+        total = total + st.weight
+    end
+    local roll = math.Rand(0, total)
+    for _, st in ipairs(CIVILIAN_STYLES) do
+        roll = roll - st.weight
+        if roll <= 0 then return st end
+    end
+    return CIVILIAN_STYLES[1]
+end
 
 local CIV_DRIVER_MODELS = {
     "models/humans/group01/male_01.mdl",
@@ -38,9 +51,12 @@ function ENT:Initialize()
     self.NextBiasFlip   = CurTime() + math.Rand(5.0, 11.0)
     self.NextHornTime   = 0
 
-    -- Real HL2 Jeep chassis (`models/buggy.mdl`) with 4-wheel curb-climbing suspension!
-    self:SetModel("models/buggy.mdl")
-    self:SetColor(CIVILIAN_COLORS[math.random(1, #CIVILIAN_COLORS)])
+    -- The compiled vehicle model is the physical body (4-wheel curb-climbing suspension)
+    local style = PickStyle(self.InitialVariant)
+    local info  = TBMG_VehInfo(style.key)
+    self:SetModel(info.model)
+    self:SetSkin(TBMG_VehRandomSkin(info))
+    self:SetNWString("TBMG_ModelKey", style.key)
     self:SetDriverVariant(math.random(1, #CIV_DRIVER_MODELS))
     self:SetEngineActive(true)
 
@@ -53,7 +69,7 @@ function ENT:Initialize()
 
     local phys = self:GetPhysicsObject()
     if IsValid(phys) then
-        phys:SetMass(1280)
+        phys:SetMass(style.mass)
         phys:SetMaterial("gmod_ice")
         phys:SetDamping(0.18, 2.1)
         phys:Wake()
@@ -102,7 +118,7 @@ function ENT:Use(activator, caller)
     end
 
     if TBMG_TRAFFIC and TBMG_TRAFFIC.EnterStolenVehicle then
-        TBMG_TRAFFIC.EnterStolenVehicle(self, activator, Vector(-15, -10, 20), Angle(0, 0, 0),
+        TBMG_TRAFFIC.EnterStolenVehicle(self, activator, TBMG_VehSeatPos(self:GetNWString("TBMG_ModelKey", "civilian")), Angle(0, 0, 0),
             "[Civilian Car] Stolen! Drive with W/A/S/D, [SPACE] brake, [R] horn, [E] exit.")
     end
 end

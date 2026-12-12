@@ -2,15 +2,6 @@ AddCSLuaFile("cl_init.lua")
 AddCSLuaFile("shared.lua")
 include("shared.lua")
 
-local VAN_COLORS = {
-    Color(232, 234, 238), -- Commercial white
-    Color( 42,  76, 128), -- Utility navy
-    Color(196, 152,  42), -- Work yellow
-    Color(142,  38,  42), -- Delivery burgundy
-    Color( 46,  94,  64), -- Service green
-    Color(148, 154, 164), -- Fleet silver
-}
-
 local VAN_DRIVER_MODELS = {
     "models/humans/group01/male_01.mdl",
     "models/humans/group01/male_04.mdl",
@@ -37,8 +28,8 @@ function ENT:Initialize()
     self.NextBiasFlip   = CurTime() + math.Rand(5.0, 11.0)
     self.NextHornTime   = 0
 
-    self:SetModel("models/buggy.mdl")
-    self:SetColor(VAN_COLORS[math.random(1, #VAN_COLORS)])
+    self:SetModel(TBMG_VehInfo("van").model)
+    self:SetSkin(TBMG_VehRandomSkin(TBMG_VehInfo("van")))
     self:SetDriverVariant(math.random(1, #VAN_DRIVER_MODELS))
     self:SetEngineActive(true)
 
@@ -100,7 +91,7 @@ function ENT:Use(activator, caller)
     end
 
     if TBMG_TRAFFIC and TBMG_TRAFFIC.EnterStolenVehicle then
-        TBMG_TRAFFIC.EnterStolenVehicle(self, activator, Vector(-16, 18, 26), Angle(0, 0, 0),
+        TBMG_TRAFFIC.EnterStolenVehicle(self, activator, TBMG_VehSeatPos("van"), Angle(0, 0, 0),
             "[Civilian Van] Stolen! Drive with W/A/S/D, [SPACE] brake, [R] horn, [E] exit.")
     end
 end

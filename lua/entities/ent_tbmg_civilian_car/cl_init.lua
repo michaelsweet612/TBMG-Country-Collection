@@ -25,7 +25,7 @@ end
 function ENT:Draw()
     if TBMG_JEEP_BODY and TBMG_JEEP_BODY.DrawFilledJeep then
         local idx = math.Clamp(self:GetDriverVariant(), 1, #DRIVER_MODELS)
-        TBMG_JEEP_BODY.DrawFilledJeep(self, "civilian", self:GetColor(), DRIVER_MODELS[idx], self:GetEngineActive(), false)
+        TBMG_JEEP_BODY.DrawFilledJeep(self, self:GetNWString("TBMG_ModelKey", "civilian"), self:GetColor(), DRIVER_MODELS[idx], self:GetEngineActive(), false)
     else
         self:DrawModel()
     end
@@ -33,6 +33,6 @@ end
 
 function ENT:DrawTranslucent()
     if TBMG_JEEP_BODY and TBMG_JEEP_BODY.DrawLights then
-        TBMG_JEEP_BODY.DrawLights(self, self:GetEngineActive(), false)
+        TBMG_JEEP_BODY.DrawLights(self, self:GetEngineActive(), false, self:GetNWString("TBMG_ModelKey", "civilian"))
     end
 end

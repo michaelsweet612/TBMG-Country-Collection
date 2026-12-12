@@ -1,0 +1,10 @@
+"VertexLitGeneric"
+{
+	"$basetexture" "models/tbmg/vehicles/tbmg_glass"
+	"$nocull" "1"
+	"$halflambert" "1"
+	"$translucent" "1"
+	"$alpha" "0.42"
+	"$envmap" "env_cubemap"
+	"$envmaptint" "[0.25 0.3 0.36]"
+}

@@ -29,8 +29,7 @@ function ENT:Initialize()
     self.NextHornTime      = 0
     self.NextBeepTime      = 0
 
-    self:SetModel("models/buggy.mdl")
-    self:SetColor(Color(246, 248, 252))
+    self:SetModel(TBMG_VehInfo("ambulance").model)
     self:SetDriverVariant(math.random(1, 4))
     self:SetEngineActive(true)
     self:SetSirenActive(false)
@@ -184,6 +183,14 @@ function ENT:Use(activator, caller)
     if self.IsDestroyed or not IsValid(activator) or not activator:IsPlayer() or not activator:Alive() then return end
     if IsValid(self.PlayerDriver) or activator:InVehicle() then return end
 
+    -- Pressing [E] at the back opens or shuts the rear doors; anywhere else gets you in
+    local nose = -self:GetRight()
+    if (activator:GetPos() - self:GetPos()):Dot(nose) < -105 then
+        self:SetRearDoors(not self:GetNWBool("TBMG_RearDoors", false))
+        return
+    end
+    self:SetRearDoors(false)
+
     self.BailedOut = true
     self:SetEngineActive(true)
     if not self.EnginePatch then
@@ -192,13 +199,20 @@ function ENT:Use(activator, caller)
     end
 
     if TBMG_TRAFFIC and TBMG_TRAFFIC.EnterStolenVehicle then
-        TBMG_TRAFFIC.EnterStolenVehicle(self, activator, Vector(-16, 18, 28), Angle(0, 0, 0),
+        TBMG_TRAFFIC.EnterStolenVehicle(self, activator, TBMG_VehSeatPos("ambulance"), Angle(0, 0, 0),
             "[EMS Ambulance] Driving! W/A/S/D steer, [SPACE] brake, [R] toggle sirens, [E] exit.")
     end
 end
 
+function ENT:SetRearDoors(open)
+    if self:GetNWBool("TBMG_RearDoors", false) == open then return end
+    self:SetNWBool("TBMG_RearDoors", open)
+    self:EmitSound(open and "doors/door_metal_medium_open1.wav" or "doors/door_metal_medium_close1.wav", 72, 100)
+end
+
 function ENT:DeployParamedics()
     if self.DeployedNow then return end
+    self:SetRearDoors(true)
     self.DeployedNow   = true
     self.DispatchState = "on_scene"
     self.ParkGoalPos   = nil
@@ -264,6 +278,7 @@ end
 function ENT:OnAllParamedicsReturned()
     local goingHospital          = self.HospitalTransport == true
     self.DeployedNow             = false
+    self:SetRearDoors(false)
     self.DeployedMedics          = {}
     self.WaitingForPatient       = nil
     self.WaitingForPatients      = {}

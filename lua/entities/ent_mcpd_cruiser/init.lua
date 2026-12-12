@@ -18,12 +18,12 @@ local MCPD_PA_LINES = {
 }
 
 local VARIANT_STATS = {
-    cruiser          = { hp = 340, mass = 1450, maxSpeed = 740, seatOff = Vector(-15, -10, 20), title = "MCPD Patrol Cruiser" },
-    crown_vic        = { hp = 380, mass = 1560, maxSpeed = 735, seatOff = Vector(-15, -10, 20), title = "MCPD Crown Vic" },
-    foot_explorer    = { hp = 440, mass = 1740, maxSpeed = 720, seatOff = Vector(-15,  -6, 26), title = "MCPD Foot Explorer" },
-    interceptor      = { hp = 350, mass = 1420, maxSpeed = 835, seatOff = Vector(-15, -12, 9), title = "MCPD Street Interceptor" },   -- low-slung supercar: seat sits near the floor
-    pink_interceptor = { hp = 360, mass = 1420, maxSpeed = 845, seatOff = Vector(-15, -10, 20), title = "MCPD Pink Interceptor" },
-    parking_enforce  = { hp = 290, mass = 1320, maxSpeed = 590, seatOff = Vector(-15, -10, 20), title = "MCPD Parking Enforcement", isParking = true },
+    cruiser          = { hp = 340, mass = 1450, maxSpeed = 740, title = "MCPD Patrol Cruiser" },
+    crown_vic        = { hp = 380, mass = 1560, maxSpeed = 735, title = "MCPD Crown Vic" },
+    foot_explorer    = { hp = 440, mass = 1740, maxSpeed = 720, title = "MCPD Foot Explorer" },
+    interceptor      = { hp = 350, mass = 1420, maxSpeed = 835, title = "MCPD Street Interceptor" },
+    pink_interceptor = { hp = 360, mass = 1420, maxSpeed = 845, title = "MCPD Pink Interceptor" },
+    parking_enforce  = { hp = 290, mass = 1320, maxSpeed = 590, title = "MCPD Parking Enforcement", isParking = true },
 }
 
 function ENT:Initialize()
@@ -66,9 +66,8 @@ function ENT:Initialize()
     self.LastPAIdx         = 0
     self.PitSide           = nil
 
-    -- Real HL2 Jeep chassis (`models/buggy.mdl`) with 4-wheel curb-climbing suspension!
-    self:SetModel("models/buggy.mdl")
-    self:SetColor(Color(22, 28, 42))
+    -- The compiled vehicle model is the physical body (4-wheel curb-climbing suspension)
+    self:SetModel(TBMG_VehInfo(vKey).model)
     self:PhysicsInit(SOLID_VPHYSICS)
     self:SetMoveType(MOVETYPE_VPHYSICS)
     self:SetSolid(SOLID_VPHYSICS)
@@ -205,7 +204,7 @@ function ENT:Use(activator, caller)
         local hint = isOnDuty
             and ("[" .. st.title .. "] On-Duty MCPD Patrol! Drive with W/A/S/D, [SPACE] brake, [R] toggle sirens, [E] exit.")
             or  ("[" .. st.title .. "] Stolen! Drive with W/A/S/D, [SPACE] brake, [R] toggle sirens, [E] exit.")
-        TBMG_TRAFFIC.EnterStolenVehicle(self, activator, st.seatOff, Angle(0, 0, 0), hint)
+        TBMG_TRAFFIC.EnterStolenVehicle(self, activator, TBMG_VehSeatPos(self.VariantKey), Angle(0, 0, 0), hint)
     end
 end
 

@@ -1,0 +1,5 @@
+"UnlitGeneric"
+{
+	"$basetexture" "models/tbmg/vehicles/tbmg_pal"
+	"$nocull" "1"
+}

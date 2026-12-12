@@ -20,8 +20,7 @@ function ENT:Initialize()
     self.DepartStartTime     = 0
     self.NextHornTime        = 0
 
-    self:SetModel("models/buggy.mdl")
-    self:SetColor(Color(210, 22, 24))
+    self:SetModel(TBMG_VehInfo("fire_truck").model)
     self:SetDriverVariant(math.random(1, 4))
     self:SetEngineActive(true)
     self:SetSirenActive(false)
@@ -114,7 +113,7 @@ function ENT:Use(activator, caller)
     end
 
     if TBMG_TRAFFIC and TBMG_TRAFFIC.EnterStolenVehicle then
-        TBMG_TRAFFIC.EnterStolenVehicle(self, activator, Vector(-16, 18, 28), Angle(0, 0, 0),
+        TBMG_TRAFFIC.EnterStolenVehicle(self, activator, TBMG_VehSeatPos("fire_truck"), Angle(0, 0, 0),
             "[Fire Truck] Driving! W/A/S/D steer, [SPACE] brake, [R] toggle sirens & airhorn, [E] exit.")
     end
 end

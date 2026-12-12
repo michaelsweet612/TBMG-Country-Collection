@@ -42,8 +42,7 @@ function ENT:Initialize()
     self.SpawnTime         = CurTime()
     self.TargetStoppedSecs = 0
 
-    self:SetModel("models/buggy.mdl")
-    self:SetColor(self.IsPoliceVan and Color(242, 245, 250) or Color(24, 26, 30))
+    self:SetModel(TBMG_VehInfo(vKey).model)
     self:PhysicsInit(SOLID_VPHYSICS)
     self:SetMoveType(MOVETYPE_VPHYSICS)
     self:SetSolid(SOLID_VPHYSICS)
@@ -139,7 +138,7 @@ function ENT:Use(activator, caller)
         local hint = isOnDuty
             and ("[" .. vLabel .. "] On-Duty MCPD Transport! Drive with W/A/S/D, [SPACE] brake, [R] toggle sirens, [E] exit.")
             or  ("[" .. vLabel .. "] Stolen! Drive with W/A/S/D, [SPACE] brake, [R] toggle sirens, [E] exit.")
-        TBMG_TRAFFIC.EnterStolenVehicle(self, activator, Vector(-16, 18, 26), Angle(0, 0, 0), hint)
+        TBMG_TRAFFIC.EnterStolenVehicle(self, activator, TBMG_VehSeatPos(self.VariantKey), Angle(0, 0, 0), hint)
     end
 end
 

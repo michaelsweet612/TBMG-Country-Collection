@@ -53,12 +53,11 @@ function ENT:Initialize()
     self.SirenSoundOn    = false
     self.PatrolMode      = true
 
-    self:SetModel("models/hunter/blocks/cube025x025x025.mdl")
-    self:PhysicsInitBox(self.CabMins, self.CabMaxs)
+    self:SetModel(TBMG_VehInfo("semi_police").model)
+    self:PhysicsInit(SOLID_VPHYSICS)   -- the compiled model's own collision shape
     self:SetSolid(SOLID_VPHYSICS)
     self:SetMoveType(MOVETYPE_NONE)
     self:SetUseType(SIMPLE_USE)
-    self:SetCollisionBounds(self.CabMins, self.CabMaxs)
     self:SetCustomCollisionCheck(true)
     self:DrawShadow(true)
     self:SetMaxHealth(self.MaxHP)
@@ -190,7 +189,7 @@ function ENT:Use(activator, caller)
         local hint = isOnDuty
             and "[MCPD Police Semi Truck] On-Duty Heavy Rig! Drive with W/A/S/D, [SPACE] brake, [R] toggle sirens, [CLICK] air horn, [E] exit!"
             or  "[MCPD Police Semi Truck] Stolen! Drive with W/A/S/D, [SPACE] brake, [R] toggle sirens, [CLICK] air horn, [E] exit!"
-        TBMG_TRAFFIC.EnterStolenVehicle(self, activator, Vector(22, 20, 64), Angle(0, -90, 0), hint)
+        TBMG_TRAFFIC.EnterStolenVehicle(self, activator, TBMG_VehSeatPos("semi_police"), Angle(0, -90, 0), hint)
     end
 end
 

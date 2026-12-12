@@ -6,6 +6,7 @@
     "realism"
   ],
   "ignore": [
+    "tools/*",
     "*.psd",
     "*.vcproj",
     "*.svn*",

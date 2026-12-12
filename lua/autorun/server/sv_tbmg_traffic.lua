@@ -1192,7 +1192,15 @@ hook.Add("PlayerSpawnedVehicle", "TBMG_ConvertSpawnmenuVehicles", function(ply, 
     end
 
     if vType == "tbmg_veh_civilian_car" then
-        SpawnSimple("ent_tbmg_civilian_car", "Civilian Sedan")
+        SpawnSimple("ent_tbmg_civilian_car", "Civilian Sedan", "civilian")
+    elseif vType == "tbmg_veh_crown_civ" then
+        SpawnSimple("ent_tbmg_civilian_car", "Ford Crown Victoria", "crown_civ")
+    elseif vType == "tbmg_veh_charger" then
+        SpawnSimple("ent_tbmg_civilian_car", "Dodge Charger", "charger_civ")
+    elseif vType == "tbmg_veh_f150" then
+        SpawnSimple("ent_tbmg_civilian_car", "Ford F-150", "f150")
+    elseif vType == "tbmg_veh_rancher" then
+        SpawnSimple("ent_tbmg_civilian_car", "TbMg Rancher 1500", "rancher")
     elseif vType == "tbmg_veh_civilian_van" then
         SpawnSimple("ent_tbmg_van", "Civilian Cargo Van")
     elseif vType == "tbmg_veh_ambulance" then

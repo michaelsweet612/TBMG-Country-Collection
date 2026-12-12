@@ -15,7 +15,7 @@ AddCSLuaFile("shared.lua")
 include("shared.lua")
 
 function ENT:Initialize()
-    self:SetModel("models/buggy.mdl")
+    self:SetModel(TBMG_VehInfo("coroner_van").model)
     self:PhysicsInit(SOLID_VPHYSICS)
     self:SetMoveType(MOVETYPE_VPHYSICS)
     self:SetSolid(SOLID_VPHYSICS)
@@ -132,7 +132,7 @@ function ENT:Use(activator, caller)
     end
 
     if TBMG_TRAFFIC and TBMG_TRAFFIC.EnterStolenVehicle then
-        TBMG_TRAFFIC.EnterStolenVehicle(self, activator, Vector(-16, 18, 28), Angle(0, 0, 0),
+        TBMG_TRAFFIC.EnterStolenVehicle(self, activator, TBMG_VehSeatPos("coroner_van"), Angle(0, 0, 0),
             "[The Coroner] Driving MCPD Coroner Van! W/A/S/D steer, [SPACE] brake, [R] toggle flashers, [E] exit.")
     end
 end
