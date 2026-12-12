@@ -61,8 +61,8 @@ V.STYLES = {
 -- heights (vest space): bottom hem, two reflective stripes, chest, collar
 local BANDS = {
     { -8.0, -7.2, "trim" }, { -7.2, -6.0, "body" }, { -6.0, -4.4, "stripe" }, { -4.4, -2.4, "body" },
-    { -2.4, -0.8, "stripe" }, { -0.8, 2, "body" }, { 2, 4, "body" }, { 4, 6, "body" }, { 6, 8, "body" },
-    { 8, 9.5, "body" }, { 9.5, 10.8, "trim" },
+    { -2.4, -0.8, "stripe" }, { -0.8, 2, "body" }, { 2, 4, "body" }, { 4, 6, "body" }, { 6, 7.8, "body" },
+    { 7.8, 9, "trim" },
 }
 
 -- ============================================================================
@@ -166,32 +166,35 @@ local function Tape(out, fit, z0, z1, halfWidth, sign, grow, col)
     end
 end
 
+-- path points are { x, height under the inner edge, middle, outer edge }
 local function Strap(out, fit, side, col)
-    local path, y, w, t = fit.strap, fit.strapY * side, 1.25, 0.45
+    local path, y, w, t = fit.strap, fit.strapY * side, fit.strapWidth, 0.3
     for i = 1, #path - 1 do
         local a, b = path[i], path[i + 1]
-        local dx, dz = b[1] - a[1], b[2] - a[2]
+        local dx, dz = b[1] - a[1], b[3] - a[3]
         local nx, _, nz = Norm(dz, 0, -dx)                      -- away from the shoulder
         if nz < 0 and abs(nz) > abs(nx) then nx, nz = -nx, -nz end
         local n = { nx, 0, nz }
-        local function P(q, yy, lift) return { q[1] + nx * lift, yy, q[2] + nz * lift } end
-        Quad(out, Vert(P(a, y - w, t), n, col), Vert(P(a, y + w, t), n, col), Vert(P(b, y + w, t), n, col), Vert(P(b, y - w, t), n, col))
-        for _, e in ipairs({ -w, w }) do
-            local en = { 0, e > 0 and 1 or -1, 0 }
-            Quad(out, Vert(P(a, y + e, 0), en, col), Vert(P(a, y + e, t), en, col), Vert(P(b, y + e, t), en, col), Vert(P(b, y + e, 0), en, col))
+        local function P(q, k, lift) return { q[1] + nx * lift, y + (k - 3) * w * side, q[k] + nz * lift } end
+        for k = 2, 3 do
+            Quad(out, Vert(P(a, k, t), n, col), Vert(P(a, k + 1, t), n, col), Vert(P(b, k + 1, t), n, col), Vert(P(b, k, t), n, col))
+        end
+        for _, k in ipairs({ 2, 4 }) do
+            local en = { 0, (k - 3) * side, 0 }
+            Quad(out, Vert(P(a, k, -0.3), en, col), Vert(P(a, k, t), en, col), Vert(P(b, k, t), en, col), Vert(P(b, k, -0.3), en, col))
         end
     end
 end
 
 local function Badge(out, fit, grow, col)
     local y = fit.strapY * 0.8
-    local x = SurfaceX(fit, 6.8, y, 1, grow)
+    local x = SurfaceX(fit, 5.9, y, 1, grow)
     local shape = { { 0, 1.7 }, { 1.25, 1.1 }, { 1.0, -0.7 }, { 0, -1.6 }, { -1.0, -0.7 }, { -1.25, 1.1 } }
-    local tip = Vert({ x + 0.75, y, 6.8 }, { 1, 0, 0 }, col)
+    local tip = Vert({ x + 0.75, y, 5.9 }, { 1, 0, 0 }, col)
     for i = 1, #shape do
         local a, b = shape[i], shape[i % #shape + 1]
-        local va = Vert({ x + 0.25, y + a[1], 6.8 + a[2] }, { Norm(0.6, a[1] * 0.4, a[2] * 0.4) }, col)
-        local vb = Vert({ x + 0.25, y + b[1], 6.8 + b[2] }, { Norm(0.6, b[1] * 0.4, b[2] * 0.4) }, col)
+        local va = Vert({ x + 0.25, y + a[1], 5.9 + a[2] }, { Norm(0.6, a[1] * 0.4, a[2] * 0.4) }, col)
+        local vb = Vert({ x + 0.25, y + b[1], 5.9 + b[2] }, { Norm(0.6, b[1] * 0.4, b[2] * 0.4) }, col)
         Tri(out, tip, va, vb)
     end
 end
@@ -296,9 +299,9 @@ function V.Build(style, shape)
             Blob(verts, { x + 0.15, y, -1.5 }, { 0.95, 1.55, 0.55 }, { 58, 68, 88 }, 0.4)
         end
         local y = -fit.strapY * 0.85                                -- radio and aerial
-        local x = SurfaceX(fit, 6.4, y, 1, grow) + 0.6
-        Blob(verts, { x, y, 6.2 }, { 0.8, 1.0, 1.7 }, { 18, 20, 26 }, 0.35)
-        Blob(verts, { x, y - 0.5, 9.2 }, { 0.18, 0.18, 1.5 }, { 16, 16, 20 }, 0.6)
+        local x = SurfaceX(fit, 5.4, y, 1, grow) + 0.6
+        Blob(verts, { x, y, 5.2 }, { 0.8, 1.0, 1.7 }, { 18, 20, 26 }, 0.35)
+        Blob(verts, { x, y - 0.5, 8.2 }, { 0.18, 0.18, 1.5 }, { 16, 16, 20 }, 0.6)
     end
     if st.backpack then
         local back = SurfaceX(fit, 2, 0, -1, grow) + 0.6              -- snug against the vest
@@ -322,18 +325,18 @@ function V.Build(style, shape)
         end
         return best + 0.25 * sign
     end
-    if st.front then texts[#texts + 1] = { text = st.front, pos = Vector(Flat(1), 0, 3.3), ang = Angle(0, 90, 90), scale = st.frontScale } end
-    if st.back then texts[#texts + 1] = { text = st.back, pos = Vector(Flat(-1), 0, 3.3), ang = Angle(0, -90, 90), scale = st.backScale } end
+    if st.front then texts[#texts + 1] = { text = st.front, pos = Vector(Flat(1), 0, 2.8), ang = Angle(0, 90, 90), scale = st.frontScale } end
+    if st.back then texts[#texts + 1] = { text = st.back, pos = Vector(Flat(-1), 0, 2.8), ang = Angle(0, -90, 90), scale = st.backScale } end
     if st.nameTag then
         local y = -fit.strapY * 0.8                                  -- the wearer's right
         local best
-        for z = 5.6, 8.0, 0.4 do
+        for z = 4.6, 7.2, 0.4 do
             for dy = -2.4, 2.4, 1.2 do
                 local x = SurfaceX(fit, z, y + dy, 1, grow)
                 if not best or x > best then best = x end
             end
         end
-        texts[#texts + 1] = { nameTag = true, pos = Vector(best + 0.3, y, 6.8), ang = Angle(0, 90, 90) }
+        texts[#texts + 1] = { nameTag = true, pos = Vector(best + 0.3, y, 5.9), ang = Angle(0, 90, 90) }
     end
     Part("Spine2", nil, verts, texts)
 

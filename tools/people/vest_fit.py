@@ -6,24 +6,33 @@ The Spine2 bone has x up, y forward, z left, so vest (x, y, z) is bone (y, z, x)
 import math, os
 import numpy as np
 import hl2mdl
+import pose
 
 OUT = os.path.join(os.path.dirname(__file__), "..", "..", "lua", "autorun", "client", "cl_tbmg_vest_fit.lua")
 TORSO = ["Bip01_" + n for n in ("Pelvis", "Spine", "Spine1", "Spine2", "Spine4", "L_Clavicle", "R_Clavicle")]
 FITS = {"police": ["police"], "male": ["male_02", "male_05", "male_08", "male_g2"], "female": ["female_02"],
         "rebel_male": ["rebel_male", "medic_male"], "rebel_female": ["rebel_female", "medic_female"]}
-HEIGHTS = [-8, -6, -4, -2, 0, 2, 4, 6, 8, 9.5, 10.8]
+HEIGHTS = [-8, -6, -4, -2, 0, 2, 4, 6, 7.8, 9]
+# how they stand around in game (the arms-out pose in the model file sits the shoulders wrong)
+IDLES = {"police": ["batonidle1", "pistolidle1", "smg1idle1"], "people": ["idle_subtle", "LineIdle01", "idle_angry"]}
 SIDES, GAP = 32, 0.55
+STRAP = 0.9                                                       # half the width of a shoulder strap
 
 
 def surface(key):
-    """Many points spread over the person's chest, in vest space."""
+    """Many points spread over the standing person's chest, in vest space."""
     m = hl2mdl.Model(hl2mdl.PEOPLE[key])
-    P = m.in_bone()[:, [1, 2, 0]]
     torso = np.isin(m.names(), TORSO)
     tris = m.tris[torso[m.tris].sum(1) >= 2]
     n = 8
     bary = np.array([(a / n, b / n, 1 - a / n - b / n) for a in range(n + 1) for b in range(n + 1 - a)])
-    return np.einsum("kj,tjc->tkc", bary, P[tris]).reshape(-1, 3)
+    clouds = []
+    for idle in IDLES["police" if key == "police" else "people"]:
+        p = pose.Posed(key, [idle])
+        s2 = p.world["ValveBiped.Bip01_Spine2"]
+        P = ((p.verts - s2[:, 3]) @ s2[:, :3])[:, [1, 2, 0]]
+        clouds.append(np.einsum("kj,tjc->tkc", bary, P[tris]).reshape(-1, 3))
+    return np.concatenate(clouds)
 
 
 def hull(pts):
@@ -57,7 +66,7 @@ def reach(poly, cx, a):
 def fit(keys):
     S = np.concatenate([surface(k) for k in keys])
     wide = np.abs(S[np.abs(S[:, 2] - 2) < 2][:, 1]).max()          # chest half-width
-    limit = {8: wide * 0.94, 9.5: wide * 0.82, 10.8: wide * 0.70}  # stay clear of the arms higher up
+    limit = {7.8: wide * 0.90, 9: wide * 0.80}  # stay clear of the arms higher up
     rings = []
     for h in HEIGHTS:
         band = S[np.abs(S[:, 2] - h) < 1.3][:, :2].copy()
@@ -67,16 +76,22 @@ def fit(keys):
         cx = (band[:, 0].max() + band[:, 0].min()) / 2
         poly = hull(band)
         rings.append((h, cx, [reach(poly, cx, i / SIDES * 2 * math.pi) + GAP for i in range(SIDES)]))
-    # the strap: over the top of the shoulder, front to back
-    y = wide * 0.56
-    near = S[(np.abs(np.abs(S[:, 1]) - y) < 0.9) & (S[:, 2] > 7)]
-    top = rings[-2]
+    # the strap: up the front, over the shoulder and down the back, touching all the way
+    y = wide * 0.52
+    top = rings[-1]
     front, back = top[1] + top[2][0], top[1] - top[2][SIDES // 2]
-    strap = [(front - 0.1, 8.6)]
-    for x in np.linspace(front - 1.2, back + 1.2, 9):
-        col = near[np.abs(near[:, 0] - x) < 1.0]
-        strap.append((float(x), (col[:, 2].max() if len(col) else 10.8) + 0.45))
-    strap.append((back + 0.1, 8.6))
+    low = HEIGHTS[-1] - 1.0
+    edges = []
+    for dy in (-STRAP, 0, STRAP):                                  # inner, middle, outer
+        near = S[(np.abs(np.abs(S[:, 1]) - (y + dy)) < 0.35) & (S[:, 2] > low - 1)]
+        line = []
+        for x in np.linspace(front - 0.9, back + 0.9, 13):
+            col = near[np.abs(near[:, 0] - x) < 0.45]
+            line.append((float(x), max(low, col[:, 2].max() + 0.2) if len(col) else low))
+        edges.append(line)
+    strap = [(front - 0.6, low, low, low)]
+    strap += [(a[0], a[1], b[1], c[1]) for a, b, c in zip(*edges)]
+    strap.append((back + 0.6, low, low, low))
     return rings, y, strap
 
 
@@ -166,7 +181,8 @@ if __name__ == "__main__":
         rings, y, strap = fit(keys)
         out.append(f"    {name} = {{")
         out.append(f"        strapY = {num(y)},")
-        out.append("        strap = { " + ", ".join(f"{{ {num(a)}, {num(b)} }}" for a, b in strap) + " },")
+        out.append(f"        strapWidth = {num(STRAP)},")
+        out.append("        strap = { " + ", ".join(vec(point) for point in strap) + " },")
         if name == "police":
             hips = hip_fit()
             out.append(f"        hips = {{ fwd = {vec(hips['fwd'])}, up = {vec(hips['up'])}, z = {num(hips['z'])}, back = {num(hips['back'])}, side = {num(hips['side'])} }},")
