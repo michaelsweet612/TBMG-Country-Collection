@@ -1102,3 +1102,25 @@ function TBMG_AUTOPILOT.ComputeDriveCommand(ent, pos, nose, carRight, curFwdSpee
         shouldHonk   = stoppedClose and not redLightStop,
     }
 end
+
+-- ----------------------------------------------------------------------------
+-- A DOT road block is a hard stop: nobody steers round the end of it
+-- ----------------------------------------------------------------------------
+local Plan = TBMG_AUTOPILOT.ComputeDriveCommand
+
+function TBMG_AUTOPILOT.ComputeDriveCommand(ent, pos, nose, carRight, curFwdSpeed, opts)
+    local shut
+    if TBMG_DOT and TBMG_DOT.BlockAhead and not ent.IsDOTUnit and not (opts and opts.brushOnly) then
+        shut = TBMG_DOT.BlockAhead(pos, nose, carRight)
+    end
+    if shut and shut < 260 then                         -- at the line: sit and wait, don't back up and try again
+        ent.AP_LastProgressPos, ent.AP_LastProgressTime = pos, CurTime()
+        return { steer = 0, targetSpeed = 0, isReversing = false, isBraking = true, forcedSignal = 0,
+                 redLightStop = false, clearFrac = 0, shouldHonk = false }
+    end
+    local cmd = Plan(ent, pos, nose, carRight, curFwdSpeed, opts)
+    if shut and cmd and not cmd.isReversing then
+        cmd.targetSpeed = math.min(cmd.targetSpeed, (shut - 190) * 1.2)
+    end
+    return cmd
+end

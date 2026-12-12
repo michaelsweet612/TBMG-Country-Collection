@@ -649,13 +649,11 @@ local function DrawHumanoidCosmetics(npcMdl, origin, cosmeticType, extra)
         end
 
     elseif cosmeticType == "mcpd_parking" then
-        -- High-vis NYPD Royal Blue & Neon-Yellow reflective traffic vest + handheld electronic ticket PDA!
+        -- the same vest as in game (cl_tbmg_vest.lua) + handheld electronic ticket PDA
         local p, a = GetBoneTransform(npcMdl, "ValveBiped.Bip01_Spine2")
-        if p then
-            DrawBoneCube(p, a, Vector(2.0,  5.5, 0), Angle(0, 0, 0), Vector(0.92, 0.20, 0.94), 0.08, 0.34, 0.80)
-            DrawBoneCube(p, a, Vector(1.8, -5.6, 0), Angle(0, 0, 0), Vector(0.90, 0.20, 0.92), 0.08, 0.34, 0.80)
-            DrawBoneCube(p, a, Vector(3.8,  6.2, 0), Angle(0, 0, 0), Vector(0.14, 0.08, 0.92), 0.96, 0.96, 0.14)
-            DrawBoneCube(p, a, Vector(0.2,  6.2, 0), Angle(0, 0, 0), Vector(0.14, 0.08, 0.92), 0.96, 0.96, 0.14)
+        if p and TBMG_VEST then
+            TBMG_VEST.DrawAt("parking", npcMdl:GetModel(), p, a)
+            render.MaterialOverride(nil)
         end
         local hp, ha = GetBoneTransform(npcMdl, "ValveBiped.Bip01_R_Hand")
         if hp then

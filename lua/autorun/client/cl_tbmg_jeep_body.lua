@@ -137,6 +137,10 @@ function VB.Draw(ent, variant, opts)
     local steerDeg = ent.TBMG_SteerDeg or steer
     local baseYaw  = info.xnose and -90 or 0
 
+    -- a blown-up wreck is burnt black, wheels and doors and all
+    local burnt = own and ent:GetNWInt("TBMG_DamageStage", 0) >= 3
+    if burnt then render.SetColorModulation(0.2, 0.18, 0.17) end
+
     -- Driver and steering wheel go first so the window glass tints them
     if opts.hasDriver and not ent:GetNWBool("TBMG_PlayerDriven", false) then
         local drv = EnsureDriver(ent, opts.driverModel)
@@ -201,6 +205,8 @@ function VB.Draw(ent, variant, opts)
             end
         end
     end
+
+    if burnt then render.SetColorModulation(1, 1, 1) end
 end
 
 -- Same call the entities have always used
@@ -213,6 +219,7 @@ function VB.Cleanup(ent)
 end
 
 function VB.DrawLights(ent, hasDriver, sirenOn, variant)
+    if ent:GetNWInt("TBMG_DamageStage", 0) >= 3 then return end          -- nothing on a burnt-out wreck works
     local info = TBMG_VehInfo(variant or ent:GetNWString("TBMG_ModelKey", "civilian"))
     if not info then return end
     render.SetMaterial(GlowMat)

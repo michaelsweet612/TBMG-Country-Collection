@@ -2,7 +2,7 @@
 import os
 import sys
 import numpy as np
-from PIL import Image
+from PIL import Image, ImageDraw
 import preview
 from catalog import VEHICLES
 from heavy import AMB
@@ -22,6 +22,7 @@ ICONS = [   # picture name, model, background, paint skin
     ("tbmg_mcpd_police_van", "police_van", POLICE, 0), ("tbmg_mcpd_swat_van", "swat_van", POLICE, 0),
     ("tbmg_mcpd_semi", "semi_police", POLICE, 0), ("tbmg_taxi", "taxi", CIVIL, 0), ("tbmg_tanker", "tanker", CIVIL, 0),
     ("tbmg_dot_tow_truck", "tow_truck", DOT, 0), ("tbmg_dot_heavy_wrecker", "heavy_wrecker", DOT, 0), ("tbmg_dot_closure", "dot_truck", DOT, 0),
+    ("tbmg_dot_closure_right", "dot_truck", DOT, 0), ("tbmg_dot_closure_both", "dot_truck", DOT, 0), ("tbmg_dot_closure_block", "dot_truck", DOT, 0),
 ]
 
 
@@ -29,6 +30,22 @@ def backdrop(rgb, n):
     y, x = np.mgrid[0:n, 0:n] / n - 0.5
     f = np.clip(1.35 - 1.5*np.hypot(x, y - 0.05), 0.35, 1.25)
     return np.array(rgb, float)[None, None, :] * f[:, :, None]
+
+
+SIGNS = {"tbmg_dot_closure": "left", "tbmg_dot_closure_right": "right",
+         "tbmg_dot_closure_both": "both", "tbmg_dot_closure_block": "block"}
+
+
+def sign(im, kind):
+    """The arrow board's pattern, big, in the corner of the picture."""
+    d = ImageDraw.Draw(im)
+    d.rounded_rectangle((10, 10, 138, 66), 8, fill=(18, 19, 22), outline=(230, 232, 236), width=2)
+    amber = (255, 176, 34)
+    d.rectangle((28 if kind != "left" else 44, 32, 120 if kind != "right" else 104, 44), fill=amber)
+    if kind in ("left", "both"):
+        d.polygon([(22, 38), (52, 18), (52, 58)], fill=amber)
+    if kind in ("right", "both"):
+        d.polygon([(126, 38), (96, 18), (96, 58)], fill=amber)
 
 
 def main():
@@ -47,7 +64,10 @@ def main():
             mesh = preview.assemble(v)
             mesh.extend(cab.moved(lambda p: (p[0], p[1]+201, p[2])))
         im = preview.render(v, 38, 15, 768, 768, zoom=1.02, bg=backdrop(bg, 768), mesh=mesh)
-        im.resize((256, 256), Image.LANCZOS).save(os.path.join(OUT, name + ".png"))
+        im = im.resize((256, 256), Image.LANCZOS)
+        if name in SIGNS:
+            sign(im, SIGNS[name])
+        im.save(os.path.join(OUT, name + ".png"))
         print(name)
 
 

@@ -348,7 +348,7 @@ def sedan():
 
 
 def dot_gear(v, b):
-    """Amber light bar and a lit arrow board (pointing drivers behind to move left)."""
+    """Amber light bar and an arrow board; its lamps are drawn by cl_init.lua of the DOT truck."""
     m = v.m
     black = C((18, 19, 22))
     v.lights(2, b.top_z(2, 0)+2.2, 24, AMBER_LAMP, AMBER_LAMP)
@@ -356,11 +356,6 @@ def dot_gear(v, b):
         m.tube([(s*26, -68, 34), (s*26, -68, 84)], 1.5, black)
         m.tube([(s*26, -68, 62), (s*26, -52, 34)], 1.0, black)
     m.box((0, -68, 94), (36, 1.6, 14), black, bevel=0.8)
-    dots = [(x, 94) for x in (24, 16, 8, 0, -8, -16, -24)] + [(-29, 94)] + [
-        (x, 94 + s*z) for s in (1, -1) for x, z in ((-22, 4.5), (-16, 8.5), (-10, 11))]
-    for x, z in dots:
-        for k, bm in enumerate(v.bars):
-            bm.box((x, -70, z), (2.2, 0.5, 2.2), C((255, 170, 30), glow=True) if k else C((88, 60, 20)), bevel=0.8)
 
 
 # ---------------------------------------------------------------- Ford F-150 and the fictional TbMg Rancher

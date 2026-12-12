@@ -349,13 +349,7 @@ function ENT:OnTakeDamage(dmginfo)
             self.EnginePatch = nil
         end
         self:SetNWInt("TBMG_TurnSignal", 3)
-        self:Ignite(9)
-
-        local exp = EffectData()
-        exp:SetOrigin(self:LocalToWorld(Vector(80, 0, 62)))
-        exp:SetScale(2.2)
-        util.Effect("Explosion", exp, true, true)
-        sound.Play("ambient/explosions/explode_4.wav", self:GetPos(), 105, 95, 1.0)
+        self:Ignite(9)          -- it burns a moment, then sv_tbmg_vehicle_damage.lua blows it up
 
         timer.Simple(22, function()
             if IsValid(self) and not IsValid(self.PlayerDriver) and not self.TBMG_DOTClaimed then

@@ -10,6 +10,7 @@
 TBMG_DOT = TBMG_DOT or {}
 TBMG_DOT.Cones = TBMG_DOT.Cones or {}
 TBMG_DOT.Jobs = TBMG_DOT.Jobs or {}
+TBMG_DOT.Blocks = TBMG_DOT.Blocks or {}     -- [truck] = { a, b }: a closed road's stop line
 
 local Cones, Jobs = TBMG_DOT.Cones, TBMG_DOT.Jobs
 local CONE_RADIUS = 11
@@ -56,6 +57,8 @@ end
 
 --- For drivers that follow their own route (the taxi): swerve round cones, or stop short of them
 function TBMG_DOT.Detour(pos, nose, right, steer, want, halfW, halfL)
+    local shut = TBMG_DOT.BlockAhead(pos, nose, right)
+    if shut then return 0, math.min(want, math.max(0, (shut - 190) * 1.1)) end     -- no way round a road block
     local look = 440
     local ahead = TBMG_DOT.ConeClearance(pos, nose, halfW, halfL, look)
     if ahead >= look then return steer, want end
@@ -71,6 +74,29 @@ function TBMG_DOT.Detour(pos, nose, right, steer, want, halfW, halfL)
     end
     if bestSteer == 0 then return steer, math.min(want, math.max(0, ahead - 30)) end
     return bestSteer, math.min(want, 90 + best * 0.8)
+end
+
+--- How far ahead a road block's stop line is (nil if there is none that way)
+function TBMG_DOT.BlockAhead(pos, nose, right)
+    local best
+    for truck, line in pairs(TBMG_DOT.Blocks) do
+        if not IsValid(truck) then
+            TBMG_DOT.Blocks[truck] = nil
+        elseif math.abs(line[1].z - pos.z) < 150 then
+            local a, b = line[1], line[2]
+            local ex, ey = b.x - a.x, b.y - a.y
+            local den = nose.x * ey - nose.y * ex
+            if math.abs(den) > 0.001 then
+                for _, off in ipairs({ -36, 0, 36 }) do           -- both front corners and the middle
+                    local px, py = a.x - pos.x - right.x * off, a.y - pos.y - right.y * off
+                    local d = (px * ey - py * ex) / den
+                    local u = (px * nose.y - py * nose.x) / den
+                    if d > 0 and d < 600 and u >= 0 and u <= 1 and (not best or d < best) then best = d end
+                end
+            end
+        end
+    end
+    return best
 end
 
 function TBMG_DOT.PlaceCone(pos)
@@ -365,8 +391,50 @@ hook.Add("PlayerSpawnedNPC", "TBMG_DOT_Spawned", function(ply, ent)
     if ent:GetClass() == "ent_tbmg_dot_truck" then
         ent:Place(IsValid(ply) and ply:EyeAngles().y or 0)
     elseif ent.NPCName == "tbmg_dot_worker" then
-        ent:SetNWBool("TBMG_DOTWorker", true)
-        ent:SetNWString("PrintName", "DOT Worker")
-        ent.PrintName = "DOT Worker"
+        TBMG_DOT.PostWorker(ent, ent:GetAngles().y)
+    end
+end)
+
+-- ============================================================================
+-- WORKERS STAY AT THEIR POST AND WAVE TRAFFIC ON
+-- ============================================================================
+
+-- he faces the traffic, so "move left" for the drivers is his own right hand
+local SIGNALS = {
+    left = { "G_righthandmotion", "G_righthandpoint" }, right = { "G_lefthandmotion" },
+    both = { "G_righthandmotion", "G_lefthandmotion" }, block = { "G_noway_big", "G_medurgent_mid" },
+}
+local Workers = {}
+
+function TBMG_DOT.PostWorker(npc, yaw, side)
+    npc:SetNWBool("TBMG_DOTWorker", true)
+    npc:SetNWString("PrintName", "DOT Worker")
+    npc.PrintName = "DOT Worker"
+    npc:CapabilitiesRemove(CAP_MOVE_GROUND)       -- nothing gets to walk him off the job
+    npc.TBMG_PostYaw = yaw
+    npc.TBMG_Signals = SIGNALS[side or ""]
+    Workers[npc] = true
+end
+
+timer.Create("TBMG_DOT_Workers", 2.6, 0, function()
+    for npc in pairs(Workers) do
+        if not IsValid(npc) or npc:Health() <= 0 then
+            Workers[npc] = nil
+        elseif not IsValid(npc:GetEnemy()) then
+            npc:SetAngles(Angle(0, npc.TBMG_PostYaw, 0))
+            local list = npc.TBMG_Signals
+            if list then
+                npc.TBMG_SignalIndex = (npc.TBMG_SignalIndex or 0) % #list + 1
+                local seq = npc:LookupSequence(list[npc.TBMG_SignalIndex])
+                if seq and seq >= 0 then npc:AddGestureSequence(seq) end
+            end
+        end
+    end
+end)
+
+hook.Add("EntityTakeDamage", "TBMG_DOT_WorkerHurt", function(ent)
+    if Workers[ent] then             -- shot at: he's free to run
+        Workers[ent] = nil
+        ent:CapabilitiesAdd(CAP_MOVE_GROUND)
     end
 end)

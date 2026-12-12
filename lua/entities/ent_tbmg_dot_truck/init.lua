@@ -18,11 +18,14 @@ local ENGINE = "vehicles/v8/v8_idle_loop1.wav"
 function ENT:KeyValue(key, value)
     if key == "tbmg_dot_mode" then self.Mode = value end
     if key == "tbmg_dot_variant" then self.Variant = value end
+    if key == "tbmg_dot_side" then self.Side = value end
 end
 
 function ENT:Initialize()
     self.Variant = SPECS[self.Variant] and self.Variant or "tow_truck"
     self.Mode = self.Mode or "patrol"
+    self.Side = self.Side or "left"      -- which arrow the board shows
+    self:SetNWString("TBMG_DOTSide", self.Side)
     local spec = SPECS[self.Variant]
 
     self.PrintName     = spec.name
@@ -110,6 +113,7 @@ function ENT:PickUpCones()
     self.MyCones = nil
     if IsValid(self.Worker) then self.Worker:Remove() end
     self.ConeQueue = nil
+    if TBMG_DOT then TBMG_DOT.Blocks[self] = nil end
 end
 
 function ENT:SpawnWorker(pos, yaw)
@@ -120,11 +124,10 @@ function ENT:SpawnWorker(pos, yaw)
     npc:SetPos(tr.HitPos + Vector(0, 0, 2))
     npc:SetAngles(Angle(0, yaw, 0))
     npc:SetKeyValue("citizentype", "1")
+    npc:SetKeyValue("spawnflags", "1048576")     -- doesn't tag along with players
     npc:Spawn()
     npc:Activate()
-    npc:SetNWBool("TBMG_DOTWorker", true)
-    npc:SetNWString("PrintName", "DOT Worker")
-    npc.PrintName = "DOT Worker"
+    TBMG_DOT.PostWorker(npc, yaw, self.Side)
     self.Worker = npc
     self:DeleteOnRemove(npc)
 end
@@ -134,19 +137,67 @@ function ENT:QueueCones(spots)
     self.ConeQueue, self.NextCone = spots, CurTime() + 0.3
 end
 
---- A lane closure: a taper behind the truck pushes traffic over to the left, then a line alongside
-function ENT:CloseRoad()
+--- Where the cones go. "along" is ahead of the truck, "side" to its right; traffic comes from behind.
+--- left / right: a taper that pushes traffic that way. both: a V, pass either side. block: straight across.
+function ENT:ClosureSpots()
     local nose, right = TBMG_TRAFFIC.GetJeepAxes(self)
     local base = self:GetPos()
     local function At(along, side) return base + nose * along + right * side end
+    local spots, kind = {}, self.Side
 
-    local spots = {}
-    for i = 6, 0, -1 do spots[#spots + 1] = At(-150 - i * 52, -62 + i * 24) end
-    for i = 1, 5 do spots[#spots + 1] = At(-150 + i * 66, -66) end
-    spots[#spots + 1] = At(206, -30)
-    spots[#spots + 1] = At(228, 16)
+    if kind == "block" then
+        local line = At(-220, 0)
+        spots[1] = line
+        for _, dir in ipairs({ -1, 1 }) do
+            local last = line
+            for i = 1, 12 do
+                local p = At(-220, dir * i * 55)
+                if util.TraceLine({ start = last + Vector(0, 0, 30), endpos = p + Vector(0, 0, 30), mask = MASK_SOLID_BRUSHONLY }).Hit then break end
+                if i > 4 then                                        -- at least this wide, then as wide as the road
+                    local ok, isRoad = TBMG_TRAFFIC.ProbeRoadSurface(p + Vector(0, 0, 20))
+                    if not (ok and isRoad) then break end
+                end
+                spots[#spots + 1], last = p, p
+            end
+        end
+        local lo, hi = spots[1], spots[1]                        -- the ends of the line, and a bit past them
+        for _, p in ipairs(spots) do
+            local side = (p - base):Dot(right)
+            if side < (lo - base):Dot(right) then lo = p end
+            if side > (hi - base):Dot(right) then hi = p end
+        end
+        self.StopLine = { lo - right * 220, hi + right * 220 }
+    elseif kind == "both" then
+        spots[1] = At(-462, 0)
+        for i = 5, 0, -1 do
+            local along, side = -150 - i * 52, 78 - i * 13
+            spots[#spots + 1] = At(along, -side)
+            spots[#spots + 1] = At(along, side)
+        end
+        for i = 1, 5 do
+            spots[#spots + 1] = At(-150 + i * 66, -78)
+            spots[#spots + 1] = At(-150 + i * 66, 78)
+        end
+    else
+        local m = (kind == "right") and -1 or 1
+        for i = 6, 0, -1 do spots[#spots + 1] = At(-150 - i * 52, m * (-62 + i * 24)) end
+        for i = 1, 5 do spots[#spots + 1] = At(-150 + i * 66, m * -66) end
+        spots[#spots + 1] = At(206, m * -30)
+        spots[#spots + 1] = At(228, m * 16)
+    end
+
+    local post = At(-150, 30)
+    if kind == "right" then post = At(-150, -30)
+    elseif kind == "both" then post = At(-190, 0)
+    elseif kind == "block" then post = At(-165, 0) end
+    return spots, post
+end
+
+function ENT:CloseRoad()
+    local spots, post = self:ClosureSpots()
     self:QueueCones(spots)
-    self:SpawnWorker(At(-150, 30), self:GetAngles().y - 90)
+    if self.StopLine then TBMG_DOT.Blocks[self] = self.StopLine end
+    self:SpawnWorker(post, self:GetAngles().y - 90)          -- facing the traffic
     self:SetNWBool("TBMG_Lights", true)
 
     timer.Simple(1.5, function()     -- once it has settled on its springs, chock it

@@ -917,22 +917,7 @@ hook.Add("PostDrawOpaqueRenderables", "MCPD_DrawRankStripesAndHolsters", functio
                         end
                     end
                 elseif ent:GetNWBool("MCPD_IsParkingOfficer", false) then
-                    -- MCPD Parking Enforcement Officer: High-Visibility Royal-Blue & Neon-Yellow Traffic Vest + Electronic Ticket Pad!
-                    local sp2 = ent:LookupBone("ValveBiped.Bip01_Spine2")
-                    if sp2 then
-                        local sm = ent:GetBoneMatrix(sp2)
-                        if sm and sm:GetTranslation():LengthSqr() > 1 then
-                            local p, a = sm:GetTranslation(), sm:GetAngles()
-                            -- High-vis NYPD Royal Blue traffic vest front & back
-                            DrawAccentPiece(p, a, Vector(2.0,  5.5, 0), Angle(0, 0, 0), Vector(0.92, 0.20, 0.94), 0.08, 0.34, 0.80)
-                            DrawAccentPiece(p, a, Vector(1.8, -5.6, 0), Angle(0, 0, 0), Vector(0.90, 0.20, 0.92), 0.08, 0.34, 0.80)
-                            -- Twin Neon-Yellow Reflective Safety Stripes (Front & Back!)
-                            DrawAccentPiece(p, a, Vector(3.8,  6.2, 0), Angle(0, 0, 0), Vector(0.14, 0.08, 0.92), 0.96, 0.96, 0.14)
-                            DrawAccentPiece(p, a, Vector(0.2,  6.2, 0), Angle(0, 0, 0), Vector(0.14, 0.08, 0.92), 0.96, 0.96, 0.14)
-                            DrawAccentPiece(p, a, Vector(3.6, -6.3, 0), Angle(0, 0, 0), Vector(0.14, 0.08, 0.90), 0.96, 0.96, 0.14)
-                            DrawAccentPiece(p, a, Vector(0.2, -6.3, 0), Angle(0, 0, 0), Vector(0.14, 0.08, 0.90), 0.96, 0.96, 0.14)
-                        end
-                    end
+                    -- the vest itself is drawn by cl_tbmg_vest.lua
                     -- Handheld Electronic Parking Ticket PDA in Right Hand!
                     local rHand = ent:LookupBone("ValveBiped.Bip01_R_Hand")
                     if rHand then
