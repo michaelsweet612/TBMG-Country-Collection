@@ -116,6 +116,24 @@ local EMERGENCY_NPCS = {
         citizentype = nil,
         icon        = "entities/tbmg_coroner_officer.png",
     },
+    {
+        key         = "tbmg_detective",
+        name        = "Detective",
+        typeId      = "detective",
+        models      = "models/humans/group01/male_07.mdl",
+        health      = 130,
+        citizentype = "4",
+        icon        = "entities/tbmg_detective.png",
+    },
+    {
+        key         = "tbmg_detective_car",
+        name        = "Detective Car (Unmarked)",
+        typeId      = "detective_car",
+        models      = "models/humans/group01/male_07.mdl",
+        health      = 440,
+        citizentype = "4",
+        icon        = "entities/tbmg_detective_car.png",
+    },
 }
 
 for _, info in ipairs(EMERGENCY_NPCS) do

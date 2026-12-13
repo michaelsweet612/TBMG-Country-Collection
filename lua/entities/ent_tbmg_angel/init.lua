@@ -47,7 +47,7 @@ hook.Add("EntityTakeDamage", "TBMG_Angel_TrackThreats", function(target, dmginfo
     -- Case 1: Hostile NPC damaged a player or MCPD officer -> immediate K-9 target!
     if attacker:IsNPC() and attacker:Health() > 0
         and not attacker.IsMCPDUnit and not attacker.IsMCPDMilitary and not attacker.MCPD_IsPrisonGuard
-        and not attacker.IsEMSParamedic and not attacker.IsFirefighter and not attacker.IsCoronerOfficer
+        and not attacker.IsEMSParamedic and not attacker.IsFirefighter and not attacker.IsCoronerOfficer and not attacker.IsDetective
         and not attacker.IsAngelWolf
     then
         if target:IsPlayer() or target.IsMCPDUnit or target:GetClass() == "npc_metropolice" then
@@ -60,7 +60,7 @@ hook.Add("EntityTakeDamage", "TBMG_Angel_TrackThreats", function(target, dmginfo
     if attacker:IsPlayer() and attacker:GetNWBool("MCPD_PlayerOnDuty", false)
         and target:IsNPC() and target:Health() > 0
         and not target.IsMCPDUnit and not target.IsMCPDMilitary and not target.MCPD_IsPrisonGuard
-        and not target.IsEMSParamedic and not target.IsFirefighter and not target.IsCoronerOfficer
+        and not target.IsEMSParamedic and not target.IsFirefighter and not target.IsCoronerOfficer and not target.IsDetective
     then
         local isBad = (target:GetNWInt("MCPD_WantedStars", 0) >= 1)
             or target.IsTBMGCriminal or target.IsTBMGRPGGang or target.MCPD_LethalForceAuthorized
@@ -91,7 +91,7 @@ local function IsWantedCriminalTarget(ent, ownerPly)
     if ent:Health() <= 0 or ent.IsDead then return false end
     if ent.BG_Swallowed or ent.AngelSwallowed then return false end
     if ent.IsMCPDUnit or ent.IsMCPDMilitary or ent.MCPD_IsPrisonGuard or ent.IsMCPDOfficer or ent.IsMCPDPolice then return false end
-    if ent.IsEMSParamedic or ent.IsFirefighter or ent.IsCoronerOfficer or ent.IsMCPDMedic or ent.IsMCPDCoroner then return false end
+    if ent.IsEMSParamedic or ent.IsFirefighter or ent.IsCoronerOfficer or ent.IsDetective or ent.IsMCPDMedic or ent.IsMCPDCoroner then return false end
     if ent.IsAngelWolf or ent:GetClass() == "ent_tbmg_angel" or ent:GetClass() == "ent_tbmg_angel_police" then return false end
     if ent.MCPD_GoodSamaritan then return false end
     if ent:GetClass() == "npc_metropolice" or ent:GetClass() == "npc_bullseye" then return false end

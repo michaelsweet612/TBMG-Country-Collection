@@ -5,7 +5,7 @@
 
 local CLASSES = {
     "ent_mcpd_apc", "ent_mcpd_cruiser", "ent_mcpd_semi", "ent_mcpd_suspect_car", "ent_mcpd_swat_van",
-    "ent_tbmg_ambulance", "ent_tbmg_civilian_car", "ent_tbmg_coroner_van", "ent_tbmg_dot_truck",
+    "ent_tbmg_ambulance", "ent_tbmg_civilian_car", "ent_tbmg_coroner_van", "ent_tbmg_detective_car", "ent_tbmg_dot_truck",
     "ent_tbmg_firetruck", "ent_tbmg_taxi", "ent_tbmg_truck_driver", "ent_tbmg_van",
 }
 

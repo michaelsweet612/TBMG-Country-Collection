@@ -21,7 +21,7 @@ local MAX_CLAIMED = 8
 -- What each destroyed vehicle needs: the flatbed or the heavy wrecker
 local TOWABLE = {
     ent_tbmg_civilian_car = "tow_truck", ent_tbmg_van = "tow_truck", ent_tbmg_taxi = "tow_truck",
-    ent_tbmg_coroner_van = "tow_truck", ent_mcpd_cruiser = "tow_truck", ent_mcpd_suspect_car = "tow_truck",
+    ent_tbmg_coroner_van = "tow_truck", ent_tbmg_detective_car = "tow_truck", ent_mcpd_cruiser = "tow_truck", ent_mcpd_suspect_car = "tow_truck",
     ent_tbmg_truck_driver = "heavy_wrecker", ent_mcpd_semi = "heavy_wrecker", ent_tbmg_firetruck = "heavy_wrecker",
     ent_mcpd_swat_van = "heavy_wrecker", ent_tbmg_ambulance = "heavy_wrecker", ent_tbmg_dot_truck = "heavy_wrecker",
 }

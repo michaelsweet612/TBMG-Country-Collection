@@ -7,7 +7,7 @@ from parts import *
 
 
 # ---------------------------------------------------------------- Focus Crown Victoria
-def crown(key, police=True, parking=False, skins=None, taxi=False):
+def crown(key, police=True, parking=False, skins=None, taxi=False, detective=False):
     v = Vehicle(key, skins or [WHITE])
     m = v.m
     b = Body(m, v.paint, -108, 106,
@@ -24,7 +24,7 @@ def crown(key, police=True, parking=False, skins=None, taxi=False):
     v.seat = (-15, -13, 17)
     seams(b, [(34, 40), (-10, 41), (-47, 40)])
     b.line([(34, 16), (-44, 16)], r=0.28)
-    handles(b, [-5, -40], 36.6, BLACK if police else CHROME)
+    handles(b, [-5, -40], 36.6, BLACK if police or detective else CHROME)
     mirrors(m, b.side_x(33, 41), 33, 41.5, v.paint)
     # face: chrome grille with a blue oval, wide lamps with amber corners
     grille(m, 105.6, 29.5, 11, 4.2, bars=3)
@@ -48,6 +48,9 @@ def crown(key, police=True, parking=False, skins=None, taxi=False):
     v.turnr = [(33, -109, 33.5), (-33, -109, 33.5)]
     v.rev = [(16.5, -110, 33.5), (-16.5, -110, 33.5)]
     car_phys(v, -108, 106, 40, 41, (-58, -35, 10, 37), 57, 28)
+    if detective:
+        unmarked(v, b)
+        return v
     if not police and not taxi:
         return v
     black = C((18, 19, 22))
@@ -71,6 +74,22 @@ def crown(key, police=True, parking=False, skins=None, taxi=False):
     if parking:
         b.decal(v.txt("park", ["PARKING ENFORCEMENT"], ROYAL, "bold", size=80), -10, 19.0, 3.4)
     return v
+
+
+def unmarked(v, b):
+    """The detective's car: the cop car with no words or stripes. Push bar, one spotlight, a light on the dash."""
+    m = v.m
+    black = C((18, 19, 22))
+    pushbar(m, 108, 17, 13, 36, 33)
+    x = b.side_x(35, 43)                                            # spotlight on the driver's pillar
+    m.tube([(-(x+1), 35, 42), (-(x+4), 34, 45.5)], 0.6, black)
+    m.cyl((-(x+4), 32.6, 46.2), (-(x+4), 36.0, 46.2), 2.7, black)
+    m.cyl((-(x+4), 36.0, 46.2), (-(x+4), 36.4, 46.2), 2.2, C(LAMP_W, glow=True))
+    # the dash light, behind the windscreen
+    m.box((0, 31.5, 40.6), (7.6, 1.2, 1.2), black, bevel=0.4)
+    for s, col in ((-1, BLUE_LAMP), (1, RED_LAMP)):
+        m.box((s*3.8, 31.9, 42.4), (3.2, 1.0, 0.8), C(col, glow=True), bevel=0.4)
+    v.strobes += [dict(p=(-3.8, 33.2, 42.4), c=BLUE_LAMP, ph=1), dict(p=(3.8, 33.2, 42.4), c=RED_LAMP, ph=2)]
 
 
 def taxi_livery(v, b):

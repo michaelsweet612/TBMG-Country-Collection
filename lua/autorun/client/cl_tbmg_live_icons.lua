@@ -633,6 +633,9 @@ local function DrawHumanoidCosmetics(npcMdl, origin, cosmeticType, extra)
     elseif cosmeticType == "firefighter" then
         if TBMG_EMERGENCY and TBMG_EMERGENCY.DressFirefighter then TBMG_EMERGENCY.DressFirefighter(npcMdl) end
         if TBMG_VEST then TBMG_VEST.Wear(npcMdl, "fire", GetBoneTransform, true) end
+
+    elseif cosmeticType == "detective" then
+        TBMG_DETECTIVE.Dress(npcMdl)          -- painted on: vest, belt, gun and badge
     end
 end
 
@@ -653,6 +656,7 @@ local KEY_ALIASES = {
     ent_tbmg_ambulance          = "tbmg_ems_ambulance",
     ent_tbmg_firetruck          = "tbmg_fire_truck",
     ent_tbmg_coroner_van        = "tbmg_coroner_van",
+    ent_tbmg_detective_car      = "tbmg_detective_car",
     ent_mcpd_apc                = "tbmg_mcpd_apc",
     ent_mcpd_chopper            = "tbmg_mcpd_chopper",
     ent_tbmg_furry              = "tbmg_furry",
@@ -683,6 +687,7 @@ local KEY_ALIASES = {
     tbmg_veh_ambulance          = "tbmg_ems_ambulance",
     tbmg_veh_firetruck          = "tbmg_fire_truck",
     tbmg_veh_coroner_van        = "tbmg_coroner_van",
+    tbmg_veh_detective_car      = "tbmg_detective_car",
     tbmg_veh_mcpd_cruiser       = "tbmg_mcpd_patrol_cruiser",
     tbmg_veh_mcpd_crown_vic     = "tbmg_mcpd_crown_vic",
     tbmg_veh_mcpd_explorer      = "tbmg_mcpd_foot_explorer",
@@ -1582,6 +1587,27 @@ local STUDIO_SPECS = {
         lookOffset = Vector(0, 0, 44),
         fov = 38,
         backdrop = "warm",
+    },
+    tbmg_detective = {
+        kind = "humanoid",
+        model = "models/humans/group01/male_07.mdl",
+        seqs = { "idle_subtle", "lineidle01", "idle1" },
+        cosmetic = "detective",
+        camOffset = Vector(86, -38, 56),
+        lookOffset = Vector(0, 0, 44),
+        fov = 38,
+        backdrop = "slate",
+    },
+    tbmg_detective_car = {
+        kind = "jeep",
+        variant = "detective_car",
+        color = Color(236, 238, 240),
+        driverModel = "models/player/group01/male_07.mdl",
+        siren = true,
+        camOffset = CAR_CAM_STD,
+        lookOffset = CAR_LOOK_STD,
+        fov = 39,
+        backdrop = "slate",
     },
     tbmg_fire_truck = {
         kind = "jeep",

@@ -135,12 +135,12 @@ end
 local function FindNearestOfficerForCoroner(pos, preferredCop, maxDist)
     maxDist = maxDist or 2200
     if IsValid(preferredCop) and preferredCop:IsNPC() and preferredCop:Health() > 0
-       and not preferredCop.IsCoronerOfficer and preferredCop:GetPos():Distance(pos) <= maxDist then
+       and not preferredCop.IsCoronerOfficer and not preferredCop.IsDetective and preferredCop:GetPos():Distance(pos) <= maxDist then
         return preferredCop
     end
     local best, bestDist = nil, maxDist
     for _, ent in ipairs(ents.GetAll()) do
-        if IsValid(ent) and ent:IsNPC() and ent:Health() > 0 and not ent.IsCoronerOfficer then
+        if IsValid(ent) and ent:IsNPC() and ent:Health() > 0 and not ent.IsCoronerOfficer and not ent.IsDetective then
             if ent.IsMCPDUnit then
                 local d = ent:GetPos():Distance(pos)
                 if d < bestDist then
@@ -204,6 +204,11 @@ function TBMG_EMERGENCY.Announce(pos, msg)
 end
 
 -- Helper: Make any emergency responder completely friendly to everyone (except fires!)
+function TBMG_EMERGENCY.Face(npc, pos) FacePosition(npc, pos) end
+function TBMG_EMERGENCY.Pose(npc) StartScriptedPose(npc, KNEEL_SEQS) end
+function TBMG_EMERGENCY.KeepPose(npc) MaintainScriptedPose(npc) end
+function TBMG_EMERGENCY.Unpose(npc) StopScriptedPose(npc) end
+
 local function MakeEmergencyFriendly(npc)
     if not IsValid(npc) then return end
     for _, ply in ipairs(player.GetAll()) do
@@ -215,13 +220,15 @@ local function MakeEmergencyFriendly(npc)
         if IsValid(ent) and ent:IsNPC() and ent ~= npc then
             local cls = ent:GetClass()
             if cls == "npc_citizen" or cls == "npc_metropolice" or cls == "npc_combine_s"
-               or ent.IsEMSParamedic or ent.IsFirefighter or ent.IsCoronerOfficer or ent.IsMCPDUnit then
+               or ent.IsEMSParamedic or ent.IsFirefighter or ent.IsCoronerOfficer or ent.IsDetective or ent.IsMCPDUnit then
                 npc:AddEntityRelationship(ent, D_LI, 95)
                 ent:AddEntityRelationship(npc, D_LI, 95)
             end
         end
     end
 end
+
+function TBMG_EMERGENCY.Friendly(npc) MakeEmergencyFriendly(npc) end
 
 local function SpawnRevivedSurvivor(rec, spawnPos)
     local isCop = (rec.victimClass == "npc_metropolice")
@@ -440,6 +447,26 @@ hook.Add("CreateEntityRagdoll", "TBMG_EMS_TrackDeadBody", function(owner, ragdol
     TBMG_EMERGENCY.RegisterDeadBody(ragdoll, ragdoll:GetPos(), name, owner:GetModel(), owner:GetSkin(), owner:GetClass())
 end)
 
+--- A dead body that can be looked at or taken away: the medics are finished with it, or none are coming
+function TBMG_EMERGENCY.CanCollect(b)
+    if not b or not IsValid(b.ragdoll) or b.state == "resolved" or b.state == "revived"
+       or b.state == "awaiting_transport" then return false end
+    if b.state == "waiting_coroner" or b.state == "coroner_dispatched" or b.triageDone then return true end
+    if b.state == "ems_dispatched" or (IsValid(b.claimedByMedic) and b.claimedByMedic:Health() > 0) then return false end
+    return not (TBMG_EMERGENCY.FindNearbyActiveAmbulance and IsValid(TBMG_EMERGENCY.FindNearbyActiveAmbulance(b.ragdoll:GetPos(), 1050)))
+end
+
+--- Bodies still lying here that had dropped off the list go back on it
+function TBMG_EMERGENCY.SweepScene(pos, radius)
+    for _, ent in ipairs(ents.FindInSphere(pos, radius)) do
+        local rec = ent.TBMG_BodyRecord
+        if rec and rec.state ~= "resolved" and rec.state ~= "revived" and not table.HasValue(DeadBodies, rec) then
+            rec.createdAt = CurTime()
+            table.insert(DeadBodies, rec)
+        end
+    end
+end
+
 -- ============================================================================
 -- 2. SPAWNERS: PARAMEDIC, AMBULANCE, CORONER VAN & OFFICER, FIREFIGHTER, FIRE TRUCK
 -- ============================================================================
@@ -652,11 +679,13 @@ function TBMG_EMERGENCY.FindNextBodyForCoroner(anchorPos, officer, excludeRec, m
     if not anchorPos then return nil end
     maxDist = maxDist or CORONER_SCENE_RADIUS
     local hasVan = IsValid(officer) and IsValid(officer.HomeCoronerVan)
+    if TBMG_EMERGENCY.SweepScene then TBMG_EMERGENCY.SweepScene(anchorPos, maxDist) end
     local best, bestDist = nil, maxDist
     for _, b in ipairs(DeadBodies) do
         if b ~= excludeRec and IsValid(b.ragdoll)
            and b.state ~= "resolved" and b.state ~= "revived" and b.state ~= "awaiting_transport" then
-            local validState = (b.state == "waiting_coroner" or b.state == "coroner_dispatched") or (not hasVan)
+            local validState = (not hasVan) or TBMG_EMERGENCY.CanCollect(b)
+            if TBMG_DETECTIVE and TBMG_DETECTIVE.IsWorking and TBMG_DETECTIVE.IsWorking(b) then validState = false end
             local claimedByOther = IsValid(b.claimedByCoroner) and b.claimedByCoroner:Health() > 0 and b.claimedByCoroner ~= officer
             if validState and not claimedByOther then
                 local d = b.ragdoll:GetPos():Distance(anchorPos)
@@ -672,6 +701,9 @@ end
 
 function TBMG_EMERGENCY.BindBodyToCoroner(officer, bodyRec)
     if not IsValid(officer) or not bodyRec then return end
+    if bodyRec.state ~= "waiting_coroner" and bodyRec.state ~= "coroner_dispatched" and TBMG_EMERGENCY.ClearReport then
+        TBMG_EMERGENCY.ClearReport(bodyRec)
+    end
     bodyRec.claimedByCoroner = officer
     bodyRec.coronerCalled    = true
     bodyRec.state            = "coroner_dispatched"
@@ -726,6 +758,12 @@ function TBMG_EMERGENCY.DispatchCoronerVan(bodyRec, isAuto)
             TBMG_EMERGENCY.BindBodyToCoroner(existingVan.DeployedOfficer, bodyRec)
         end
         return existingVan, true
+    end
+
+    -- nobody from The Coroner is here yet: the detective looks first
+    if isAuto and TBMG_DETECTIVE and TBMG_DETECTIVE.Hold and TBMG_DETECTIVE.Hold(bodyRec) then
+        bodyRec.state = "waiting_coroner"
+        return NULL, false
     end
 
     local maxVans = GetMaxCoronerVans()
@@ -1134,6 +1172,8 @@ local EMERGENCY_TYPE_BY_KEY = {
     tbmg_fire_truck      = "fire_truck",
     tbmg_coroner_van     = "coroner_van",
     tbmg_coroner_officer = "coroner_officer",
+    tbmg_detective       = "detective",
+    tbmg_detective_car   = "detective_car",
 }
 
 hook.Add("PlayerSpawnedNPC", "TBMG_SpawnEmergencyServices", function(ply, npc)
@@ -1205,6 +1245,19 @@ hook.Add("PlayerSpawnedNPC", "TBMG_SpawnEmergencyServices", function(ply, npc)
             undo.Finish()
         end
 
+    elseif eType == "detective" then
+        TBMG_DETECTIVE.Adopt(npc)
+
+    elseif eType == "detective_car" then
+        npc:Remove()
+        local car = TBMG_DETECTIVE.SpawnCar(pos + Vector(0, 0, 18), Angle(0, ang.y - 90, 0))
+        if IsValid(car) and IsValid(ply) then
+            undo.Create("Detective Car")
+                undo.AddEntity(car)
+                undo.SetPlayer(ply)
+            undo.Finish()
+        end
+
     elseif eType == "coroner_officer" then
         npc.IsCoronerOfficer = true
         npc.IsTBMGManaged    = true
@@ -1229,7 +1282,7 @@ end)
 local function FindNearestAvailableOfficer(pos, maxDist, ignoreEnt)
     local best, bestDist = nil, maxDist or 2600
     for _, ent in ipairs(ents.GetAll()) do
-        if IsValid(ent) and ent ~= ignoreEnt and ent:IsNPC() and ent:Health() > 0 and not ent.IsCoronerOfficer then
+        if IsValid(ent) and ent ~= ignoreEnt and ent:IsNPC() and ent:Health() > 0 and not ent.IsCoronerOfficer and not ent.IsDetective then
             local isCop = ent.IsMCPDUnit
             if isCop and not ent.TBMG_InvestigatingBody and not IsValid(ent:GetEnemy()) then
                 local d = ent:GetPos():Distance(pos)
@@ -1266,7 +1319,7 @@ local function FindPeacefulWitness(rag, maxDist)
         if IsValid(ent) and ent:GetClass() == "npc_citizen" and ent:Health() > 0 then
             if not ent.IsEMSParamedic and not ent.IsFirefighter and not ent.IsTBMGCriminal
                and not ent.IsRPGGang and not ent.IsTBMGShopDealer and not ent.IsTBMGGunDealer
-               and not ent.TBMG_RunningToReportBody and ent:Visible(rag) then
+               and not ent.TBMG_RunningToReportBody and not ent.IsDetective and ent:Visible(rag) then
                 local d = ent:GetPos():Distance(rPos)
                 if d < bestDist then
                     bestDist = d
@@ -1390,7 +1443,7 @@ hook.Add("Think", "TBMG_EmergencyServicesAI", function()
                         for _, ent in ipairs(ents.FindInSphere(rPos, 640)) do
                             if IsValid(ent) and ent:IsNPC() and ent:Health() > 0
                                and ent.IsMCPDUnit
-                               and not ent.IsCoronerOfficer
+                               and not ent.IsCoronerOfficer and not ent.IsDetective
                                and not ent.TBMG_InvestigatingBody and not IsValid(ent:GetEnemy())
                                and ent:Visible(rag) then
                                 directCop = ent
@@ -1914,7 +1967,7 @@ hook.Add("Think", "TBMG_EmergencyServicesAI", function()
                                     FacePosition(copRef, lookPos)
                                     copRef:EmitSound("npc/metropolice/vo/copy.wav", 78, 96)
                                 end
-                                NotifyNearbyPlayers(lookPos, 1600, "[MCPD Officer] Copy... Dispatch, send The Coroner to clean up this scene.")
+                                NotifyNearbyPlayers(lookPos, 1600, "[MCPD Officer] Copy... Dispatch, we need a detective and The Coroner at this scene.")
                                 DispatchCoronerForBatch(liveBatch)
                             end)
 
@@ -2360,7 +2413,7 @@ end)
 concommand.Add("tbmg_clear_emergency", function(ply)
     if IsValid(ply) and not ply:IsAdmin() and not game.SinglePlayer() then return end
     local count = 0
-    for _, cls in ipairs({ "ent_tbmg_ambulance", "ent_tbmg_firetruck", "ent_tbmg_coroner_van" }) do
+    for _, cls in ipairs({ "ent_tbmg_ambulance", "ent_tbmg_firetruck", "ent_tbmg_coroner_van", "ent_tbmg_detective_car" }) do
         for _, ent in ipairs(ents.FindByClass(cls)) do
             if IsValid(ent) then ent:Remove() count = count + 1 end
         end

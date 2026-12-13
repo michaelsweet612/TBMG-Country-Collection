@@ -32,6 +32,7 @@ local VEHICLE_CATALOG = {
     { key = "tbmg_veh_firetruck", model = "fire_truck",           name = "Fire Truck (Engine 01)",      icon = "entities/tbmg_fire_truck.png" },
     { key = "tbmg_veh_coroner_van", model = "coroner_van",         name = "The Coroner (MCPD Van)",      icon = "entities/tbmg_coroner_van.png",
       info = "Homicide & Crime Scene Clean-up Unit • Press [E] to drive" },
+    { key = "tbmg_veh_detective_car", model = "detective_car",     name = "Unmarked Detective Car",      icon = "entities/tbmg_detective_car.png" },
 
     -- DOT
     { key = "tbmg_veh_dot_tow", model = "tow_truck",             name = "DOT Tow Truck",               icon = "entities/tbmg_dot_tow_truck.png",

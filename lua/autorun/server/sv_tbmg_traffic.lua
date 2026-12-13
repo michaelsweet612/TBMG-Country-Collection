@@ -158,6 +158,7 @@ local function IsTrafficObstacleEnt(ent)
         or cls == "ent_tbmg_ambulance"
         or cls == "ent_tbmg_firetruck"
         or cls == "ent_tbmg_coroner_van"
+        or cls == "ent_tbmg_detective_car"
         or cls == "ent_mcpd_cruiser"
         or cls == "ent_mcpd_swat_van"
         or cls == "ent_mcpd_semi"
@@ -533,6 +534,7 @@ local DYN_BY_CLASS = {
     ent_tbmg_firetruck    = { L = 150, maxDeg = 36, latA = 230, accel = 330, brake = 600, rev = 190, grip = 6.6 },
     ent_tbmg_ambulance    = { L = 140, maxDeg = 38, latA = 250, accel = 420, brake = 700, rev = 220, grip = 7.2 },
     ent_tbmg_coroner_van  = { L = 134, maxDeg = 40, latA = 270, accel = 440, brake = 720, rev = 230, grip = 7.4 },
+    ent_tbmg_detective_car = { L = 118, maxDeg = 40, latA = 300, accel = 540, brake = 760, rev = 240, grip = 7.8 },
     ent_tbmg_van          = { L = 134, maxDeg = 40, latA = 270, accel = 450, brake = 720, rev = 230, grip = 7.4 },
     ent_mcpd_swat_van     = { L = 138, maxDeg = 38, latA = 260, accel = 410, brake = 700, rev = 220, grip = 7.2 },
     ent_mcpd_apc          = { L = 144, maxDeg = 36, latA = 240, accel = 360, brake = 640, rev = 200, grip = 6.8 },
@@ -800,7 +802,7 @@ end
 -- bodywork and the wheels sink into the road.
 local SPRUNG = {
     ent_mcpd_cruiser = true, ent_mcpd_suspect_car = true, ent_mcpd_swat_van = true,
-    ent_tbmg_ambulance = true, ent_tbmg_civilian_car = true, ent_tbmg_coroner_van = true,
+    ent_tbmg_ambulance = true, ent_tbmg_civilian_car = true, ent_tbmg_coroner_van = true, ent_tbmg_detective_car = true,
     ent_tbmg_firetruck = true, ent_tbmg_van = true, ent_tbmg_taxi = true,
     ent_tbmg_dot_truck = true,
 }
@@ -1343,6 +1345,8 @@ hook.Add("PlayerSpawnedVehicle", "TBMG_ConvertSpawnmenuVehicles", function(ply, 
         SpawnSimple("ent_tbmg_ambulance", "EMS Ambulance")
     elseif vType == "tbmg_veh_firetruck" then
         SpawnSimple("ent_tbmg_firetruck", "Fire Truck (Engine 01)")
+    elseif vType == "tbmg_veh_detective_car" then
+        SpawnSimple("ent_tbmg_detective_car", "Unmarked Detective Car")
     elseif vType == "tbmg_veh_coroner_van" then
         SpawnSimple("ent_tbmg_coroner_van", "The Coroner (MCPD Van)")
     elseif vType == "tbmg_veh_suspect_car" then

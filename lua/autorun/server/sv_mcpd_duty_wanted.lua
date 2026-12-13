@@ -379,7 +379,7 @@ hook.Add("Think", "MCPD_WantedNPCsFleeOnDutyPlayers", function()
 
     for _, npc in ipairs(ents.GetAll()) do
         if IsValid(npc) and npc:IsNPC() and npc:Health() > 0 then
-            if not npc.IsMCPDUnit and not npc.IsMCPDMilitary and not npc.MCPD_IsPrisonGuard and not npc.IsEMSParamedic and not npc.IsFirefighter and not npc.IsCoronerOfficer and not npc.MCPD_GoodSamaritan then
+            if not npc.IsMCPDUnit and not npc.IsMCPDMilitary and not npc.MCPD_IsPrisonGuard and not npc.IsEMSParamedic and not npc.IsFirefighter and not npc.IsCoronerOfficer and not npc.IsDetective and not npc.MCPD_GoodSamaritan then
                 local stars = npc:GetNWInt("MCPD_WantedStars", 0) or 0
                 local isWantedTarget = (stars >= 1) or npc.IsTBMGCriminal or npc.IsFleeingChaseSuspect or npc.IsSketchyGunDealer or npc.MCPD_RandomWantedSpawn
                 if isWantedTarget then

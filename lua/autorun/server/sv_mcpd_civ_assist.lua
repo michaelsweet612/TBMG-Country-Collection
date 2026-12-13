@@ -560,7 +560,7 @@ end
 local function FindOtherMCPDOfficer(pos, excludePly)
     local best, bestDist = nil, 3200
     for _, ent in ipairs(ents.GetAll()) do
-        if IsValid(ent) and ent ~= excludePly and ent:IsNPC() and ent:Health() > 0 and not ent.IsCoronerOfficer then
+        if IsValid(ent) and ent ~= excludePly and ent:IsNPC() and ent:Health() > 0 and not ent.IsCoronerOfficer and not ent.IsDetective then
             if ent.IsMCPDUnit and not IsValid(ent:GetEnemy()) then
                 local d = ent:GetPos():Distance(pos)
                 if d < bestDist then

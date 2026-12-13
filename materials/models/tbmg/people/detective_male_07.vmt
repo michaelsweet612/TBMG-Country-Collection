@@ -1,0 +1,5 @@
+"VertexLitGeneric"
+{
+	"$basetexture" "models/tbmg/people/detective_male_07"
+	"$halflambert" "1"
+}

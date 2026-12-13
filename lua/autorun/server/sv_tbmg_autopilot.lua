@@ -432,7 +432,7 @@ local function IsMovingTrafficEnt(hitEnt)
         or cls == "ent_tbmg_van"
         or cls == "ent_tbmg_ambulance"
         or cls == "ent_tbmg_firetruck"
-        or cls == "ent_tbmg_coroner_van"
+        or cls == "ent_tbmg_coroner_van" or cls == "ent_tbmg_detective_car"
         or cls == "ent_mcpd_cruiser"
         or cls == "ent_mcpd_swat_van"
         or cls == "ent_mcpd_semi"

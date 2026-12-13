@@ -150,6 +150,10 @@ function VB.Draw(ent, variant, opts)
     if opts.hasDriver and not ent:GetNWBool("TBMG_PlayerDriven", false) then
         local drv = EnsureDriver(ent, opts.driverModel)
         if IsValid(drv) then
+            if ent.TBMG_Dress and not drv.TBMG_Dressed then
+                drv.TBMG_Dressed = true
+                ent.TBMG_Dress(drv)
+            end
             if ent.TBMG_Uniform and drv.TBMG_Uniform ~= ent.TBMG_Uniform then
                 drv.TBMG_Uniform = ent.TBMG_Uniform
                 TBMG_GUARD.Dress(drv, ent.TBMG_Uniform)

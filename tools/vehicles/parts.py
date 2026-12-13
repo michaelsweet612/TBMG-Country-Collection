@@ -76,7 +76,7 @@ PLATES = {
     "crown_civ": ("187-7CST", False), "charger_civ": ("GMD-404", False), "suspect": ("RUN-4IT", False),
     "civilian": ("LOL-1337", False), "f150": ("TBMG-150", False), "rancher": ("YEE-HAW", False),
     "van": ("VAN-072", False), "armored_truck": ("PVT-4417", False), "armored_tbmg": ("BANK-01", False), "armored_blinks": ("BNK-118", False),
-    "armored_lumis": ("LMS-337", False), "taxi": ("TAXI-07", False), "semi_civ": ("TRK-018", False),
+    "armored_lumis": ("LMS-337", False), "taxi": ("TAXI-07", False), "detective_car": ("7KXR-214", False), "semi_civ": ("TRK-018", False),
     "trailer": ("TRL-018", False), "tanker": ("FUEL-09", False), "tanker_wreck": ("FUEL-09", False),
 }
 # where the number goes on each design, in pixels of the 1024 wide picture

@@ -299,7 +299,7 @@ function MCPD_POLICE.IsPolice(ent)
     if not IsValid(ent) then return false end
     if ent:IsPlayer() then return ent:GetNWBool("MCPD_PlayerOnDuty", false) end
     return ent:GetClass() == "npc_metropolice" or ent.IsMCPDUnit == true or ent.IsMCPDMilitary == true
-        or ent.MCPD_IsPrisonGuard == true or ent.IsCoronerOfficer == true
+        or ent.MCPD_IsPrisonGuard == true or ent.IsCoronerOfficer == true or ent.IsDetective == true
 end
 
 local function GetWantedState(ent)
@@ -2110,7 +2110,7 @@ local MCPD_PoliceForceGraceUntil = 0
 local function IsAnyPoliceOfficer(ent)
     if not IsValid(ent) then return false end
     if ActiveMCPD[ent] or ent.IsMCPDUnit or ent:GetNWBool("IsMCPDUnit", false) then return true end
-    if ent.MCPD_IsPrisonGuard or ent.IsMCPDMilitary or ActiveMilitarySoldiers[ent] or ent.IsCoronerOfficer then return true end
+    if ent.MCPD_IsPrisonGuard or ent.IsMCPDMilitary or ActiveMilitarySoldiers[ent] or ent.IsCoronerOfficer or ent.IsDetective then return true end
     return false          -- a normal HL2 metrocop is not MCPD: the mod leaves them alone
 end
 
@@ -6785,7 +6785,7 @@ end
 function MCPD_POLICE.UpdateOfficerPersonalSpace(npc, state, now, npcPos)
     if state.isAreaGuard or state.isParking or state.playingAnim or state.batonBeatdown
        or state.standoffLocked or state.nonLethalLocked then return end
-    if npc.TBMG_InvestigatingBody or npc.IsCoronerOfficer then return end
+    if npc.TBMG_InvestigatingBody or npc.IsCoronerOfficer or npc.IsDetective then return end
     if state.creatureSearchPos and now < (state.creatureSearchUntil or 0) then return end
     if IsValid(npc:GetEnemy()) or (npc.IsMoving and npc:IsMoving()) then
         state.personalSpaceSince = nil

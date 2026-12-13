@@ -411,6 +411,7 @@ TBMG_SAVED_CONVARS = {
     tbmg_ems_enabled              = true,
     tbmg_ems_revive_chance        = true,
     tbmg_coroner_enabled          = true,
+    tbmg_detective_enabled        = true,
     tbmg_coroner_max_vans         = true,
     tbmg_fire_dispatch_enabled    = true,
     tbmg_ems_max_ambulances       = true,

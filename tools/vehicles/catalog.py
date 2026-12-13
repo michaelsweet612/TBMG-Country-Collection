@@ -41,5 +41,6 @@ VEHICLES = {
     "heavy_wrecker": heavywrecker,
     "dot_truck": lambda: pickup("dot_truck", dot=True),
     "taxi": lambda: crown("taxi", police=False, taxi=True, skins=[(245, 186, 14)]),
+    "detective_car": lambda: crown("detective_car", police=False, detective=True),
 }
 EXTRAS = {"dot_board": dot_board, "stretcher": stretcher, "stretcher_low": lambda: stretcher(True), "heart_monitor": heart_monitor, "amb_door_l": lambda: amb_door(-1), "amb_door_r": lambda: amb_door(1), "steer": steering_model}

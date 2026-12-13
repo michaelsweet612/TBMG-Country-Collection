@@ -322,7 +322,7 @@ local function IsMCPDOfficerVictim(ent)
         return true
     end
     if ent:IsNPC() then
-        if ent.IsMCPDUnit or ent.IsMCPDMilitary or ent.MCPD_IsPrisonGuard or ent.IsCoronerOfficer then
+        if ent.IsMCPDUnit or ent.IsMCPDMilitary or ent.MCPD_IsPrisonGuard or ent.IsCoronerOfficer or ent.IsDetective then
             return true
         end
     end
@@ -353,7 +353,7 @@ end
 
 local function IsInnocentCivilianVictim(ent, attackerPly)
     if not IsValid(ent) or not ent:IsNPC() then return false end
-    if ent.IsMCPDUnit or ent.IsMCPDMilitary or ent.MCPD_IsPrisonGuard or ent.IsCoronerOfficer then return false end
+    if ent.IsMCPDUnit or ent.IsMCPDMilitary or ent.MCPD_IsPrisonGuard or ent.IsCoronerOfficer or ent.IsDetective then return false end
 
     -- Medics / EMS Paramedics & Firefighters are ALWAYS protected under ROE (unless explicitly hostile)
     if IsProtectedMedicalOrFireVictim(ent) then
@@ -985,7 +985,7 @@ function MCPD_POLICE.CmdReportSuspect(ply)
 
     local function IsReportableSuspect(ent)
         if not IsValid(ent) or not ent:IsNPC() or ent:Health() <= 0 then return false end
-        if ent.IsMCPDUnit or ent.IsMCPDMilitary or ent.MCPD_IsPrisonGuard or ent.IsEMSParamedic or ent.IsFirefighter or ent.IsCoronerOfficer then
+        if ent.IsMCPDUnit or ent.IsMCPDMilitary or ent.MCPD_IsPrisonGuard or ent.IsEMSParamedic or ent.IsFirefighter or ent.IsCoronerOfficer or ent.IsDetective then
             return false
         end
         return true
@@ -1078,7 +1078,7 @@ function MCPD_POLICE.CmdCheckRecords(ply)
 
     local function IsCheckableNPC(ent)
         if not IsValid(ent) or not ent:IsNPC() or ent:Health() <= 0 then return false end
-        if ent.IsMCPDUnit or ent.IsMCPDMilitary or ent.MCPD_IsPrisonGuard or ent.IsEMSParamedic or ent.IsFirefighter or ent.IsCoronerOfficer then
+        if ent.IsMCPDUnit or ent.IsMCPDMilitary or ent.MCPD_IsPrisonGuard or ent.IsEMSParamedic or ent.IsFirefighter or ent.IsCoronerOfficer or ent.IsDetective then
             return false
         end
         return true
@@ -1206,7 +1206,7 @@ local function FlagAttackerForOfficerAssault(attacker, victimPly, isKill)
             MCPD_POLICE.AlertNearbyForce(attacker, 3400)
         end
     elseif attacker:IsNPC() then
-        if attacker.IsMCPDUnit or attacker.IsMCPDMilitary or attacker.MCPD_IsPrisonGuard or attacker.IsCoronerOfficer then return end
+        if attacker.IsMCPDUnit or attacker.IsMCPDMilitary or attacker.MCPD_IsPrisonGuard or attacker.IsCoronerOfficer or attacker.IsDetective then return end
         local curStars = attacker:GetNWInt("MCPD_WantedStars", 0) or 0
         local targetStars = isKill and math.max(curStars, 4) or math.max(curStars, 3)
         if targetStars > curStars then
