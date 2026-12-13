@@ -229,14 +229,6 @@ def ambulance():
     for s in (1, -1):
         lamps(m, [(s*40, y0-1.0, 31.5)], (5, 0.8, 3.0), LAMP_R)
     # ---- patient compartment
-    m.box((-11, -66, fz+13), (11, 34, 1.4), chrome, bevel=0.8)                       # stretcher
-    m.box((-11, -66, fz+16.6), (10, 33, 2.4), C((230, 232, 236)), bevel=1.8)
-    m.box((-11, -40, fz+20.4), (8, 7, 1.8), C((200, 40, 44)), bevel=1.4)
-    for x in (-20, -2):
-        for y in (-94, -38):
-            m.cyl((x, y, fz), (x, y, fz+12), 0.9, chrome)
-    for y in (-78, -56):
-        m.tube([(-21.4, y, fz+19.4), (-1, y, fz+19.4)], 0.9, C((30, 30, 34)))
     m.box((34, -62, fz+8), (11, 38, 8), C((40, 74, 140)), bevel=2.4)                 # squad bench
     m.box((44, -62, fz+26), (2, 38, 10), C((40, 74, 140)), bevel=1.6)
     m.box((-40.2, -52, fz+46), (6, 44, 14), C((238, 240, 244)), bevel=1.0)           # cabinets
@@ -292,14 +284,46 @@ def amb_door(side):
     m = v.m
     w, h = AMB["open_hw"], AMB["open_z"]-AMB["floor"]
     cx = -side*w/2
-    m.box((cx, -0.2, h/2), (w/2-0.25, 1.1, h/2-0.2), v.paint, bevel=0.5)
-    m.box((cx, -1.45, h-17), (w/2-7, 0.2, 10), C(GLASS_DARK), bevel=0.3)
-    m.box((cx, 1.0, h-17), (w/2-7, 0.2, 10), C(GLASS_DARK), bevel=0.3)
+    wx, z0, z1 = w/2-7, h-27, h-7                                    # the window
+    m.box((cx, -0.2, z0/2), (w/2-0.25, 1.1, z0/2-0.1), v.paint, bevel=0.5)
+    m.box((cx, -0.2, (z1+h-0.2)/2), (w/2-0.25, 1.1, (h-0.2-z1)/2), v.paint, bevel=0.5)
+    for k in (1, -1):
+        m.box((cx+k*(w/2-0.25+wx)/2, -0.2, (z0+z1)/2), ((w/2-0.25-wx)/2, 1.1, (z1-z0)/2), v.paint, bevel=0.4)
+    m.quad((cx-wx, -0.2, z0), (cx+wx, -0.2, z0), (cx+wx, -0.2, z1), (cx-wx, -0.2, z1), GLASS)
+    for y in (-1.45, 1.0):
+        m.tube([(cx-wx, y, z0), (cx+wx, y, z0), (cx+wx, y, z1), (cx-wx, y, z1)], 0.6, C(BLACK), 6, closed=True)
     m.box((cx, -1.45, 6), (w/2-1, 0.2, 3.0), C(RED))
     flat_decal(m, v.atlas.add("star", star_of_life()), (cx, -1.75, h-42), 17, "back")
     m.box((-side*(w-4.5), -2.0, 26), (0.9, 0.7, 4.6), C(CHROME, shiny=True), bevel=0.4)
     for zz in (10, h-10):
         m.cyl((-side*0.8, -1.2, zz-4), (-side*0.8, -1.2, zz+4), 1.1, C(CHROME, shiny=True))
+    return v
+
+
+# ---------------------------------------------------------------- the EMS stretcher
+def stretcher(low=False):
+    """Origin on the floor under the middle, head at +Y. Mattress top: 31 up, 10 folded."""
+    v = Vehicle("stretcher_low" if low else "stretcher", [(232, 234, 238)])
+    m = v.m
+    chrome, black = C(CHROME, shiny=True), C((24, 25, 30))
+    top = 10.0 if low else 31.0
+    deck = top - 3.0
+    for s in (1, -1):
+        m.tube([(s*11, -37, deck-1), (s*11, 37, deck-1)], 1.0, chrome, 8)              # frame
+        m.tube([(s*12.4, -30, deck+1.5), (s*12.4, -26, deck+4.5), (s*12.4, 16, deck+4.5), (s*12.4, 20, deck+1.5)], 0.6, chrome, 6)
+        for y in (-32, 32):
+            m.cyl((s*8.6, y, 2.4), (s*11.4, y, 2.4), 2.4, black, n=12)                 # wheels
+            if not low:
+                m.tube([(s*10, y, 3.5), (s*10, y*0.55, deck-2)], 0.9, chrome, 8)       # legs
+                m.tube([(s*10, y*0.55, 3.5), (s*10, y, deck-2)], 0.7, chrome, 6)
+            else:
+                m.tube([(s*10, y, 3.0), (s*10, y*0.55, deck-1.5)], 0.9, chrome, 8)
+    for y in (-37, 37):
+        m.tube([(-11, y, deck-1), (11, y, deck-1)], 1.0, chrome, 8)
+    m.box((0, 0, deck+0.2), (10.6, 36, 0.7), black, bevel=0.3)
+    m.box((0, 0, top-1.2), (10, 35.5, 1.4), C((232, 234, 238)), bevel=1.2)             # mattress
+    m.box((0, 29, top+0.9), (7.5, 6, 1.0), C((250, 250, 252)), bevel=0.9)              # pillow
+    m.box((0, -36.6, top-1.2), (10.4, 0.8, 2.2), C((200, 40, 44)), bevel=0.4)
     return v
 
 
@@ -396,59 +420,221 @@ def firetruck():
 
 
 # ---------------------------------------------------------------- DOT heavy wrecker (tows the big rigs)
+# Built to the reference photo: a red long-hood conventional with a sleeper and a heavy
+# integrated wrecker body.  Brand names are made up (Petersbuilt cab, Jerry-Dan body).
+WRECK_RED = (204, 20, 26)
+
+def side_text(m, rect, x, c, width, tilt=0.0):
+    """Lettering on both flat sides at |x|, optionally leaning with a part (tilt: rise per unit toward the tail)."""
+    u0, v0, u1, v1, asp = rect
+    h = width/asp
+    for s in (1, -1):
+        def P(a, b):
+            y = c[0] + s*(a-0.5)*width
+            return (s*x, y, c[1] + (c[0]-y)*tilt + (0.5-b)*h)
+        m.new_group()
+        m.quad(P(0, 0), P(1, 0), P(1, 1), P(0, 1), ("decal", (0, 0)), [(u0, v0), (u1, v0), (u1, v1), (u0, v1)])
+
+
 def heavywrecker():
-    v = Vehicle("heavy_wrecker", [(244, 140, 18)])
+    v = Vehicle("heavy_wrecker", [WRECK_RED])
     m = v.m
-    b = big_cab(v)
+    red = v.paint
     black, chrome, steel = C((18, 19, 22)), C(CHROME, shiny=True), C(STEEL, shiny=True)
-    y0 = -150.0
+    dred, white = C((150, 12, 18)), C((236, 240, 246), glow=True)
+    plate_floor = C((168, 172, 180), shiny=True)
+    silver_txt = (236, 238, 244)
+
+    # ---- frame
     for s in (1, -1):
-        m.box((s*20, (y0+10)/2, 32), (3.6, (10-y0)/2, 6.0), black)                      # frame rails
-        m.box((s*38, -38, 49), (10, 42, 19), v.paint, bevel=2.0)                        # equipment lockers
-        for yy in (-62, -38, -14):
-            m.box((s*48.4, yy, 50), (0.4, 10.5, 14), steel, bevel=0.3)
-            m.box((s*49.0, yy, 58), (0.3, 4.0, 0.8), black, bevel=0.2)
-        m.box((s*44, -112, 45), (8, 31, 1.6), black, bevel=0.8)                         # tandem fenders
-        m.box((s*44, -145, 30), (6, 3.0, 12), v.paint, bevel=1.0)
-        m.box((s*48, -76, 28), (3.0, 4.0, 18), steel, bevel=0.8)                        # outriggers
-        m.box((s*50, -76, 9), (6, 6, 1.6), black, bevel=0.6)
-        lamps(m, [(s*40, y0-3.4, 33)], (6, 0.8, 3.0), LAMP_R)
-        box_decal(m, v.txt("dot", ["TBMG DOT"], (18, 19, 22), "black", size=100), s, 49.0, -38, 44, 10, maxw=78)
-        box_decal(m, v.txt("heavy", ["HEAVY RECOVERY"], (18, 19, 22), "black", size=90), s, 49.0, -38, 35, 5.0, maxw=78)
-        b.decal(v.txt("dot", ["TBMG DOT"], (18, 19, 22), "black", size=100), 32, 52, 6.0, sides=(s,))
-    m.box((0, -100, 40), (38, 52, 2.4), C((88, 90, 98), shiny=True), bevel=0.6)         # deck
-    m.box((0, -40, 70), (30, 16, 3.0), black, bevel=1.0)                                # boom turntable
-    m.cyl((0, -40, 72), (0, -40, 84), 12, steel, n=20)
-    for s in (1, -1):                                                                   # twin recovery booms
-        m.tube([(s*11, -40, 82), (s*13, -150, 128)], 4.4, v.paint, 8)
-        m.tube([(s*13, -138, 123), (s*15, -176, 138)], 2.8, steel, 8)
-        m.tube([(s*11, -68, 46), (s*12, -92, 103)], 2.2, chrome, 8)                     # lift rams
-        m.tube([(s*15, -176, 138), (s*15, -176, 78)], 0.45, black, 5)                   # winch cable and hook
-        m.tube([(s*15, -176, 78), (s*15, -180, 72), (s*15, -176, 68), (s*15, -172, 73)], 1.0, chrome, 6)
-        m.cyl((s*8, -22, 76), (s*20, -22, 76), 6.0, steel, n=16)                        # winch drums
-    m.tube([(-13, -150, 128), (13, -150, 128)], 2.4, v.paint, 8)
-    m.tube([(-12, -96, 104), (12, -96, 104)], 1.8, v.paint, 8)
-    m.box((0, -158, 16), (8, 16, 3.0), black, bevel=0.8)                                # underlift arm
-    m.box((0, -173, 16), (40, 3.2, 2.8), steel, bevel=0.8)
+        m.box((s*20, 10, 30), (3.4, 140, 6.0), black)
+
+    # ---- wrecker body: deck box over the tandem, lockers down to the rails between the arches
+    y0, y1, hw = -138.0, 26.0, 48.0
+    m.box((0, (y0+y1)/2, 62), (hw, (y1-y0)/2, 16), red, bevel=2.0)
+    m.box((0, (-44+y1)/2, 37), (hw, (y1+44)/2, 9.6), red, bevel=1.0)
+    arches = (-112.0, -68.0)
+    R = 24.0
+    t0 = math.asin(8.0/R)
     for s in (1, -1):
-        m.box((s*36, -179, 19), (3.0, 4.0, 6.0), black, bevel=0.8)
-    m.tube([(0, -146, 34), (0, -154, 18)], 3.0, chrome, 8)
-    m.box((0, y0-1.6, 33), (48, 1.6, 6.0), black, bevel=0.8)
-    for i in range(-5, 6, 2):
-        m.box((i*8.6, y0-3.4, 33), (2.6, 0.3, 5.6), C((250, 196, 40)), roll=32)
-    plate(v, y0-3.6, 45, "back", "DOT-HVY")
-    plate(v, 120.0, 27, "front", "DOT-HVY")
-    for yy, fr, dual in ((72, True, False), (-90, False, True), (-134, False, True)):
-        v.wheel(38.4 if fr else 43.6, yy, 20.5, 20.5, 5.4, "steel", fr, dual)
-    v.lights(52, b.top_z(52, 0)+2.2, 32, AMBER_LAMP, AMBER_LAMP)
-    v.head = [(31, 113, 42), (-31, 113, 42)]
-    v.tail = [(40, y0-4, 33), (-40, y0-4, 33)]
-    v.turnf = [(38, 113, 34.6), (-38, 113, 34.6)]
-    v.turnr = [(46, y0-2, 40), (-46, y0-2, 40)]
-    v.rev = [(24, y0-4, 33), (-24, y0-4, 33)]
-    v.phys.append(taper_hull(8, 110, 20, 57, 44, 43))
-    v.phys.append(taper_hull(8, 86, 56, 96, 43, 39, 10, 62))
-    v.phys.append(taper_hull(y0, 4, 24, 68, 48, 48))
+        x = s*(hw-0.3)
+        for wc in arches:
+            m.box((s*23, wc, 40), (0.8, 23, 6), C((12, 12, 14)))                           # dark wheel well
+            pts = [(wc + R*math.cos(t), 21 + R*math.sin(t)) for t in np.linspace(t0, math.pi-t0, 16)]
+            m.new_group()
+            for (ya, za), (yb, zb) in zip(pts, pts[1:]):                                   # body side round the arch
+                m.quad((x, ya, za), (x, yb, zb), (x, yb, 47), (x, ya, 47), red)
+            m.tube([(s*(hw+0.6), y, z) for y, z in pts], 1.3, chrome, 8)                   # chrome fender trim
+        for ya, yb in ((y0, -134.8), (-89.2, -90.8), (-45.2, -43)):                        # body between the arches
+            ya, yb = min(ya, yb), max(ya, yb)
+            m.quad((x, ya, 29), (x, yb, 29), (x, yb, 47), (x, ya, 47), red)
+
+        # roll-up doors in chrome frames
+        for ya, yb, z0, z1 in ((-133, -92, 52, 69), (-89, -49, 52, 69), (-43, -14, 31, 73), (-10, 5, 31, 73), (8, 24, 31, 73)):
+            m.box((s*(hw+0.2), (ya+yb)/2, (z0+z1)/2), (0.3, (yb-ya)/2, (z1-z0)/2), red, bevel=0.2)
+            for k in range(1, int((z1-z0)/3.0)):
+                m.tube([(s*(hw+0.55), ya+0.8, z0+k*3.0), (s*(hw+0.55), yb-0.8, z0+k*3.0)], 0.22, dred, 4)
+            m.tube([(s*(hw+0.8), ya, z0), (s*(hw+0.8), yb, z0), (s*(hw+0.8), yb, z1), (s*(hw+0.8), ya, z1)],
+                   0.55, chrome, 6, closed=True)
+            m.tube([(s*(hw+1.3), ya+1.5, z0+3), (s*(hw+1.3), yb-1.5, z0+3)], 0.7, chrome, 6)   # latch rod
+            for yy in (ya+4, (ya+yb)/2, yb-4):
+                m.box((s*(hw+1.2), yy, z0+3), (0.6, 0.9, 1.5), black, bevel=0.3)
+        m.box((s*(hw+0.4), (-43+y1)/2, 28.6), (0.6, (y1+43)/2, 1.8), chrome, bevel=0.6)        # chrome sill
+        for yy in (-130, -112, -94, -50, -36, -20, -4, 12):                                   # oval marker lamps
+            m.cyl((s*(hw-0.2), float(yy), 75.6), (s*(hw+0.9), float(yy), 75.6), 1.5, chrome, n=12)
+            m.cyl((s*(hw+0.9), float(yy), 75.6), (s*(hw+1.1), float(yy), 75.6), 0.9, white, n=10)
+        for yy in (-90, -46):
+            m.box((s*(hw+0.5), yy, 49.6), (0.5, 2.6, 1.3), white, bevel=0.5)
+        m.box((s*42, y0-2.6, 25), (6.4, 0.7, 11), black, bevel=0.4)                          # mud flaps
+        flat_decal(m, v.txt("flap", ["JERRY-DAN"], (220, 30, 34), "serif", size=80), (s*42, y0-3.45, 22), 11.6, "back")
+
+    side_text(m, v.txt("jd", ["JERRY-DAN"], silver_txt, "serif", size=100), hw+0.95, (-70, 73.6), 25)
+    m.box((0, -54, 78.6), (hw-3, 66, 0.7), plate_floor, bevel=0.3)                            # diamond plate deck
+
+    # ---- tail: body end with lamp strips
+    for s in (1, -1):
+        m.box((s*44, y0-0.6, 52), (3.6, 0.8, 22), chrome, bevel=0.6)
+        for zz in (68, 60):
+            m.box((s*44, y0-1.6, zz), (2.0, 0.6, 3.0), C(LAMP_R, glow=True), bevel=0.6)
+        for zz in (50, 42):
+            m.box((s*44, y0-1.6, zz), (2.0, 0.6, 3.0), white if zz == 42 else C(LAMP_A, glow=True), bevel=0.6)
+
+    # ---- rear recovery unit: black spade legs, red crossbar, underlift with forks
+    for s in (1, -1):
+        m.box((s*31, -147, 48), (6.5, 7.5, 32), black, bevel=1.2)
+        m.box((s*31, -152, 12), (7.5, 9, 4.5), black, bevel=1.0)
+        m.tube([(s*31, -155, 60), (s*31, -156.5, 52), (s*31, -155, 46)], 2.0, red, 8)        # D rings
+        m.tube([(s*16, -146, 34), (s*16, -160, 17)], 2.6, black, 8)
+    m.box((0, -147, 83), (47, 3.6, 3.6), red, bevel=1.0)
+    for s in (1, -1):
+        m.box((s*51, -147, 83), (4.0, 2.6, 2.6), red, bevel=0.6)
+        m.cyl((s*40, -151.2, 83), (s*40, -149.6, 83), 2.2, chrome, n=12)
+    m.box((0, -161, 17), (9, 17, 4.0), black, bevel=1.0)                                     # underlift boom
+    m.box((0, -177, 17), (40, 3.4, 3.2), black, bevel=0.8)                                   # crossbar
+    for s in (1, -1):
+        m.box((s*34, -180, 20), (4.0, 4.0, 6.5), red, bevel=0.8)                             # forks
+        m.box((s*34, -186, 14.6), (4.0, 3.4, 1.4), red, bevel=0.5)
+    m.box((0, -139.5, 30), (30, 2.0, 7.0), black, bevel=0.8)
+
+    # ---- the boom
+    def beam(pts, w, mat):
+        m.prism(pts, -w, w, mat)
+    beam([(-12, 79), (-12, 98), (-40, 100), (-40, 79)], 16, black)                            # pedestal
+    beam([(-16, 82), (-18, 100), (-140, 136), (-152, 120), (-56, 80)], 10, black)             # main boom
+    side_text(m, v.txt("jdb", ["JERRY-DAN"], (244, 246, 250), "serif", size=130), 10.3, (-116, 116.5), 42, tilt=0.31)
+    for s in (1, -1):                                                                         # lift cylinders
+        m.tube([(s*13.5, -100, 79), (s*13.5, -86, 91)], 3.6, red, 10)
+        m.tube([(s*13.5, -86, 91), (s*13.5, -74, 101)], 2.0, chrome, 10)
+        m.cyl((s*10.5, -74, 101), (s*16, -74, 101), 2.4, black, n=10)
+    beam([(-138, 122), (-139, 140), (-160, 146), (-166, 130), (-154, 120)], 13, red)          # boom head
+    for s, col in ((1, (30, 120, 225)), (-1, (28, 140, 70))):                                 # blue and green blocks
+        sheave = C(col)
+        m.cyl((s*5, -164, 141), (s*11, -164, 141), 6.0, black, n=18)
+        m.cyl((s*11, -164, 141), (s*12, -164, 141), 1.8, chrome, n=10)
+        m.box((s*8, -167, 131), (2.8, 3.0, 9), sheave, bevel=1.0)
+        for k in range(9):                                                                    # chain
+            z = 120 - k*4.8
+            ring = [(s*8 + (1.6*math.cos(t) if k % 2 else 0), -167 + (0 if k % 2 else 1.6*math.cos(t)), z + 2.6*math.sin(t))
+                    for t in np.linspace(0, 2*math.pi, 9)[:-1]]
+            m.tube(ring, 0.6, sheave, 5, closed=True)
+        m.tube([(s*8, -167, 76), (s*8, -167, 71), (s*8, -170, 68), (s*8, -172.5, 71.5), (s*8, -171.5, 74)], 1.2, sheave, 8)
+        # winches and cable
+        m.cyl((s*3, -34, 108), (s*17, -34, 108), 6.0, C((120, 96, 62)), n=18)                 # wound drum
+        for x in (3, 17):
+            m.cyl((s*x, -34, 108), (s*(x+1.6), -34, 108), 8.6, red, n=18)
+        m.cyl((s*18.6, -34, 108), (s*23, -34, 108), 5.0, red, n=12)
+        m.box((s*10, -34, 100.5), (9, 5, 2.4), black, bevel=0.6)
+        m.tube([(s*8, -36, 114), (s*8, -150, 147), (s*8, -164, 147.2), (s*8, -169, 137)], 0.5, C((150, 132, 96)), 5)
+
+    # ---- light tree behind the sleeper
+    for s in (1, -1):
+        m.prism([(14, 79), (30, 79), (26, 124), (20, 124)], s*34, s*38.5, red)
+        m.prism([(16, 98), (32, 98), (27.5, 122), (22, 122)], s*38.5, s*39.4, chrome)
+    side_text(m, v.txt("jd2", ["JERRY-DAN"], (190, 22, 28), "serif", size=80), 39.7, (24, 102), 14)
+    m.box((0, 23, 126), (40, 5.0, 2.4), red, bevel=1.0)
+
+    # ---- sleeper
+    m.box((0, 45, 82), (44, 15, 42), red, bevel=4.0)
+    for s in (1, -1):
+        m.box((s*44.2, 43, 100), (0.3, 7.5, 9), C(GLASS_DARK), bevel=0.3)
+        m.tube([(s*44.6, 34, 44), (s*44.6, 50, 44), (s*44.6, 50, 70), (s*44.6, 34, 70)], 0.45, chrome, 5, closed=True)
+        m.box((s*44.8, 37, 57), (0.5, 1.4, 1.4), chrome, bevel=0.4)
+
+    # ---- day cab, hood, fenders
+    cab = Body(m, red, 60, 98, w=[(60, 43), (88, 43), (98, 40)], zb=38, zs=[(60, 82), (98, 81)], zm=62,
+               crown=1.0, wt=1.6,
+               gh=dict(rb=59.6, rt=62, ft=82, fb=98.5, zr=117, wr=39, solid_rear=True,
+                       windows=[[(93.5, 84), (83, 108), (68, 109), (68, 84)]])).build()
+    interior(m, 90, 82, 40, 68, rear=False, floor=54)
+    steering(v, -18, 86, 76)
+    v.seat = (-18, 68, 58)
+    seams(cab, [(96, 80), (65, 112)])
+    handles(cab, [70], 76, CHROME)
+    hood = Body(m, red, 96, 156, w=[(96, 33), (124, 29), (146, 25), (156, 23)], zb=36,
+                zs=[(96, 83), (122, 80), (144, 75), (156, 68)], zm=60, crown=3.0, wt=3.5).build()
+    brand = v.txt("pb", ["Petersbuilt"], (240, 242, 248), "serif", size=80)
+    for s in (1, -1):
+        x = hood.side_x(112, 68) + 0.5
+        m.box((s*x, 112, 68), (0.4, 9, 5.5), black, bevel=0.3)                                # hood side vent
+        for k in range(-3, 4):
+            m.tube([(s*(x+0.5), 112+k*2.4-1.5, 63.5), (s*(x+0.5), 112+k*2.4+1.5, 72.5)], 0.35, steel, 4)
+        xb = hood.side_x(112, 76.5) + 0.3
+        m.box((s*xb, 112, 76.5), (0.35, 6.4, 2.4), C((180, 16, 22), shiny=True), bevel=1.6)    # badge
+        flat_decal(m, brand, (s*(xb+0.6), 112, 76.5), 11, "right" if s > 0 else "left")
+    grille(m, 156.6, 54, 17, 15, frame=CHROME, bars=13, depth=1.6, vertical=True)
+    m.box((0, 157.6, 71.5), (6.5, 0.6, 2.4), C((180, 16, 22), shiny=True), bevel=1.4)
+    flat_decal(m, brand, (0, 158.5, 71.5), 11, "front")
+    for s in (1, -1):   # separate bulbous front fenders
+        arc = [(128+27*math.cos(t), 21+27*math.sin(t)) for t in np.linspace(0.22, math.pi-0.22, 14)]
+        m.new_group()
+        for (ya, za), (yb, zb) in zip(arc, arc[1:]):
+            m.quad((s*24, ya, za+3), (s*49, ya, za+1), (s*49, yb, zb+1), (s*24, yb, zb+3), red)
+            m.quad((s*49, ya, za+1), (s*49, ya, za-5), (s*49, yb, zb-5), (s*49, yb, zb+1), red)
+        m.tube([(s*49.5, y, z-4.4) for y, z in arc], 1.0, chrome, 6)
+        m.box((s*38, 154.6, 45), (9.5, 4.0, 5.0), red, bevel=2.4)
+        m.box((s*38, 159, 45.4), (6.4, 0.8, 3.0), black, bevel=1.0)
+        lamps(m, [(s*35.5, 159.6, 45.4)], (2.8, 0.6, 2.2), LAMP_W, False)
+        lamps(m, [(s*41.8, 159.6, 45.4)], (2.4, 0.6, 2.2), LAMP_W, False)
+        lamps(m, [(s*47.6, 156.4, 45)], (1.4, 1.2, 2.4), LAMP_A, False)
+        # big mirrors
+        m.tube([(s*40, 96, 108), (s*54, 100, 110), (s*55, 100, 90), (s*41, 96, 86)], 0.9, chrome, 6)
+        m.box((s*55, 99.4, 99), (2.8, 2.4, 11), red, bevel=1.4)
+        m.box((s*55, 96.8, 99), (2.3, 0.3, 10), C(SILVER, shiny=True))
+        # tall chrome stacks between cab and sleeper
+        m.cyl((s*48.6, 60, 34), (s*48.6, 60, 146), 4.0, chrome, n=16)
+        m.cyl((s*48.6, 60, 96), (s*48.6, 60, 140), 4.6, chrome, n=16)
+        m.tube([(s*48.6, 60, 144), (s*48.6, 58.8, 151), (s*48.6, 55.6, 156)], 3.8, chrome, 12)
+        m.tube([(s*49.8, 66, 62), (s*50.6, 66, 100)], 0.7, chrome, 6)                         # grab rail
+        for zz in (62, 100):
+            m.tube([(s*43, 66, zz), (s*49.8 if zz == 62 else s*50.6, 66, zz)], 0.7, chrome, 6)
+        # polished fuel tank and diamond plate step box
+        m.cyl((s*37, 46, 27), (s*37, 80, 27), 12.0, chrome, n=20)
+        for y in (52, 73):
+            m.cyl((s*37, y, 27), (s*37, y+1.6, 27), 12.4, black, n=20)
+        m.box((s*42, 90.5, 31), (7, 9.5, 11), plate_floor, bevel=1.0)
+        for zz in (26, 37):
+            m.box((s*49.3, 90.5, zz), (0.5, 9, 0.8), black, bevel=0.3)
+        antenna(m, s*41, 52, 120, 46)
+        for x in (10, 24, 36):
+            m.box((s*x, 82.5, 118.6), (1.8, 1.8, 1.0), C(LAMP_A, glow=True), bevel=0.7)
+    bumper(m, 163, 29, 50, 7.0, 4.6, chrome)
+    m.box((0, 167.8, 27), (16, 0.6, 3.0), black, bevel=0.5)
+
+    plate(v, y0-3.8, 34, "back", "DOT-HVY")
+    plate(v, 168.6, 33, "front", "DOT-HVY")
+    for yy, fr, dual in ((128, True, False), (-68, False, True), (-112, False, True)):
+        v.wheel(41.5 if fr else 43.8, yy, 21, 21, 5.8, "alum", fr, dual)
+    v.lights(23, 130, 34, AMBER_LAMP, AMBER_LAMP)
+    v.head = [(38.6, 161, 45.4), (-38.6, 161, 45.4)]
+    v.tail = [(44, y0-3, 64), (-44, y0-3, 64)]
+    v.turnf = [(47.6, 158.4, 45), (-47.6, 158.4, 45)]
+    v.turnr = [(44, y0-3, 50), (-44, y0-3, 50)]
+    v.rev = [(44, y0-3, 42), (-44, y0-3, 42)]
+    v.extra["stacks"] = [(48.6, 55, 158), (-48.6, 55, 158)]
+    v.phys.append(taper_hull(96, 166, 20, 80, 46, 30))
+    v.phys.append(taper_hull(30, 100, 26, 118, 45, 40))
+    v.phys.append(taper_hull(y0, 26, 27, 78, 48, 48))
+    v.phys.append(taper_hull(-182, y0, 14, 40, 40, 34))
     return v
 
 
@@ -877,4 +1063,171 @@ def towtruck():
     v.phys.append(taper_hull(4, 106, 16, 51, 40, 38))
     v.phys.append(taper_hull(5, 60, 50, 86, 39, 36, 7, 32))
     v.phys.append(taper_hull(y0, y1, 22, top, 45, 45))
+    return v
+
+
+# ---------------------------------------------------------------- the two small rollback flatbeds
+# Built to the reference photos.  Brand names are made up: "Intercontinental" trucks,
+# "Centennial" and "Jerry-Dan" beds.  Both load a car exactly like the first tow truck.
+RB_TOP = 48.0      # sv_tbmg_dot.lua: BED_HEIGHT
+
+
+def brand_diamond(m, y, z, r):
+    """The maker's mark: an orange diamond in a chrome frame."""
+    m.box((0, y, z), (r, 0.5, r), C(CHROME, shiny=True), roll=45)
+    m.box((0, y+0.5, z), (r*0.72, 0.4, r*0.72), C((228, 96, 24), shiny=True), roll=45)
+
+
+def rollback(key):
+    mv = key == "flatbed_mv"
+    v = Vehicle(key, [(244, 246, 250) if mv else (184, 190, 200)])
+    m = v.m
+    paint = v.paint
+    black, chrome, steel = C((18, 19, 22)), C(CHROME, shiny=True), C(STEEL, shiny=True)
+    grey = C((92, 96, 104), shiny=True)
+    bright = chrome if mv else grey          # the white truck wears chrome, the silver one grey plastic
+
+    # ---- day cab
+    cab = Body(m, paint, 4, 56, w=[(4, 42), (42, 43), (56, 40)], zb=30, zs=[(4, 70), (56, 68)], zm=50,
+               crown=1.2, wt=1.6,
+               gh=dict(rb=3.6, rt=6, ft=36, fb=56.5, zr=104, wr=36, solid_rear=True,
+                       windows=[[(51, 72), (39, 97), (17, 98), (17, 72)]])).build()
+    interior(m, 46, 68, 40, 22, rear=False, floor=40)
+    steering(v, -17, 40, 63)
+    v.seat = (-17, 22, 45)
+    seams(cab, [(53, 66), (12, 99)])
+    handles(cab, [18], 62, CHROME if mv else BLACK)
+
+    # ---- hood and front fenders
+    if mv:
+        hood = Body(m, paint, 54, 112, w=[(54, 31), (80, 28), (100, 25), (112, 22)], zb=34,
+                    zs=[(54, 70), (84, 66), (104, 62), (112, 57)], zm=52, crown=4.0, wt=4.0).build()
+        for s in (1, -1):
+            arc = [(86+27*math.cos(t), 20+27*math.sin(t)) for t in np.linspace(0.12, math.pi-0.12, 16)]
+            m.new_group()
+            for (ya, za), (yb, zb) in zip(arc, arc[1:]):
+                m.quad((s*24, ya, za+5), (s*42, ya, za+3), (s*42, yb, zb+3), (s*24, yb, zb+5), paint)
+                m.quad((s*42, ya, za+3), (s*47, ya, za-1), (s*47, yb, zb-1), (s*42, yb, zb+3), paint)
+                m.quad((s*47, ya, za-1), (s*47, ya, za-6), (s*47, yb, zb-6), (s*47, yb, zb-1), paint)
+            m.box((s*33, 108, 45), (10, 5, 9), paint, bevel=4.0)
+            m.box((s*46.6, 66, 45), (0.8, 2.4, 1.6), C(LAMP_A, glow=True), bevel=0.6)
+        nose = 112.6
+    else:
+        hood = Body(m, paint, 54, 112, w=[(54, 43), (90, 42), (104, 38), (112, 32)], zb=[(54, 30), (100, 30), (112, 34)],
+                    zs=[(54, 68), (80, 66), (100, 62), (112, 55)], zm=46, crown=5.0, wt=4.0,
+                    arches=[(86, 24)], wz=20, flare=(C((58, 62, 70)), 2.2)).build()
+        for s in (1, -1):
+            x = hood.side_x(64, 60) + 0.4
+            m.box((s*x, 64, 60), (0.4, 7, 3.6), black, bevel=0.3)                        # black side vent
+        nose = 112.4
+
+    # ---- face
+    if mv:
+        m.prism([(nose-3, 34), (nose+2, 34), (nose+2, 66), (nose-1, 70), (nose-5, 68)], -22, 22, chrome)
+        grille(m, nose+2.2, 52, 17.5, 13.5, frame=CHROME, bars=0, depth=0.8)
+        for i in range(17):
+            x = -16.4 + i*2.05
+            m.tube([(x, nose+3.3, 39.4), (x, nose+3.3, 64.6)], 0.5, chrome, 5)
+        brand_diamond(m, nose+4.0, 65.6, 3.2)
+        for s in (1, -1):
+            m.box((s*31, 111.6, 49), (8.6, 2.0, 5.0), black, bevel=1.6)
+            lamps(m, [(s*29, 113.6, 49.6)], (6.0, 0.8, 3.6), LAMP_W, False)
+            lamps(m, [(s*37.4, 113.4, 49.6)], (2.4, 0.8, 3.0), LAMP_A, False)
+    else:
+        grille(m, nose+0.4, 48, 18, 12.5, frame=None, bars=0, depth=1.4)
+        m.tube([(-19, nose+2.0, 35), (-19, nose+2.0, 58), (-13, nose+2.0, 61.4), (13, nose+2.0, 61.4),
+                (19, nose+2.0, 58), (19, nose+2.0, 35)], 1.6, grey, 8)
+        for i in range(11):
+            x = -15 + i*3.0
+            m.tube([(x, nose+2.2, 37), (x, nose+2.2, 59.4)], 0.55, grey, 5)
+        brand_diamond(m, nose+3.6, 61.4, 2.4)
+        for s in (1, -1):
+            m.box((s*25.6, 111.6, 49), (5.6, 2.0, 5.6), black, bevel=1.6)
+            lamps(m, [(s*24.4, 113.6, 49)], (3.6, 0.8, 4.0), LAMP_W, False)
+            lamps(m, [(s*29.6, 112.8, 50)], (1.8, 1.0, 3.6), LAMP_A, False)
+    bumper(m, 114 if mv else 113, 27 if mv else 28, 46, 7.0, 5.0, bright, wrap=10)
+    for s in (1, -1):
+        m.box((s*22, 119.2 if mv else 118.2, 27), (7, 0.5, 3.0), black, bevel=0.5)
+
+    # ---- roof: marker lights, visor, mirrors, aerial
+    if mv:
+        m.box((0, 41, 106.6), (37, 4.6, 2.6), paint, bevel=1.8)
+        for x in (-30, -7, 0, 7, 30):
+            m.box((x, 45.6, 106.8), (2.0, 0.8, 1.2), C(LAMP_A, glow=True), bevel=0.6)
+        antenna(m, -30, 44, 106, 34)
+    else:
+        for x in (-28, -7, 0, 7, 28):
+            m.box((x, 35.6, cab.top_z(35.6, x)+0.8), (2.0, 1.4, 0.9), C(LAMP_A, glow=True), bevel=0.6)
+    for s in (1, -1):
+        arm, head = (chrome, chrome) if mv else (black, black)
+        m.tube([(s*40, 52, 88), (s*53, 56, 92), (s*53, 56, 70), (s*41, 52, 66)], 1.1, black if mv else arm, 6)
+        m.box((s*54.6, 55.6, 83), (3.2, 2.8, 12), head, bevel=1.4)
+        m.box((s*54.6, 52.6, 83), (2.6, 0.3, 11), C(SILVER, shiny=True))
+        m.box((s*53, 55.6, 68), (2.4, 2.4, 2.8), head, bevel=1.2)
+        v_badge = v.txt("series", ["MW" if mv else "TerraKing"], (36, 38, 46), "black", size=80)
+        flat_decal(m, v_badge, (s*(44.2 if not mv else 43.4), 50 if mv else 58, 60 if mv else 53),
+                   8 if mv else 13, "right" if s > 0 else "left")
+        # black cab steps
+        for zz, out in ((22, 46.5), (34, 43.5)):
+            m.box((s*(out-3.5), 30, zz), (4.5, 13, 1.0), black, bevel=0.5)
+            for k in range(6):
+                m.box((s*(out-3.5), 19+k*4.4, zz+1.1), (4.0, 0.8, 0.25), steel)
+        m.box((s*36, 30, 30), (1.4, 10, 9), black, bevel=0.4)
+
+    # ---- the rollback bed
+    y0, y1, top = TOW_BED["y0"], -4.0, RB_TOP
+    mid, half = (y0+y1)/2, (y1-y0)/2
+    for s in (1, -1):
+        m.box((s*20, (y0+100)/2, 30), (3.4, (100-y0)/2, 5.0), black)                     # frame rails
+        m.box((s*45.4, mid, top-3.0), (1.6, half, 4.2), black, bevel=0.6)                # bed side beam
+        m.tube([(s*45.4, y0+6, top+1.0), (s*45.4, y1, top+1.0)], 1.0, chrome if not mv else black, 6)
+        if mv:                                                                            # raised side rail
+            m.tube([(s*45.4, y0+26, top+1), (s*45.4, y0+31, top+8), (s*45.4, y1-42, top+8), (s*45.4, y1-37, top+1)], 1.1, black, 6)
+            for y in (y0+66, y0+106, y0+146):
+                m.tube([(s*45.4, y, top+1), (s*45.4, y, top+8)], 1.0, black, 6)
+        for y in (y0+6, y0+50, y0+94, y0+138, y1-6):
+            m.cyl((s*46.8, y, top-3), (s*(47.6), y, top-3), 1.7, C(LAMP_A, glow=True), n=10)
+        # stainless tool box behind the cab
+        m.box((s*38, -28, 29), (8, 21, 9.5), chrome, bevel=1.0)
+        for y in (-40, -16):
+            m.box((s*46.2, y, 32), (0.3, 1.4, 2.0), black, bevel=0.3)
+        m.box((s*43.4, -174, 24), (6.0, 1.0, 14), black, bevel=0.4)   # mud flaps
+    name = v.txt("bed", ["JERRY-DAN" if mv else "CENTENNIAL"], (236, 118, 30) if mv else (240, 242, 248), "serif", size=100)
+    for s in (1, -1):
+        flat_decal(m, name, (s*47.3, -40, top-3.0), 34 if mv else 40, "right" if s > 0 else "left")
+    m.box((0, mid, top-1.6), (44, half, 1.6), C((48, 50, 56) if mv else (88, 90, 98), shiny=True), bevel=0.4)
+    for k in range(int(half*2/16)):
+        m.box((0, y0+12+k*16, top+0.1), (41, 0.8, 0.25), C((30, 32, 38)))
+    # headboard, winch
+    for s in (1, -1):
+        m.prism([(-6, top), (-1, top), (1, 100), (-3, 100)], s*34, s*41, black)
+    for x in (-19, 0, 19):
+        m.tube([(x, -3, top), (x, -3, 84)], 1.1, black, 8)
+    for z in (68, 84):
+        m.tube([(-36, -3, z), (36, -3, z)], 1.3, black, 8)
+    m.cyl((-14, -12, top+5), (14, -12, top+5), 4.4, steel)
+    for s in (1, -1):
+        m.box((s*16, -12, top+4), (1.6, 6, 5), black, bevel=0.8)
+    m.tube([(0, -14, top+2), (0, -40, top+0.8)], 0.35, chrome, 5)
+    # tail
+    m.box((0, y0-2.0, top-5), (47, 2.4, 3.4), black, bevel=1.0)
+    for s in (1, -1):
+        m.box((s*38, y0+2, 28), (8, 2.0, 5.0), black, bevel=0.8)
+        lamps(m, [(s*38, y0-0.6, 28)], (6, 0.8, 2.6), LAMP_R)
+    m.box((0, y0+2, 24), (30, 1.6, 2.4), black)
+
+    tag = "DOT-513" if mv else "DOT-512"
+    plate(v, y0-0.6, 30, "back", tag)
+    plate(v, 119.4 if mv else 118.4, 30, "front", tag)
+    v.lights(12, cab.top_z(12, 0)+2.2, 24, AMBER_LAMP, AMBER_LAMP)
+    v.wheel(39.0, 86, 20, 20, 5.4, "alum", True)
+    v.wheel(42.0, -140, 20, 20, 5.0, "alum", False, True)
+    v.head = [(30, 115, 49), (-30, 115, 49)] if mv else [(25, 115, 49), (-25, 115, 49)]
+    v.tail = [(38, y0-2, 28), (-38, y0-2, 28)]
+    v.turnf = [(37.4, 114.6, 49.6), (-37.4, 114.6, 49.6)] if mv else [(30, 114.4, 50), (-30, 114.4, 50)]
+    v.turnr = [(46, y0-3, 43), (-46, y0-3, 43)]
+    v.rev = [(26, y0-3, 28), (-26, y0-3, 28)]
+    v.phys.append(taper_hull(54, 116, 18, 72, 44, 36))
+    v.phys.append(taper_hull(5, 56, 30, 106, 43, 37, 7, 38))
+    v.phys.append(taper_hull(y0, y1, 22, top, 46, 46))
     return v

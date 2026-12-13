@@ -1484,7 +1484,7 @@ hook.Add("OnNPCKilled", "TBMG_GTACashDropOnKill", function(npc, attacker, inflic
         TBMG_BANK.TrySpawnCashDrop(pos, 110, 280, 0.72, 2)
     elseif npc.IsSketchyGunDealer or npc.IsGunDealer or npc.IsTBMGRPGGang then
         TBMG_BANK.TrySpawnCashDrop(pos, 120, 340, 0.75, 2)
-    elseif npc.IsMCPDUnit or cls == "npc_metropolice" or cls == "npc_combine_s" then
+    elseif npc.IsMCPDUnit or cls == "npc_combine_s" then
         TBMG_BANK.TrySpawnCashDrop(pos, 45, 165, 0.60, 2)
     elseif npc.IsTBMGCivilian or cls == "npc_citizen" then
         TBMG_BANK.TrySpawnCashDrop(pos, 18, 115, 0.58, 2)

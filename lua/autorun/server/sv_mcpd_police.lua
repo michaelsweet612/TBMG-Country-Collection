@@ -2110,9 +2110,8 @@ local MCPD_PoliceForceGraceUntil = 0
 local function IsAnyPoliceOfficer(ent)
     if not IsValid(ent) then return false end
     if ActiveMCPD[ent] or ent.IsMCPDUnit or ent:GetNWBool("IsMCPDUnit", false) then return true end
-    if ent.MCPD_IsPrisonGuard or ent.IsMCPDMilitary or ActiveMilitarySoldiers[ent] then return true end
-    if ent:GetClass() == "npc_metropolice" then return true end
-    return false
+    if ent.MCPD_IsPrisonGuard or ent.IsMCPDMilitary or ActiveMilitarySoldiers[ent] or ent.IsCoronerOfficer then return true end
+    return false          -- a normal HL2 metrocop is not MCPD: the mod leaves them alone
 end
 
 local function HasAnyActivePoliceForce()
@@ -2133,9 +2132,6 @@ local function HasAnyActivePoliceForce()
     end
     for _, ch in ipairs(ents.FindByClass("ent_mcpd_chopper")) do
         if IsValid(ch) and not ch.Dying and not ch.IsDead then return true end
-    end
-    for _, mp in ipairs(ents.FindByClass("npc_metropolice")) do
-        if IsValid(mp) and mp:Health() > 0 then return true end
     end
     return false
 end
@@ -2971,14 +2967,6 @@ function MCPD_POLICE.ReportWitnessedCrime(attacker, targetEnt, desiredStars, rea
         if IsValid(npc) and npc:Health() > 0 then
             if npc:GetPos():DistToSqr(crimePos) <= range2 and HasClearLOS(npc:EyePos(), npc) then
                 witness = npc
-                break
-            end
-        end
-    end
-    if not IsValid(witness) then
-        for _, mp in ipairs(ents.FindByClass("npc_metropolice")) do
-            if IsValid(mp) and mp:Health() > 0 and mp:GetPos():DistToSqr(crimePos) <= range2 and HasClearLOS(mp:EyePos(), mp) then
-                witness = mp
                 break
             end
         end
@@ -4733,7 +4721,7 @@ function MCPD_POLICE.ReportSnitchCrime(suspect, crimePos, snitchNpc, isRandomCal
     if not IsValid(suspect) then return end
     local isPly = suspect:IsPlayer()
     if isPly and (not suspect:Alive() or ImprisonedPlayers[suspect] or suspect:GetNWBool("MCPD_PlayerOnDuty", false)) then return end
-    if (not isPly) and ((suspect:IsNPC() and suspect:Health() <= 0) or IsAnyPoliceOfficer(suspect)) then return end
+    if (not isPly) and ((suspect:IsNPC() and suspect:Health() <= 0) or IsAnyPoliceOfficer(suspect) or suspect:GetClass() == "npc_metropolice") then return end
 
     local claim = customClaim
     if not claim or claim == "" then
@@ -5536,13 +5524,8 @@ hook.Add("EntityTakeDamage", "MCPD_OfficerDamaged", function(target, dmginfo)
         return true
     end
 
-    -- Recognize ALL police officers (MCPD ranks, SWAT, Juggernauts, Area Guards, Prison Guards, Military, AND stock Metrocops!)
+    -- MCPD ranks, SWAT, Juggernauts, Area Guards, Prison Guards and Military (never stock metrocops)
     if not IsAnyPoliceOfficer(target) then return end
-
-    -- Auto-enroll unregistered/stock npc_metropolice so ALL cops are recognized as real police officers!
-    if target:GetClass() == "npc_metropolice" and not ActiveMCPD[target] and not target.MCPD_IsPrisonGuard then
-        InitMCPDUnit(target, target.MCPDRank or 1, true)
-    end
     MCPD_PoliceForceGraceUntil = CurTime() + 45.0
     SetGlobalBool("MCPD_PoliceForceGrace", true)
 

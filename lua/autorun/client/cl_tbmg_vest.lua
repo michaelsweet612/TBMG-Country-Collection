@@ -7,6 +7,7 @@
       dot      orange DOT vest
       builder  orange safety vest and hard hat
       ems      lime EMS vest and red trauma backpack
+      fire     fire helmet and breathing set (the coat and trousers are painted on the body)
     Every shape comes from cl_tbmg_vest_fit.lua, measured off the real models.
 ===========================================================================--]]
 
@@ -55,6 +56,10 @@ V.STYLES = {
         body = { 204, 232, 44 }, trim = { 70, 84, 40 }, stripe = { 218, 224, 232 }, strap = { 218, 224, 232 },
         front = "EMS", ink = Color(20, 30, 78), frontScale = 0.11,
         backpack = { 196, 30, 36 },
+    },
+    fire = {
+        coat = true, helmet = { 240, 190, 22 }, shield = { 176, 26, 30 }, strap = { 26, 26, 30 }, tank = { 186, 192, 202 },
+        ink = WHITE_INK,
     },
 }
 
@@ -227,6 +232,83 @@ local function HardHat(out, head, col)
     for k = 0, 13 do Quad(out, Ridge(k, -0.6), Ridge(k, 0.6), Ridge(k + 1, 0.6), Ridge(k + 1, -0.6)) end
 end
 
+-- a round tank standing upright, with domed ends
+local function Tank(out, cx, z0, z1, r, col)
+    local cols, levels = 18, {}
+    for i = 0, 4 do levels[#levels + 1] = { z0 - cos(i / 4 * pi / 2) * r * 0.6, sin(i / 4 * pi / 2), -cos(i / 4 * pi / 2) } end
+    for i = 0, 4 do levels[#levels + 1] = { z1 + sin(i / 4 * pi / 2) * r * 0.6, cos(i / 4 * pi / 2), sin(i / 4 * pi / 2) } end
+    local function P(l, j)
+        local u = j / cols * pi * 2
+        return Vert({ cx + cos(u) * r * l[2], sin(u) * r * l[2], l[1] }, { Norm(cos(u) * l[2], sin(u) * l[2], l[3]) }, col)
+    end
+    for i = 1, #levels - 1 do
+        for j = 0, cols - 1 do Quad(out, P(levels[i], j), P(levels[i], j + 1), P(levels[i + 1], j + 1), P(levels[i + 1], j)) end
+    end
+end
+
+-- an American fire helmet: ribbed dome, wide brim sloping into a long tail, leather front shield
+local function FireHelmet(out, head, col, shield)
+    local cx, rx, ry = head.cx, head.rx + 0.15, head.ry + 0.2
+    local base, rise = head.base - 0.3, head.top - head.base + 1.5
+    local dark = { col[1] * 0.8, col[2] * 0.8, col[3] * 0.8 }
+    local function At(v, u, lift, c)
+        local x, y, z = cos(v) * cos(u), cos(v) * sin(u), sin(v)
+        return Vert({ cx + x * (rx + lift), y * (ry + lift), base + z * (rise + lift) }, { Norm(x / rx, y / ry, z / rise) }, c)
+    end
+    local cols = 32
+    for j = 0, cols - 1 do
+        local a, b = 2 * pi * j / cols, 2 * pi * (j + 1) / cols
+        for i = 0, 7 do
+            local v0, v1 = (pi / 2) * i / 8, (pi / 2) * (i + 1) / 8
+            Quad(out, At(v0, a, 0, col), At(v0, b, 0, col), At(v1, b, 0, col), At(v1, a, 0, col))
+        end
+        Quad(out, At(0.04, a, 0.14, dark), At(0.04, b, 0.14, dark), At(0.2, b, 0.14, dark), At(0.2, a, 0.14, dark))  -- hat band
+    end
+    -- the combs over the crown: a big one front to back, smaller ones between
+    for k = 0, 7 do
+        local u, half = k * pi / 4, (k % 4 == 0) and 0.13 or 0.07
+        local lift = (k % 4 == 0) and 0.55 or 0.3
+        for i = 1, 7 do
+            local v0, v1 = (pi / 2) * i / 8, (pi / 2) * (i + 1) / 8
+            local w0, w1 = half / max(cos(v0), 0.3), half / max(cos(v1), 0.3)
+            Quad(out, At(v0, u - w0, lift, col), At(v0, u + w0, lift, col), At(v1, u + w1, lift, col), At(v1, u - w1, lift, col))
+            for _, s in ipairs({ -1, 1 }) do
+                Quad(out, At(v0, u + w0 * s, 0, dark), At(v0, u + w0 * s, lift, dark), At(v1, u + w1 * s, lift, dark), At(v1, u + w1 * s, 0, dark))
+            end
+        end
+    end
+    -- brim: short over the eyes, wide at the sides, long tail down the back of the neck
+    local function Brim(u, out_, drop)
+        local c = cos(u)
+        local tail = max(0, -c) ^ 2
+        local reach = out_ and (1.0 + max(0, c) * 0.3 + tail * 2.5) or -0.15
+        local z = base - (out_ and (0.35 + tail * 1.9) or 0) - drop
+        return Vert({ cx + c * (rx + reach), sin(u) * (ry + reach), z }, { Norm(c * 0.2, sin(u) * 0.2, 1) }, drop > 0 and dark or col)
+    end
+    for j = 0, cols - 1 do
+        local a, b = 2 * pi * j / cols, 2 * pi * (j + 1) / cols
+        Quad(out, Brim(a, false, 0), Brim(a, true, 0), Brim(b, true, 0), Brim(b, false, 0))
+        Quad(out, Brim(a, false, 0.3), Brim(b, false, 0.3), Brim(b, true, 0.3), Brim(a, true, 0.3))
+        Quad(out, Brim(a, true, 0), Brim(a, true, 0.3), Brim(b, true, 0.3), Brim(b, true, 0))
+    end
+    -- reflective marks round the back and sides
+    local lime = { 214, 240, 60 }
+    for _, u in ipairs({ 0.3, 0.5, 0.7, 1.3, 1.5, 1.7 }) do
+        Quad(out, At(0.24, u * pi - 0.13, 0.12, lime), At(0.24, u * pi + 0.13, 0.12, lime),
+                  At(0.5, u * pi + 0.1, 0.12, lime), At(0.5, u * pi - 0.1, 0.12, lime))
+    end
+    -- front shield, held by a brass eagle
+    local x, z = cx + rx + 0.55, base + 1.9
+    local shape = { { -1.6, 1.5 }, { 1.6, 1.5 }, { 1.95, 0 }, { 0, -1.9 }, { -1.95, 0 } }
+    local mid = Vert({ x, 0, z }, { 1, 0, 0 }, shield)
+    for i = 1, #shape do
+        local a, b = shape[i], shape[i % #shape + 1]
+        Tri(out, mid, Vert({ x - 0.15, a[1], z + a[2] }, { 1, 0, 0 }, shield), Vert({ x - 0.15, b[1], z + b[2] }, { 1, 0, 0 }, shield))
+    end
+    Blob(out, { x - 0.5, 0, z + 2.0 }, { 0.55, 0.55, 0.75 }, { 214, 170, 56 }, 0.8)
+    return x + 0.12, z
+end
+
 local function ShoulderPad(out, arm, body, blue)
     local rings = {}
     for i, ring in ipairs(arm.rings) do
@@ -277,7 +359,7 @@ function V.Build(style, shape)
 
     -- chest
     local verts = {}
-    for _, band in ipairs(BANDS) do
+    for _, band in ipairs(st.coat and {} or BANDS) do
         local key = (st.plain and band[3] == "stripe") and "body" or band[3]
         local extra = grow + (key == "body" and 0 or 0.12)
         local lo, c0 = RingAt(fit, band[1], extra)
@@ -286,6 +368,26 @@ function V.Build(style, shape)
     end
     Strap(verts, fit, 1, st.strap)
     Strap(verts, fit, -1, st.strap)
+    local tankText
+    if st.coat then
+        local back = SurfaceX(fit, 2, 0, -1, grow) + 0.9                                 -- snug on the upper back
+        local black, r = st.strap, 2.55
+        Blob(verts, { back - 0.2, 0, 0.6 }, { 1.1, 4.0, 7.0 }, black, 0.3)                        -- back frame, against the coat
+        Tank(verts, back - 3.1, -3.6, 6.4, r, st.tank)
+        Tank(verts, back - 3.1, -0.4, 0.4, r + 0.2, black)                                          -- tank band
+        Tank(verts, back - 3.1, 4.4, 5.2, r + 0.2, black)
+        Blob(verts, { back - 3.1, 0, -5.9 }, { 0.9, 0.9, 1.1 }, { 40, 40, 44 }, 0.6)              -- valve
+        Blob(verts, { back - 3.1, -1.3, -6.2 }, { 1.0, 0.7, 1.0 }, { 204, 36, 30 }, 0.8)          -- hand wheel
+        Tape(verts, fit, -6.6, -5.2, 5.0, 1, grow, black)                                          -- waist belt
+        Tape(verts, fit, 2.2, 3.0, fit.strapY, 1, grow, black)                                     -- chest strap
+        Blob(verts, { SurfaceX(fit, -5.9, 0, 1, grow) + 0.55, 0, -5.9 }, { 0.45, 1.4, 1.0 }, { 190, 196, 204 }, 0.3)
+        Blob(verts, { SurfaceX(fit, 2.6, 0, 1, grow) + 0.5, 0, 2.6 }, { 0.35, 0.8, 0.65 }, { 190, 196, 204 }, 0.3)
+        local y = fit.strapY * 0.75                                                                  -- radio on the left strap
+        local x = SurfaceX(fit, 5.0, y, 1, grow) + 0.75
+        Blob(verts, { x, y, 4.9 }, { 0.75, 0.95, 1.7 }, { 20, 22, 28 }, 0.35)
+        Blob(verts, { x, y + 0.45, 7.9 }, { 0.18, 0.18, 1.4 }, { 16, 16, 20 }, 0.6)
+        tankText = back - 3.1 - r - 0.25
+    end
     if st.badge then Badge(verts, fit, grow, st.badge) end
 
     if st.blue then
@@ -325,6 +427,7 @@ function V.Build(style, shape)
         end
         return best + 0.25 * sign
     end
+    if tankText then texts[#texts + 1] = { text = "MCFD", pos = Vector(tankText, 0, 2.4), ang = Angle(0, -90, 90), scale = 0.052 } end
     if st.front then texts[#texts + 1] = { text = st.front, pos = Vector(Flat(1), 0, 2.8), ang = Angle(0, 90, 90), scale = st.frontScale } end
     if st.back then texts[#texts + 1] = { text = st.back, pos = Vector(Flat(-1), 0, 2.8), ang = Angle(0, -90, 90), scale = st.backScale } end
     if st.nameTag then
@@ -344,6 +447,11 @@ function V.Build(style, shape)
         local hat = {}
         HardHat(hat, fit.head, st.hat)
         Part("Head1", fit.head, hat)
+    end
+    if st.helmet and fit.head then
+        local hat = {}
+        local x, z = FireHelmet(hat, fit.head, st.helmet, st.shield)
+        Part("Head1", fit.head, hat, { { unit = true, pos = Vector(x, 0, z + 0.2), ang = Angle(0, 90, 90), scale = 0.055 } })
     end
     if st.shoulders and fit.armL then
         for _, side in ipairs({ "L", "R" }) do
@@ -436,8 +544,10 @@ function V.Wear(ent, styleKey, getBone, fullBright)
                         cam.End3D2D()
                     end
                 else
+                    local label = t.text
+                    if t.unit then label = "E" .. (math.abs(ent.EntIndex and ent:EntIndex() or 0) % 30 + 1) end     -- engine number
                     cam.Start3D2D(tPos, tAng, t.scale)
-                        draw.SimpleText(t.text, "TBMG_Vest_Font", 0, 0, st.ink, TEXT_ALIGN_CENTER, TEXT_ALIGN_CENTER)
+                        draw.SimpleText(label, "TBMG_Vest_Font", 0, 0, st.ink, TEXT_ALIGN_CENTER, TEXT_ALIGN_CENTER)
                     cam.End3D2D()
                 end
             end
@@ -458,6 +568,7 @@ local function CitizenStyle(npc)
     if npc:GetNWBool("TBMG_DOTWorker", false) then return "dot" end
     if npc:GetNWBool("TBMG_IsConstructionWorker", false) then return "builder" end
     if npc:GetNWBool("TBMG_IsEMSParamedic", false) then return "ems" end
+    if npc:GetNWBool("TBMG_IsFirefighter", false) then return "fire" end
 end
 
 local wearers = {}

@@ -41,6 +41,24 @@ local FIREFIGHTER_MODELS = {
 TBMG_EMERGENCY.MedicModels       = MEDIC_MODELS
 TBMG_EMERGENCY.FirefighterModels = FIREFIGHTER_MODELS
 
+--- Turnout coat, trousers, boots and gloves: our painted version of the rebels' clothing
+--- (materials/models/tbmg/people, made by tools/people/turnout.py).
+function TBMG_EMERGENCY.DressFirefighter(ent)
+    local sex = string.find(string.lower(ent:GetModel() or ""), "female", 1, true) and "female" or "male"
+    for i, mat in ipairs(ent:GetMaterials()) do
+        if string.find(string.lower(mat), "citizen_sheet", 1, true) then
+            ent:SetSubMaterial(i - 1, "models/tbmg/people/turnout_" .. sex)
+        end
+    end
+end
+
+if SERVER then
+    -- a fallen firefighter keeps the gear on
+    hook.Add("CreateEntityRagdoll", "TBMG_FirefighterRagdoll", function(owner, rag)
+        if IsValid(owner) and IsValid(rag) and owner.IsFirefighter then TBMG_EMERGENCY.DressFirefighter(rag) end
+    end)
+end
+
 local EMERGENCY_NPCS = {
     {
         key         = "tbmg_ems_paramedic",

@@ -182,7 +182,7 @@ function MCPD_POLICE.RestoreCivilianAI(civ)
         civ._MCPD_SuppressedRels = nil
     end
 
-    civ:AddRelationship("npc_metropolice D_LI 50")
+    if civ.IsTBMGCivilian then civ:AddRelationship("npc_metropolice D_LI 50") end
     civ:AddRelationship("npc_combine_s D_FR 80")
     civ:AddRelationship("npc_zombie D_FR 90")
     civ:AddRelationship("npc_headcrab D_FR 90")
@@ -561,7 +561,7 @@ local function FindOtherMCPDOfficer(pos, excludePly)
     local best, bestDist = nil, 3200
     for _, ent in ipairs(ents.GetAll()) do
         if IsValid(ent) and ent ~= excludePly and ent:IsNPC() and ent:Health() > 0 and not ent.IsCoronerOfficer then
-            if (ent:GetClass() == "npc_metropolice" or ent.IsMCPDUnit) and not IsValid(ent:GetEnemy()) then
+            if ent.IsMCPDUnit and not IsValid(ent:GetEnemy()) then
                 local d = ent:GetPos():Distance(pos)
                 if d < bestDist then
                     bestDist = d

@@ -3,7 +3,8 @@ import struct, numpy as np
 
 GAME = r"C:\Program Files (x86)\Steam\steamapps\common\GarrysMod"
 VPKS = [GAME + r"\sourceengine\hl2_misc_dir.vpk", GAME + r"\garrysmod\garrysmod_dir.vpk",
-        GAME + r"\sourceengine\content_hl2_dir.vpk"]
+        GAME + r"\sourceengine\content_hl2_dir.vpk",
+        GAME + r"\sourceengine\hl2_textures_dir.vpk"]
 
 
 def vpk_index(path):
@@ -89,20 +90,27 @@ class Model:
                 lod, src, num = struct.unpack_from("<iii", vvd, fixo + k * 12)
                 vs.extend(raw[src:src + num])
             raw = vs
-        self.pos, self.bone, self.weight = [], [], []
+        self.pos, self.bone, self.weight, self.uv = [], [], [], []
         for r in raw:
             w = struct.unpack_from("<3f", r, 0)
             bn = struct.unpack_from("<3B", r, 12)
             num = r[15]
             k = max(range(max(num, 1)), key=lambda j: w[j])
             self.pos.append(struct.unpack_from("<3f", r, 16))
+            self.uv.append(struct.unpack_from("<2f", r, 40))
             self.bone.append(bn[k])
         self.pos = np.array(self.pos)
+        self.uv = np.array(self.uv)
         self.bone = np.array(self.bone)
+        ntex, tex = i32(mdl, 204), i32(mdl, 208)
+        self.materials = []
+        for i in range(ntex):
+            n = tex + i * 64 + i32(mdl, tex + i * 64)
+            self.materials.append(mdl[n:mdl.index(b"\0", n)].decode("latin1").lower())
         self.tris = self._tris(mdl, vtx)
 
     def _tris(self, mdl, vtx):
-        tris = []
+        tris, mats = [], []
         nbp, bpi = i32(mdl, 232), i32(mdl, 236)
         vbpo = i32(vtx, 32)
         for bp in range(nbp):
@@ -127,6 +135,8 @@ class Model:
                     idx = struct.unpack_from(f"<{nidx}H", vtx, sg + iofs)
                     for t in range(0, nidx - 2, 3):
                         tris.append((ids[idx[t]], ids[idx[t + 1]], ids[idx[t + 2]]))
+                        mats.append(i32(mdl, mm + meshindex + k * 116))
+        self.tri_mat = np.array(mats)
         return np.array(tris)
 
     def in_bone(self, bone="ValveBiped.Bip01_Spine2"):

@@ -45,6 +45,7 @@ function TBMG_AddUnitsForm(parent)
     box:AddChoice("Kilometers (km/h)", "1", UseKm:GetBool())
     box:AddChoice("Miles (mph)", "0", not UseKm:GetBool())
     box.OnSelect = function(_, _, _, data) RunConsoleCommand("tbmg_speed_kmh", data) end
+    form:SetExpanded(false)          -- closed until clicked, like every other section
 end
 
 -- Semis are moved by script and have no engine velocity, so ask them how fast they are going
@@ -195,6 +196,12 @@ function VB.Draw(ent, variant, opts)
     end
 
     if info.doors then
+        -- the empty stretcher rides in the back until the paramedics take it out
+        if (ent.TBMG_DoorFrac or 0) > 0 and not ent:GetNWBool("TBMG_StretcherOut", false) then
+            local m = Pooled("models/tbmg/vehicles/stretcher_low.mdl")
+            if m then DrawProp(m, ent:LocalToWorld(Vector(-11, -68, 39)), ent:GetAngles()) end
+        end
+
         local target = ent:GetNWBool("TBMG_RearDoors", false) and 1 or 0
         ent.TBMG_DoorFrac = math.Approach(ent.TBMG_DoorFrac or target, target, dt * 1.6)
         local frac = math.EaseInOut(ent.TBMG_DoorFrac, 0.3, 0.3)

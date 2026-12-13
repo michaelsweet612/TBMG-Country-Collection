@@ -12,9 +12,9 @@ TBMG_VEHICLES = TBMG_VEHICLES or {}
 local VEHICLE_CATALOG = {
     -- Civilian & Commercial Vehicles
     { key = "tbmg_veh_civilian_car", model = "civilian",        name = "Civilian Sedan",              icon = "entities/tbmg_civilian_car.png" },
-    { key = "tbmg_veh_crown_civ", model = "crown_civ",           name = "Ford Crown Victoria",         icon = "entities/tbmg_crown_civ.png" },
+    { key = "tbmg_veh_crown_civ", model = "crown_civ",           name = "Focus Crown Victoria",         icon = "entities/tbmg_crown_civ.png" },
     { key = "tbmg_veh_charger", model = "charger_civ",             name = "Dodge Charger",               icon = "entities/tbmg_charger_civ.png" },
-    { key = "tbmg_veh_f150", model = "f150",                name = "Ford F-150",                  icon = "entities/tbmg_f150.png" },
+    { key = "tbmg_veh_f150", model = "f150",                name = "Focus A-250",                  icon = "entities/tbmg_f150.png" },
     { key = "tbmg_veh_rancher", model = "rancher",             name = "TbMg Rancher 1500",           icon = "entities/tbmg_rancher.png" },
     { key = "tbmg_veh_civilian_van", model = "van",        name = "Civilian Cargo Van",          icon = "entities/tbmg_civilian_van.png" },
     { key = "tbmg_veh_truck_driver", model = "semi_civ",        name = "Semi-Truck & Trailer",        icon = "entities/tbmg_truck_driver.png" },
@@ -30,6 +30,10 @@ local VEHICLE_CATALOG = {
 
     -- DOT
     { key = "tbmg_veh_dot_tow", model = "tow_truck",             name = "DOT Tow Truck",               icon = "entities/tbmg_dot_tow_truck.png",
+      info = "Press [E] to drive • back up to a car and Left click to load it, click again to unload" },
+    { key = "tbmg_veh_dot_flatbed_ts", model = "flatbed_ts",     name = "DOT Flatbed (TerraKing)",     icon = "entities/tbmg_dot_flatbed_ts.png",
+      info = "Press [E] to drive • back up to a car and Left click to load it, click again to unload" },
+    { key = "tbmg_veh_dot_flatbed_mv", model = "flatbed_mv",     name = "DOT Flatbed (MW)",            icon = "entities/tbmg_dot_flatbed_mv.png",
       info = "Press [E] to drive • back up to a car and Left click to load it, click again to unload" },
     { key = "tbmg_veh_dot_heavy", model = "heavy_wrecker",       name = "DOT Heavy Wrecker",           icon = "entities/tbmg_dot_heavy_wrecker.png",
       info = "Press [E] to drive • Left click hooks the semi or big vehicle behind you, click again to unhook" },

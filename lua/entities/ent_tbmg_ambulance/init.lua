@@ -154,6 +154,7 @@ function ENT:AssignBodyCall(bodyRec, isAuto)
     self.HandledBodiesCount      = 0
     self.CoronerReportInProgress = false
     self.HospitalTransport       = false
+    self.StretcherPatient        = nil
     self.ParkGoalPos             = nil
     self.DispatchPos             = bodyRec and (IsValid(bodyRec.ragdoll) and bodyRec.ragdoll:GetPos() or bodyRec.reportedPos) or nil
     self.DispatchStartTime       = CurTime()
@@ -387,6 +388,32 @@ function ENT:Think()
             end
         end
         local waitingPatient = self:HasWaitingPatients()
+        if IsValid(self.StretcherJob) then
+            self:NextThink(now + 0.2)
+            return true
+        end
+        if self.StretcherPatient then
+            if aliveCount == 0 then
+                self.StretcherPatient = nil      -- nobody left to carry them
+            else
+                local free = {}
+                for _, m in ipairs(self.DeployedMedics) do
+                    if IsValid(m) and m:Health() > 0 and m.MedicState == "return_vehicle" then free[#free + 1] = m end
+                end
+                if #free == aliveCount then
+                    local job = ents.Create("ent_tbmg_stretcher")
+                    if IsValid(job) then
+                        for _, m in ipairs(free) do m.MedicState = "stretcher" end
+                        job:Spawn()
+                        job:Begin(self, self.StretcherPatient, free)
+                    else
+                        self.StretcherPatient = nil
+                    end
+                end
+                self:NextThink(now + 0.2)
+                return true
+            end
+        end
         if aliveCount == 0 and not waitingPatient then
             self:OnAllParamedicsReturned()
         end

@@ -39,6 +39,9 @@ def assemble(v, skin=0, wheels=True, bar=1, extras=True):
     if extras and v.steer:
         sm = parts.steering_model().m
         m.extend(sm.moved(lambda p: (p[0]+v.steer[0], p[1]+v.steer[1], p[2]+v.steer[2])))
+    if extras and "board" in v.extra:
+        h = v.extra["board"]
+        m.extend(EXTRAS["dot_board"]().m.moved(lambda p: (p[0]+h[0], p[1]+h[1], p[2]+h[2])))
     if extras and "doors" in v.extra:
         d = v.extra["doors"]
         for name, hinge, swing in zip(d["models"], d["hinge"], d["swing"]):

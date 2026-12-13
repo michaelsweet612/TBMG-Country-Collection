@@ -1327,11 +1327,11 @@ hook.Add("PlayerSpawnedVehicle", "TBMG_ConvertSpawnmenuVehicles", function(ply, 
     if vType == "tbmg_veh_civilian_car" then
         SpawnSimple("ent_tbmg_civilian_car", "Civilian Sedan", "civilian")
     elseif vType == "tbmg_veh_crown_civ" then
-        SpawnSimple("ent_tbmg_civilian_car", "Ford Crown Victoria", "crown_civ")
+        SpawnSimple("ent_tbmg_civilian_car", "Focus Crown Victoria", "crown_civ")
     elseif vType == "tbmg_veh_charger" then
         SpawnSimple("ent_tbmg_civilian_car", "Dodge Charger", "charger_civ")
     elseif vType == "tbmg_veh_f150" then
-        SpawnSimple("ent_tbmg_civilian_car", "Ford F-150", "f150")
+        SpawnSimple("ent_tbmg_civilian_car", "Focus A-250", "f150")
     elseif vType == "tbmg_veh_rancher" then
         SpawnSimple("ent_tbmg_civilian_car", "TbMg Rancher 1500", "rancher")
     elseif vType == "tbmg_veh_civilian_van" then
@@ -1380,8 +1380,9 @@ hook.Add("PlayerSpawnedVehicle", "TBMG_ConvertSpawnmenuVehicles", function(ply, 
             undo.Finish()
             ply:ChatPrint("[TbMg Taxi] Press [E] at the taxi to get in, then pick where to go.")
         end
-    elseif vType == "tbmg_veh_dot_tow" or vType == "tbmg_veh_dot_heavy" or vType == "tbmg_veh_dot_truck" then
-        local variant = vType == "tbmg_veh_dot_tow" and "tow_truck" or vType == "tbmg_veh_dot_heavy" and "heavy_wrecker" or "dot_truck"
+    elseif string.StartsWith(vType, "tbmg_veh_dot_") then
+        local variant = ({ tbmg_veh_dot_tow = "tow_truck", tbmg_veh_dot_flatbed_ts = "flatbed_ts",
+            tbmg_veh_dot_flatbed_mv = "flatbed_mv", tbmg_veh_dot_heavy = "heavy_wrecker" })[vType] or "dot_truck"
         local e = TBMG_DOT and TBMG_DOT.SpawnTruck(variant, pos, yaw, "player") or NULL
         if IsValid(e) then
             undo.Create("DOT Truck")

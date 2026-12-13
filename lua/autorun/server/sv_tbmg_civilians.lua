@@ -1064,7 +1064,7 @@ hook.Add("OnNPCKilled", "TBMGCiv_WitnessMurder", function(victim, rawAttacker, i
     end
     if victim.IsTBMGRPGGang or victim.IsSketchyGunDealer then return end
 
-    local killedCop = victim.IsMCPDUnit or victim.IsMCPDMilitary or victim:GetClass() == "npc_metropolice"
+    local killedCop = victim.IsMCPDUnit or victim.IsMCPDMilitary          -- not stock metrocops
     local killedCiv = victim.IsTBMGCivilian or victim.IsHotdogVendor or victim:GetClass() == "npc_citizen"
     if not killedCop and not killedCiv then return end
 

@@ -125,6 +125,11 @@ end
 -- LOADING A VEHICLE ONTO A TRUCK
 -- ============================================================================
 
+-- Deck height of each flatbed (the cars ride on it); anything not listed tows on a wheel lift
+local BED_HEIGHT = { tow_truck = 43, flatbed_ts = 48, flatbed_mv = 48 }
+TBMG_DOT.BED_HEIGHT = BED_HEIGHT
+local FLATBEDS = { "tow_truck", "flatbed_ts", "flatbed_mv" }
+
 --- Where a towed vehicle rides, in the truck's own space
 local function Placement(truck, ent)
     local mins, maxs = ent:GetModelBounds()
@@ -132,8 +137,9 @@ local function Placement(truck, ent)
     local front = xnose and maxs.x or maxs.y
     local rear = xnose and -mins.x or -mins.y
 
-    if truck:GetNWString("TBMG_ModelKey", "tow_truck") == "tow_truck" then     -- flat on the bed
-        return Vector(0, -104 - (front - rear) / 2, 43), Angle(0, xnose and 90 or 0, 0), xnose
+    local bed = BED_HEIGHT[truck:GetNWString("TBMG_ModelKey", "tow_truck")]
+    if bed then     -- flat on the bed
+        return Vector(0, -104 - (front - rear) / 2, bed), Angle(0, xnose and 90 or 0, 0), xnose
     end
     -- heavy wrecker: nose lifted on the underlift, the rest rolling behind
     local lift = (front + rear) * 0.025
@@ -307,7 +313,8 @@ end
 local function FindIdle(kind, pos)
     local best, bestDist = nil, 4500 * 4500
     for _, truck in ipairs(ents.FindByClass("ent_tbmg_dot_truck")) do
-        if truck.Mode == "patrol" and truck.Variant == kind and not truck.IsDestroyed and not truck.Load then
+        local fits = truck.Variant == kind or (kind == "tow_truck" and BED_HEIGHT[truck.Variant])     -- any flatbed will do
+        if truck.Mode == "patrol" and fits and not truck.IsDestroyed and not truck.Load then
             local d = truck:GetPos():DistToSqr(pos)
             if d < bestDist then best, bestDist = truck, d end
         end
@@ -324,7 +331,8 @@ local function Send(wreck, job)
     if not truck then
         local spot = TBMG_DOT.FindSpot(wreck:GetPos(), 800, 2200)
         if not spot then return false end
-        truck = TBMG_DOT.SpawnTruck(kind, spot, (wreck:GetPos() - spot):Angle().y, "patrol")
+        local send = kind == "tow_truck" and FLATBEDS[math.random(1, #FLATBEDS)] or kind
+        truck = TBMG_DOT.SpawnTruck(send, spot, (wreck:GetPos() - spot):Angle().y, "patrol")
         if not IsValid(truck) then return false end
         truck.Dispatched = true
     end

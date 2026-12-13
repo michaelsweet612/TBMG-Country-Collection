@@ -8,6 +8,11 @@ AddCSLuaFile()
 CreateConVar("tbmg_dot_cleanup", "1", bit.bor(FCVAR_ARCHIVE, FCVAR_REPLICATED),
     "DOT trucks haul away destroyed vehicles (1 = on [default], 0 = off).", 0, 1)
 
+CreateConVar("tbmg_dot_litter", "1", bit.bor(FCVAR_ARCHIVE, FCVAR_REPLICATED),
+    "DOT crews clear away props players leave on the road (1 = on [default], 0 = off).", 0, 1)
+CreateConVar("tbmg_dot_litter_wait", "12", bit.bor(FCVAR_ARCHIVE, FCVAR_REPLICATED),
+    "Seconds a prop lies on the road before DOT is called (5-120).", 5, 120)
+
 local CATEGORY = "TbMg's Country Collection"
 local SECTION = "7. DOT"
 
@@ -23,6 +28,8 @@ local function Truck(key, name, mode, variant)
 end
 
 Truck("tbmg_dot_tow_truck", "DOT Tow Truck", "patrol", "tow_truck")
+Truck("tbmg_dot_flatbed_ts", "DOT Flatbed (Intercontinental TerraKing)", "patrol", "flatbed_ts")
+Truck("tbmg_dot_flatbed_mv", "DOT Flatbed (Intercontinental MW)", "patrol", "flatbed_mv")
 Truck("tbmg_dot_heavy_wrecker", "DOT Heavy Wrecker", "patrol", "heavy_wrecker")
 -- road closures: spawn them facing the way the traffic drives
 local function Closure(key, name, side)

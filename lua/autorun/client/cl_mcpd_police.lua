@@ -278,6 +278,9 @@ local function PopulateTBMGSettings(parentScroll)
     dotForm:SetName("DOT Settings")
     OwnerCheckBox(dotForm, "DOT trucks haul away destroyed vehicles (Default ON)", "tbmg_dot_cleanup")
     dotForm:ControlHelp("A tow truck (or the heavy wrecker for big rigs) comes, cones off the wreck, loads it, drives away and despawns.")
+    OwnerCheckBox(dotForm, "DOT crews clear props you leave on the road (Default ON)", "tbmg_dot_litter")
+    OwnerNumSlider(dotForm, "Seconds before DOT is called", "tbmg_dot_litter_wait", 5, 120)
+    dotForm:ControlHelp("A DOT truck closes a lane (the whole road only if it has to), loads your props one by one and drives off. Anything too big to carry is dragged away by the heavy wrecker. Welded builds are left alone.")
 
     -- Section 2A: Player Police (All settings for playing as an on-duty MCPD Officer!)
     local plyPoliceForm = vgui.Create("DForm", parentScroll)
@@ -600,12 +603,20 @@ local function PopulateTBMGSettings(parentScroll)
     OwnerCheckBox(angelForm, "Auto-Equip c_hands 'Head Rubs' on Head [E] (Default ON)", "tbmg_angel_headpat_cutscene")
     angelForm:ControlHelp("Look at Angel's head and press [E] to automatically stow your weapon, snap to the c_hands Head Rubs weapon to pet him, and swap back afterward! You can also spawn Head Rubs to pet any random NPC.")
 
-    -- All sections start COLLAPSED (click a header to open it)
-    for _, form in ipairs({ sandboxForm, wantedForm, mcpdForm, plyPoliceForm, barnForm, hydraForm, civForm, trafficForm, emergencyForm, infoForm, anomalyForm, voreForm, generalNpcForm, moneyForm, angelForm }) do
-        if IsValid(form) and form.SetExpanded then
-            form:SetExpanded(false)
+    -- All sections start COLLAPSED (click a header to open it). Every one is found on the
+    -- panel itself, so a new section can't be forgotten.
+    local function CollapseAll()
+        if not IsValid(parentScroll) then return end
+        for _, form in ipairs(parentScroll:GetCanvas():GetChildren()) do
+            if form.SetExpanded then
+                form:SetExpanded(false)
+                form:InvalidateLayout(true)
+            end
         end
+        parentScroll:InvalidateLayout(true)
     end
+    CollapseAll()
+    timer.Simple(0, CollapseAll)
 end
 
 -- Replace the default Spawnmenu monkey/bricks category icons for "TbMg's Country Collection"

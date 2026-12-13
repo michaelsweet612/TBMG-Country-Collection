@@ -325,9 +325,6 @@ local function IsMCPDOfficerVictim(ent)
         if ent.IsMCPDUnit or ent.IsMCPDMilitary or ent.MCPD_IsPrisonGuard or ent.IsCoronerOfficer then
             return true
         end
-        if ent:GetClass() == "npc_metropolice" then
-            return true
-        end
     end
     return false
 end

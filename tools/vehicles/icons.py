@@ -21,7 +21,8 @@ ICONS = [   # picture name, model, background, paint skin
     ("tbmg_mcpd_pink_interceptor", "pink_interceptor", POLICE, 0), ("tbmg_mcpd_parking_car", "parking_enforce", POLICE, 0),
     ("tbmg_mcpd_police_van", "police_van", POLICE, 0), ("tbmg_mcpd_swat_van", "swat_van", POLICE, 0),
     ("tbmg_mcpd_semi", "semi_police", POLICE, 0), ("tbmg_taxi", "taxi", CIVIL, 0), ("tbmg_tanker", "tanker", CIVIL, 0),
-    ("tbmg_dot_tow_truck", "tow_truck", DOT, 0), ("tbmg_dot_heavy_wrecker", "heavy_wrecker", DOT, 0), ("tbmg_dot_closure", "dot_truck", DOT, 0),
+    ("tbmg_dot_tow_truck", "tow_truck", DOT, 0), ("tbmg_dot_heavy_wrecker", "heavy_wrecker", DOT, 0),
+    ("tbmg_dot_flatbed_ts", "flatbed_ts", DOT, 0), ("tbmg_dot_flatbed_mv", "flatbed_mv", DOT, 0), ("tbmg_dot_closure", "dot_truck", DOT, 0),
     ("tbmg_dot_closure_right", "dot_truck", DOT, 0), ("tbmg_dot_closure_both", "dot_truck", DOT, 0), ("tbmg_dot_closure_block", "dot_truck", DOT, 0),
 ]
 

@@ -7,6 +7,10 @@ include("shared.lua")
 local SPECS = {
     tow_truck     = { name = "DOT Tow Truck",     hp = 600,  mass = 2600, cruise = 300, profile = "dot_tow",     player = 560,
                       dyn = { L = 150, maxDeg = 38, latA = 250, accel = 420, brake = 700, rev = 220, grip = 7.2 } },
+    flatbed_ts    = { name = "DOT Flatbed (TerraKing)", hp = 650, mass = 2800, cruise = 300, profile = "dot_tow", player = 560,
+                      dyn = { L = 160, maxDeg = 38, latA = 250, accel = 420, brake = 700, rev = 220, grip = 7.2 } },
+    flatbed_mv    = { name = "DOT Flatbed (MW)",  hp = 650,  mass = 2800, cruise = 300, profile = "dot_tow",     player = 560,
+                      dyn = { L = 160, maxDeg = 38, latA = 250, accel = 420, brake = 700, rev = 220, grip = 7.2 } },
     heavy_wrecker = { name = "DOT Heavy Wrecker", hp = 1500, mass = 5200, cruise = 260, profile = "dot_wrecker", player = 460,
                       dyn = { L = 170, maxDeg = 36, latA = 220, accel = 320, brake = 600, rev = 180, grip = 6.6 } },
     dot_truck     = { name = "DOT Truck",         hp = 450,  mass = 1900, cruise = 300, profile = "van",         player = 640,
@@ -74,6 +78,10 @@ function ENT:OnRemove()
     self:StopSound("vehicles/apc/apc_start_loop3.wav")
     if IsValid(self.PlayerSeat) then self.PlayerSeat:Remove() end
     self:PickUpCones()
+    if TBMG_CLEAN then
+        TBMG_CLEAN.Abort(self)
+        TBMG_CLEAN.Cleared(self)
+    end
     if self.Load and TBMG_DOT then
         if self.Mode == "player" then TBMG_DOT.Drop(self, self.Load)      -- your car isn't thrown away with your truck
         else TBMG_DOT.Scrap(self.Load) end
@@ -199,6 +207,7 @@ function ENT:CloseRoad()
     if self.StopLine then TBMG_DOT.Blocks[self] = self.StopLine end
     self:SpawnWorker(post, self:GetAngles().y - 90)          -- facing the traffic
     self:SetNWBool("TBMG_Lights", true)
+    self:SetNWBool("TBMG_BoardUp", true)
 
     timer.Simple(1.5, function()     -- once it has settled on its springs, chock it
         if not IsValid(self) or self.Mode ~= "closure" then return end
@@ -315,6 +324,7 @@ function ENT:FinishJob()
         self.Load = nil
     end
     self.Wreck, self.Route, self.Goal = nil, nil, nil
+    if TBMG_CLEAN then TBMG_CLEAN.Cleared(self) end          -- whatever road litter it carried off
     if self.Dispatched then
         self:Remove()           -- gone round the corner
         return
@@ -380,6 +390,11 @@ function ENT:Use(activator)
     if IsValid(self.PlayerDriver) or activator:InVehicle() then return end
 
     local wasMode = self.Mode
+    if TBMG_CLEAN then
+        TBMG_CLEAN.Abort(self)
+        TBMG_CLEAN.Cleared(self)
+    end
+    self:SetNWBool("TBMG_BoardUp", false)
     self.Mode = "player"
     self.Wreck, self.Route, self.Dispatched = nil, nil, false
     self:PickUpCones()
@@ -455,6 +470,10 @@ function ENT:OnTakeDamage(dmginfo)
     self.IsDestroyed = true
     self:Ignite(8)
     self:PickUpCones()
+    if TBMG_CLEAN then
+        TBMG_CLEAN.Abort(self)
+        TBMG_CLEAN.Cleared(self)
+    end
     if self.Load then
         TBMG_DOT.Drop(self, self.Load)
         self.Load = nil
@@ -479,6 +498,7 @@ function ENT:Think()
     end
 
     if self.Load then TBMG_DOT.Winch(self, self.Load) end
+    if self.Drag and TBMG_CLEAN then TBMG_CLEAN.Haul(self) end
 
     if self.ConeQueue and now >= self.NextCone then
         local spot = table.remove(self.ConeQueue, 1)
@@ -499,6 +519,12 @@ function ENT:Think()
 
     if self.IsDestroyed or self.Mode == "player" or self.Mode == "closure" or (TBMG_IsAIDisabled and TBMG_IsAIDisabled()) then
         self:NextThink(now + 0.05)
+        return true
+    end
+
+    if self.Mode == "clean" then                     -- road litter job (sv_tbmg_cleanup.lua)
+        if TBMG_CLEAN then TBMG_CLEAN.TruckThink(self, now, phys, dt) end
+        self:NextThink(now + dt)
         return true
     end
 

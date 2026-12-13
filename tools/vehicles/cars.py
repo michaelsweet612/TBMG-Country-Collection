@@ -6,7 +6,7 @@ from carbody import *
 from parts import *
 
 
-# ---------------------------------------------------------------- Ford Crown Victoria
+# ---------------------------------------------------------------- Focus Crown Victoria
 def crown(key, police=True, parking=False, skins=None, taxi=False):
     v = Vehicle(key, skins or [WHITE])
     m = v.m
@@ -353,12 +353,75 @@ def dot_gear(v, b):
     black = C((18, 19, 22))
     v.lights(2, b.top_z(2, 0)+2.2, 24, AMBER_LAMP, AMBER_LAMP)
     for s in (1, -1):
-        m.tube([(s*26, -68, 34), (s*26, -68, 84)], 1.5, black)
+        m.tube([(s*26, -68, 34), (s*26, -68, 80)], 1.5, black)
         m.tube([(s*26, -68, 62), (s*26, -52, 34)], 1.0, black)
-    m.box((0, -68, 94), (36, 1.6, 14), black, bevel=0.8)
+    v.extra["board"] = (0, -68, 80)     # the board itself is its own model so the crew can fold it down
 
 
-# ---------------------------------------------------------------- Ford F-150 and the fictional TbMg Rancher
+def dot_board():
+    """The arrow board. Origin at its bottom edge, where it hinges; lamps face -Y."""
+    v = Vehicle("dot_board", [(244, 140, 18)])
+    black = C((18, 19, 22))
+    v.m.box((0, 0, 14), (36, 1.6, 14), black, bevel=0.8)
+    for s in (1, -1):
+        v.m.cyl((s*24.5, 0, 0), (s*27.5, 0, 0), 2.0, C(CHROME, shiny=True))
+    return v
+
+
+def dot_cargo(v):
+    """What rides in the back of the DOT truck: stacked cones, a gas can, a tool box and racked hand tools."""
+    m = v.m
+    orange, white, black = C((250, 108, 12)), C((236, 238, 240)), C((24, 24, 28))
+    red, wood, steel, yellow = C((188, 30, 30)), C((172, 122, 68)), C((150, 156, 166), shiny=True), C((236, 188, 24))
+    floor = 34.0
+    for x in (-23, 0, 23):                      # three stacks of five cones against the cab
+        for k in range(5):
+            z = floor + k * 4.2
+            m.box((x, -39, z + 0.8), (7.4, 7.4, 0.8), black, bevel=0.5)
+            m.cyl((x, -39, z + 1.4), (x, -39, z + 23), 6.0, orange, n=12, caps=(k == 4), r1=1.1)
+            m.cyl((x, -39, z + 9.0), (x, -39, z + 13.5), 4.55, white, n=12, caps=False, r1=3.45)
+    # red gas can with a handle and a black spout
+    m.box((27, -100, floor + 9.5), (5.0, 8.5, 9.5), red, bevel=2.0)
+    m.tube([(27, -105, floor + 19), (27, -105, floor + 22.5), (27, -97, floor + 22.5), (27, -97, floor + 19)], 1.1, red)
+    m.cyl((27, -94, floor + 18), (27, -90.5, floor + 25), 1.3, black, n=8)
+    for dx in (-5.1, 5.1):                      # the pressed X on its sides
+        for dy in (1, -1):
+            m.tube([(27 + dx, -100 - 6 * dy, floor + 4), (27 + dx, -100 + 6 * dy, floor + 15)], 0.6, red)
+    # tool box
+    m.box((-8, -101, floor + 5.5), (13, 6.5, 5.5), yellow, bevel=1.2)
+    m.box((-8, -101, floor + 11.6), (13.4, 6.9, 0.9), black, bevel=0.4)
+    m.tube([(-14, -101, floor + 12), (-14, -101, floor + 15), (-2, -101, floor + 15), (-2, -101, floor + 12)], 0.8, black)
+    for s in (1, -1):                           # a rack on each side, tools standing head up
+        m.tube([(s*37, -54, floor + 20), (s*37, -94, floor + 20)], 0.9, black)
+        for y in (-54, -94):
+            m.tube([(s*37, y, floor), (s*37, y, floor + 20)], 0.9, black)
+
+    def handle(x, y, top):
+        m.cyl((x, y, floor + 0.5), (x, y, floor + top), 0.95, wood, n=8)
+
+    # left rack: shovel, push broom, pickaxe
+    handle(-35, -60, 38)
+    m.box((-35, -60, floor + 39.5), (1.0, 1.2, 2.5), steel, bevel=0.4)
+    m.box((-35, -60, floor + 47), (0.55, 5.0, 6.0), steel, bevel=2.6)
+    handle(-35, -74, 40)
+    m.box((-35, -74, floor + 42), (2.0, 7.0, 1.7), wood, bevel=0.6)
+    m.box((-35, -74, floor + 45.6), (1.7, 6.6, 2.0), black, bevel=0.4)
+    handle(-35, -87, 37)
+    m.tube([(-35, -96, floor + 33), (-35, -87, floor + 37.5), (-35, -78, floor + 33)], 1.3, black)
+    # right rack: rake, sledgehammer, stop/slow paddle
+    handle(35, -60, 42)
+    m.box((35, -60, floor + 42.5), (1.0, 7.5, 0.9), steel, bevel=0.4)
+    for dy in range(-6, 7, 3):
+        m.box((35, -60 + dy, floor + 46), (0.5, 0.5, 3.0), steel, bevel=0.2)
+    handle(35, -73, 34)
+    m.box((35, -73, floor + 36), (2.6, 5.2, 2.8), black, bevel=0.9)
+    handle(35, -87, 44)
+    m.cyl((34.2, -87, floor + 52), (35.8, -87, floor + 52), 8.8, red, n=8)
+    flat_decal(m, v.txt("stop", ["STOP"], (244, 244, 244), "black", size=90), (36.0, -87, floor + 52), 13, "right")
+    flat_decal(m, v.txt("slow", ["SLOW"], (244, 244, 244), "black", size=90), (34.0, -87, floor + 52), 13, "left")
+
+
+# ---------------------------------------------------------------- Focus A-250 and the TbMg Rancher
 def pickup(key, fictional=False, dot=False):
     skins = ([(244, 140, 18)] if dot else [(196, 90, 24), (60, 84, 60), (34, 36, 40), (170, 150, 116), (150, 30, 34)] if fictional
              else [(24, 62, 124), (168, 30, 34), (236, 238, 240), (30, 32, 36), (140, 146, 156)])
@@ -415,8 +478,8 @@ def pickup(key, fictional=False, dot=False):
         grille(m, 108.0, 37.5, 20, 9.6, frame=CHROME, bars=0, depth=1.2)
         for zz in (41.5, 33.5):
             m.tube([(-20, 109.6, zz), (20, 109.6, zz)], 1.6, chrome)
-        m.box((0, 109.8, 37.5), (5.2, 0.7, 2.6), C((20, 60, 150)), bevel=1.3)
-        flat_decal(m, v.txt("ford", ["Ford"], (240, 244, 250), "serif", size=90), (0, 110.7, 37.5), 7.4, "front")
+        m.box((0, 109.8, 37.5), (6.2, 0.7, 2.6), C((20, 60, 150)), bevel=1.3)
+        flat_decal(m, v.txt("focus", ["Focus"], (240, 244, 250), "serif", size=90), (0, 110.7, 37.5), 9.2, "front")
         for s in (1, -1):   # C-shaped lamps
             lamps(m, [(s*29, 108.2, 43.0)], (6.6, 1.2, 1.6), LAMP_W, False)
             lamps(m, [(s*29, 108.2, 32.4)], (6.6, 1.2, 1.4), LAMP_W, False)
@@ -426,8 +489,8 @@ def pickup(key, fictional=False, dot=False):
         if dot:
             b.decal(v.txt("dot", ["TBMG DOT"], (18, 19, 22), "black", size=100), 8, 41, 7.5)
         else:
-            b.decal(v.txt("f150", ["F-150"], silver, "black", size=90), 46, 44, 4.6)
-        flat_decal(m, v.txt("tail", ["F-150"], silver, "black", size=90), (0, -116.35, 40.5), 24, "back")
+            b.decal(v.txt("a250", ["A-250"], silver, "black", size=90), 46, 44, 4.6)
+        flat_decal(m, v.txt("tail", ["A-250"], silver, "black", size=90), (0, -116.35, 40.5), 24, "back")
         m.box((0, -116.2, 45), (4.2, 0.4, 2.0), C((20, 60, 150)), bevel=1.0)
     lamps(m, [(37.6, -115.6, 43), (-37.6, -115.6, 43)], (2.8, 1.2, 7.2), LAMP_R)
     bumper(m, -115, 23, 42, 4.6, 3.4, black if fictional else chrome)
@@ -444,6 +507,13 @@ def pickup(key, fictional=False, dot=False):
     v.rev = [(30, -117, 30), (-30, -117, 30)]
     if dot:
         dot_gear(v, b)
-    v.phys.append(taper_hull(-112, 104, 18, 51, 39, 38))
+        dot_cargo(v)
+        v.phys.append(cuboid(-31, 31, -47, -31, 33.9, 57))      # things rest on the cone stacks
+    # an open bed things can really sit in: floor, two sides and the tailgate
+    v.phys.append(taper_hull(-112, 104, 18, 34, 39, 39))
+    v.phys.append(taper_hull(-26, 103.8, 33.9, 51, 38.8, 38))
+    for s in (1, -1):
+        v.phys.append(cuboid(min(s*36.6, s*40.6), max(s*36.6, s*40.6), -112.2, -25.8, 33.8, 51.6))
+    v.phys.append(taper_hull(-114.6, -110.6, 33.7, 51.2, 36.4, 36.4))
     v.phys.append(taper_hull(-23, 43, 50, 76, 37, 31, -20, 20))
     return v

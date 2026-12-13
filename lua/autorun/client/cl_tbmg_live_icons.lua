@@ -631,19 +631,8 @@ local function DrawHumanoidCosmetics(npcMdl, origin, cosmeticType, extra)
         if TBMG_VEST then TBMG_VEST.Wear(npcMdl, "ems", GetBoneTransform, true) end
 
     elseif cosmeticType == "firefighter" then
-        local hPos, hAng = GetBoneTransform(npcMdl, "ValveBiped.Bip01_Head1")
-        if hPos then
-            DrawBoneSphere(hPos, hAng, Vector(4.8, 0.2, 0), Angle(0, 0, 0), Vector(0.78, 1.00, 0.98), 0.98, 0.80, 0.06)
-            DrawBoneCube(hPos, hAng, Vector(7.4, 0.3, 0), Angle(0, 0, 0), Vector(0.18, 0.72, 0.18), 0.98, 0.82, 0.10)
-            DrawBoneCube(hPos, hAng, Vector(3.0, 1.4, 0), Angle(0, 0, 0), Vector(0.08, 1.32, 1.04), 0.94, 0.75, 0.05)
-            DrawBoneCube(hPos, hAng, Vector(5.3, -5.2, 0), Angle(0, 0, 0), Vector(0.36, 0.09, 0.34), 0.86, 0.10, 0.10)
-        end
-        local p, a = GetBoneTransform(npcMdl, "ValveBiped.Bip01_Spine2")
-        if p then
-            DrawBoneCube(p, a, Vector(0.8, -8.2, 0), Angle(0, 0, 0), Vector(1.28, 0.50, 0.50), 0.96, 0.78, 0.08)
-            DrawBoneCube(p, a, Vector(2.4,  5.8, 0), Angle(0, 0, 0), Vector(0.14, 0.07, 0.96), 0.88, 0.98, 0.18)
-            DrawBoneCube(p, a, Vector(-1.2, 5.8, 0), Angle(0, 0, 0), Vector(0.14, 0.07, 0.96), 0.88, 0.98, 0.18)
-        end
+        if TBMG_EMERGENCY and TBMG_EMERGENCY.DressFirefighter then TBMG_EMERGENCY.DressFirefighter(npcMdl) end
+        if TBMG_VEST then TBMG_VEST.Wear(npcMdl, "fire", GetBoneTransform, true) end
     end
 end
 

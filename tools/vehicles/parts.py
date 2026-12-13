@@ -10,7 +10,7 @@ HERE = os.path.dirname(os.path.abspath(__file__))
 NAVY, ROYAL, GOLD, PINK = (16, 34, 74), (14, 78, 196), (232, 188, 52), (244, 150, 196)
 GLASS_DARK = (30, 40, 52)
 BLUE_LAMP, RED_LAMP, AMBER_LAMP = (30, 110, 255), (255, 40, 40), (255, 176, 24)
-WHEELS = ["cop", "steel", "alloy", "sport", "lambo", "offroad", "pickup", "truck"]
+WHEELS = ["cop", "steel", "alloy", "sport", "lambo", "offroad", "pickup", "truck", "alum"]
 
 
 def paint(rgb):
@@ -136,16 +136,17 @@ def wheel_model(style):
                 P = lambda x, r, t: (x, r*math.cos(t), r*math.sin(t))
                 m.quad(P(x1, r1, a), P(x1, r1, b), P(x2, r2, b), P(x2, r2, a), mat)
 
-    rim = {"cop": 10.6, "steel": 10.4, "alloy": 11.4, "sport": 12.2, "lambo": 12.4, "offroad": 9.4, "pickup": 10.6, "truck": 10.0}[style]
+    rim = {"cop": 10.6, "steel": 10.4, "alloy": 11.4, "sport": 12.2, "lambo": 12.4, "offroad": 9.4, "pickup": 10.6, "truck": 10.0, "alum": 11.0}[style]
     revolve([(-W, rim), (-W, R-2.2), (-W+1.6, R), (W-1.6, R), (W, R-2.2), (W, rim)], rubber)
-    revolve([(W, rim), (W-0.4, rim-0.7), (W-3.0, rim-1.0), (W-3.6, 2.0), (W-3.6, 0.1)], black if style != "truck" else C(CHROME, shiny=True))
+    revolve([(W, rim), (W-0.4, rim-0.7), (W-3.0, rim-1.0), (W-3.6, 2.0), (W-3.6, 0.1)], C(CHROME, shiny=True) if style in ("truck", "alum") else black)
     revolve([(-W, rim), (-W+1.0, 0.1)], black)
     lip = {"cop": black, "steel": black, "alloy": C(SILVER, shiny=True), "sport": black, "lambo": C((26, 34, 60)),
-           "offroad": black, "pickup": C(SILVER, shiny=True), "truck": C(CHROME, shiny=True)}[style]
+           "offroad": black, "pickup": C(SILVER, shiny=True), "truck": C(CHROME, shiny=True), "alum": C(CHROME, shiny=True)}[style]
     m.tube([(W-0.2, (rim-0.2)*math.cos(t), (rim-0.2)*math.sin(t)) for t in np.linspace(0, 2*math.pi, 29)[:-1]], 0.75, lip, 6, closed=True)
     spokes, sw, col = {"cop": (0, 0, black), "steel": (0, 0, black), "alloy": (5, 2.2, C(SILVER, shiny=True)), "sport": (10, 1.0, black),
                        "lambo": (5, 1.4, C((30, 44, 82))), "offroad": (8, 1.8, black),
-                       "pickup": (6, 2.0, C(SILVER, shiny=True)), "truck": (10, 1.4, C(CHROME, shiny=True))}[style]
+                       "pickup": (6, 2.0, C(SILVER, shiny=True)), "truck": (10, 1.4, C(CHROME, shiny=True)),
+                       "alum": (0, 0, black)}[style]
     for i in range(spokes):
         a = 2*math.pi*i/spokes
         for off in ((-0.14, 0.14) if style in ("sport", "lambo") else (0.0,)):
@@ -163,6 +164,15 @@ def wheel_model(style):
         for i in range(5):                                     # wheel nuts poking through the cap
             a = 2*math.pi*i/5 + 0.3
             m.cyl((W-2.2, 3.0*math.cos(a), 3.0*math.sin(a)), (W-1.3, 3.0*math.cos(a), 3.0*math.sin(a)), 0.6, silver, n=6)
+    elif style == "alum":    # polished ten-hole truck wheel with a chrome hub and lug nuts
+        silver, hole = C(CHROME, shiny=True), C((10, 10, 12))
+        for i in range(10):
+            a = 2*math.pi*i/10
+            m.cyl((W-3.5, 7.9*math.cos(a), 7.9*math.sin(a)), (W-2.9, 7.9*math.cos(a), 7.9*math.sin(a)), 1.5, hole, n=10)
+            m.cyl((W-2.6, 4.6*math.cos(a+0.31), 4.6*math.sin(a+0.31)), (W-1.0, 4.6*math.cos(a+0.31), 4.6*math.sin(a+0.31)), 0.6, silver, n=6)
+        m.cyl((W-3.6, 0, 0), (W-2.2, 0, 0), 6.0, silver, n=24)
+        m.cyl((W-2.2, 0, 0), (W+0.6, 0, 0), 3.2, silver, n=18, r1=2.4)
+        m.cyl((W+0.6, 0, 0), (W+1.2, 0, 0), 1.6, C(STEEL, shiny=True), n=12)
     elif style == "steel":
         m.cyl((W-3.6, 0, 0), (W-1.4, 0, 0), 5.4, C(CHROME, shiny=True), n=20)
         m.cyl((W-1.4, 0, 0), (W-0.4, 0, 0), 5.0, C(CHROME, shiny=True), n=20, r1=2.6)

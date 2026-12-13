@@ -141,7 +141,7 @@ local function FindNearestOfficerForCoroner(pos, preferredCop, maxDist)
     local best, bestDist = nil, maxDist
     for _, ent in ipairs(ents.GetAll()) do
         if IsValid(ent) and ent:IsNPC() and ent:Health() > 0 and not ent.IsCoronerOfficer then
-            if ent:GetClass() == "npc_metropolice" or ent.IsMCPDUnit then
+            if ent.IsMCPDUnit then
                 local d = ent:GetPos():Distance(pos)
                 if d < bestDist then
                     bestDist = d
@@ -197,6 +197,10 @@ local function NotifyNearbyPlayers(pos, radius, msg, voSound, codeMsg)
             ply:ChatPrint(msg)
         end
     end
+end
+
+function TBMG_EMERGENCY.Announce(pos, msg)
+    NotifyNearbyPlayers(pos, 1400, msg)
 end
 
 -- Helper: Make any emergency responder completely friendly to everyone (except fires!)
@@ -536,7 +540,7 @@ function TBMG_EMERGENCY.FindNearbyActiveAmbulance(pos, maxDist)
     maxDist = maxDist or EMS_SCENE_RADIUS
     local best, bestDist = NULL, maxDist
     for _, ent in ipairs(ents.FindByClass("ent_tbmg_ambulance")) do
-        if IsValid(ent) and not ent.IsDestroyed and not ent.BailedOut
+        if IsValid(ent) and not ent.IsDestroyed and not ent.BailedOut and not IsValid(ent.StretcherJob)
            and (ent.DispatchState == "enroute" or ent.DispatchState == "on_scene")
            and (ent.HandledBodiesCount or 0) < MAX_BODIES_PER_VISIT then
             local d = ent:GetPos():Distance(pos)
@@ -973,6 +977,7 @@ function TBMG_EMERGENCY.SpawnFirefighter(pos, ang, homeTruck, firePos)
     npc:SetNWString("PrintName", "Firefighter")
     npc:SetNWBool("TBMG_IsFirefighter", true)
     npc:SetNWBool("TBMG_SprayingWater", false)
+    TBMG_EMERGENCY.DressFirefighter(npc)
 
     MakeEmergencyFriendly(npc)
     table.insert(ActiveFiremen, npc)
@@ -1160,6 +1165,7 @@ hook.Add("PlayerSpawnedNPC", "TBMG_SpawnEmergencyServices", function(ply, npc)
         npc:SetMaxHealth(150)
         npc:SetNWString("PrintName", "Firefighter")
         npc:SetNWBool("TBMG_IsFirefighter", true)
+        TBMG_EMERGENCY.DressFirefighter(npc)
         MakeEmergencyFriendly(npc)
         table.insert(ActiveFiremen, npc)
 
@@ -1208,7 +1214,7 @@ local function FindNearestAvailableOfficer(pos, maxDist, ignoreEnt)
     local best, bestDist = nil, maxDist or 2600
     for _, ent in ipairs(ents.GetAll()) do
         if IsValid(ent) and ent ~= ignoreEnt and ent:IsNPC() and ent:Health() > 0 and not ent.IsCoronerOfficer then
-            local isCop = (ent:GetClass() == "npc_metropolice" or ent.IsMCPDUnit)
+            local isCop = ent.IsMCPDUnit
             if isCop and not ent.TBMG_InvestigatingBody and not IsValid(ent:GetEnemy()) then
                 local d = ent:GetPos():Distance(pos)
                 if d < bestDist then
@@ -1367,7 +1373,7 @@ hook.Add("Think", "TBMG_EmergencyServicesAI", function()
                         local directCop = nil
                         for _, ent in ipairs(ents.FindInSphere(rPos, 640)) do
                             if IsValid(ent) and ent:IsNPC() and ent:Health() > 0
-                               and (ent:GetClass() == "npc_metropolice" or ent.IsMCPDUnit)
+                               and ent.IsMCPDUnit
                                and not ent.IsCoronerOfficer
                                and not ent.TBMG_InvestigatingBody and not IsValid(ent:GetEnemy())
                                and ent:Visible(rag) then
@@ -1677,10 +1683,10 @@ hook.Add("Think", "TBMG_EmergencyServicesAI", function()
                         -- Partner medic mirrors the lead medic's outcome cleanly
                         StopScriptedPose(m)
                         m:SetNWBool("TBMG_MedicKneeling", false)
-                        if rec.state == "revived" and IsValid(rec.survivor) then
+                        if rec.state == "revived" and (IsValid(rec.survivor) or rec.onStretcher) then
                             m.MedicState = "check_survivor"
                             m.StateStart = now
-                            FacePosition(m, rec.survivor:GetPos())
+                            FacePosition(m, IsValid(rec.survivor) and rec.survivor:GetPos() or rec.patientPos)
                         else
                             m.MedicState = "disappointed_look"
                             m.StateStart = now
@@ -1711,13 +1717,25 @@ hook.Add("Think", "TBMG_EmergencyServicesAI", function()
                                 local rPos = rec.ragdoll:GetPos()
                                 local survived = (math.random() < GetEMSReviveChance())
 
-                                if survived then
-                                    -- OUTCOME A: VERY LOW CHANCE REVIVAL!
+                                local ride = m.HomeAmbulance
+                                if survived and IsValid(ride) and not ride.IsDestroyed and not ride.BailedOut
+                                   and not ride.StretcherPatient then
+                                    -- OUTCOME A: they have a pulse and go to hospital on the stretcher
+                                    rec.state      = "revived"
+                                    rec.onStretcher = true
+                                    rec.patientPos = rPos
+                                    ride.StretcherPatient = rec
+                                    m:EmitSound("items/smallmedkit1.wav", 78, 105)
+                                    NotifyNearbyPlayers(rPos, 1300, "[EMS Paramedic] We got a pulse! Get the stretcher, this one's going to hospital.")
+                                    m.MedicState = "check_survivor"
+                                    m.StateStart = now
+                                elseif survived then
+                                    -- OUTCOME A without a free ambulance: they get up and walk it off
                                     local survivor = SpawnRevivedSurvivor(rec, rPos)
                                     rec.ragdoll:Remove()
                                     rec.state    = "revived"
                                     rec.survivor = survivor
-                                    rec.goingToHospital = IsValid(m.HomeAmbulance) and (math.random() < 0.50)
+                                    rec.goingToHospital = false
 
                                     m:EmitSound("items/smallmedkit1.wav", 78, 105)
                                     if IsValid(survivor) then
@@ -1781,7 +1799,8 @@ hook.Add("Think", "TBMG_EmergencyServicesAI", function()
                         FacePosition(m, surv:GetPos())
                         m:SetSchedule(SCHED_IDLE_STAND)
                     end
-                    if (now - (m.StateStart or now)) >= 4.2 or not IsValid(surv) then
+                    if (now - (m.StateStart or now)) >= (rec and rec.onStretcher and 1.5 or 4.2)
+                       or not (IsValid(surv) or (rec and rec.onStretcher)) then
                         if m.IsLeadMedic and IsValid(surv) then
                             if rec and rec.goingToHospital and IsValid(m.HomeAmbulance) then
                                 NotifyNearbyPlayers(m:GetPos(), 1300, "[EMS Paramedic] Let's get you to the hospital — come with us to the ambulance.")
@@ -1902,7 +1921,13 @@ hook.Add("Think", "TBMG_EmergencyServicesAI", function()
                                 redirected = true
                             end
                         end
-                        if not redirected then
+                        if amb.StretcherPatient or IsValid(amb.StretcherJob) then
+                            -- the ambulance starts the stretcher run once both medics are free
+                            if not redirected and m:GetPos():DistToSqr(amb:GetPos()) > 220 * 220 then
+                                m:SetLastPosition(amb:GetPos())
+                                m:SetSchedule(SCHED_FORCED_GO_RUN)
+                            end
+                        elseif not redirected then
                             local d = m:GetPos():Distance(amb:GetPos())
                             if d <= 190 or (now - (m.StateStart or m.SpawnTime) > 26) then
                                 m:Remove()

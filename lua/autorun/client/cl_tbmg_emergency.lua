@@ -5,10 +5,8 @@
       • ValveBiped.Bip01_Head1  : +X = up, -Y = front face, +Y = back of head
       • ValveBiped.Bip01_Spine2 : +X = up, +Y = chest front, -Y = back
     Renders:
-      • EMS Paramedic: drawn by cl_tbmg_vest.lua
-      • Firefighter:   Rounded Yellow/Red Firefighter Helmet + SCBA Air Tank +
-                       Reflective Lime-Yellow Turnout Stripes + Pressurized
-                       Animated Water Stream & Mist Spray when extinguishing!
+      • EMS Paramedic and Firefighter gear: drawn by cl_tbmg_vest.lua
+      • Firefighter:   pressurized animated water stream & mist when extinguishing
 ===========================================================================--]]
 
 if not CLIENT then return end
@@ -18,7 +16,6 @@ local BeamMat  = Material("trails/laser")
 local GlowMat  = Material("sprites/light_glow02_add")
 
 local SharedCube = nil
-local SharedDome = nil
 
 local function EnsureAssets()
     if not IsValid(SharedCube) then
@@ -26,13 +23,6 @@ local function EnsureAssets()
         if IsValid(SharedCube) then
             SharedCube:SetNoDraw(true)
             SharedCube:SetMaterial("models/debug/debugwhite")
-        end
-    end
-    if not IsValid(SharedDome) then
-        SharedDome = ClientsideModel("models/hunter/misc/sphere025x025.mdl", RENDERGROUP_OPAQUE)
-        if IsValid(SharedDome) then
-            SharedDome:SetNoDraw(true)
-            SharedDome:SetMaterial("models/debug/debugwhite")
         end
     end
 end
@@ -47,50 +37,6 @@ local function DrawBonePiece(mdl, bonePos, boneAng, localPos, localAng, scaleVec
     mdl:EnableMatrix("RenderMultiply", m)
     render.SetColorModulation(r, g, b)
     mdl:DrawModel()
-end
-
-local function DrawFirefighterGear(ent)
-    local ang0 = Angle(0, 0, 0)
-    render.MaterialOverride(WhiteMat)
-
-    -- 1. Classic Rounded Yellow Firefighter Helmet with Rear Neck Guard & Red Front Shield!
-    --    (`Head1`: +X = up, -Y = front face, +Y = back of head!)
-    local headIdx = ent:LookupBone("ValveBiped.Bip01_Head1")
-    if headIdx then
-        local hm = ent:GetBoneMatrix(headIdx)
-        if hm and hm:GetTranslation():LengthSqr() > 1 then
-            local hPos, hAng = hm:GetTranslation(), hm:GetAngles()
-            -- Rounded Safety-Yellow Helmet Dome
-            DrawBonePiece(SharedDome, hPos, hAng, Vector(4.8, 0.2, 0), ang0, Vector(0.78, 1.00, 0.98), 0.98, 0.80, 0.06)
-            -- Top structural fire-helmet ridge crest
-            DrawBonePiece(SharedCube, hPos, hAng, Vector(7.4, 0.3, 0), ang0, Vector(0.18, 0.72, 0.18), 0.98, 0.82, 0.10)
-            -- Wide protective helmet brim (extended longer toward +Y back of neck!)
-            DrawBonePiece(SharedCube, hPos, hAng, Vector(3.0, 1.4, 0), ang0, Vector(0.08, 1.32, 1.04), 0.94, 0.75, 0.05)
-            -- Red Front Leather Fire Shield Emblem (-Y = front!)
-            DrawBonePiece(SharedCube, hPos, hAng, Vector(5.3, -5.2, 0), ang0, Vector(0.36, 0.09, 0.34), 0.86, 0.10, 0.10)
-        end
-    end
-
-    -- 2. SCBA Yellow Air Cylinder + Reflective Turnout Coat Stripes
-    --    (`Spine2`: +X = up, +Y = chest front, -Y = back!)
-    local sp2 = ent:LookupBone("ValveBiped.Bip01_Spine2")
-    if sp2 then
-        local sm = ent:GetBoneMatrix(sp2)
-        if sm and sm:GetTranslation():LengthSqr() > 1 then
-            local p, a = sm:GetTranslation(), sm:GetAngles()
-            -- Yellow SCBA breathing tank on back (-Y)
-            DrawBonePiece(SharedCube, p, a, Vector(0.8, -8.2, 0), ang0, Vector(1.28, 0.50, 0.50), 0.96, 0.78, 0.08)
-            DrawBonePiece(SharedCube, p, a, Vector(8.2, -8.2, 0), ang0, Vector(0.20, 0.22, 0.22), 0.74, 0.76, 0.80)
-            DrawBonePiece(SharedCube, p, a, Vector(0.8, -8.8, 0), ang0, Vector(0.22, 0.56, 0.56), 0.12, 0.13, 0.15)
-            -- High-visibility Lime-Yellow Reflective Turnout Coat Bands (Front & Back!)
-            DrawBonePiece(SharedCube, p, a, Vector(2.4,  5.8, 0), ang0, Vector(0.14, 0.07, 0.96), 0.88, 0.98, 0.18)
-            DrawBonePiece(SharedCube, p, a, Vector(-1.2, 5.8, 0), ang0, Vector(0.14, 0.07, 0.96), 0.88, 0.98, 0.18)
-            DrawBonePiece(SharedCube, p, a, Vector(-1.2, -5.8, 0), ang0, Vector(0.14, 0.07, 0.94), 0.88, 0.98, 0.18)
-        end
-    end
-
-    render.SetColorModulation(1, 1, 1)
-    render.MaterialOverride(nil)
 end
 
 local function DrawFirefighterWaterStream(ent)
@@ -191,15 +137,6 @@ hook.Add("PostDrawOpaqueRenderables", "TBMG_EmergencyNPCGear", function(bDepth, 
     for _, ent in ipairs(ents.FindByClass("npc_citizen")) do
         if IsValid(ent) and not ent:IsDormant() then
             UpdateEmergencyHeadAndArmBones(ent, now)
-            if ent:GetNWBool("TBMG_IsEMSParamedic", false) or ent:GetNWBool("TBMG_IsFirefighter", false) then
-                if not anyFound then
-                    EnsureAssets()
-                    anyFound = true
-                end
-                if not ent:GetNWBool("TBMG_IsEMSParamedic", false) then
-                    DrawFirefighterGear(ent)          -- paramedics are dressed by cl_tbmg_vest.lua
-                end
-            end
         end
     end
     for _, ent in ipairs(ents.FindByClass("npc_metropolice")) do

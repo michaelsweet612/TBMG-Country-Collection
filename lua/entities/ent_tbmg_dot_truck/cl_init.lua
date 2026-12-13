@@ -28,15 +28,31 @@ end
 local BOARD = { left = Arrow(-1, -24), right = Arrow(1, -24), both = Both(), block = {} }
 for x = -28, 28, 8 do BOARD.block[#BOARD.block + 1] = { x, 94 } end      -- a straight bar
 
+local HINGE = Vector(0, -68, 80)                        -- the board folds forward, flat over the bed
 local LIT, DARK = Color(255, 176, 34), Color(78, 52, 18)
 local LAMP_MIN, LAMP_MAX = Vector(-1.2, -0.4, -1.2), Vector(1.2, 0.4, 1.2)
 
 function ENT:DrawBoard()
-    local on = self:GetNWBool("TBMG_Lights", false) and (CurTime() % 1.0) < 0.7
-    local ang = self:GetAngles()
+    local up = self:GetNWBool("TBMG_BoardUp", false) and 1 or 0
+    self.BoardFrac = math.Approach(self.BoardFrac or up, up, FrameTime() * 0.6)
+    local down = (1 - self.BoardFrac) * 90
+    local hinge = self:LocalToWorld(HINGE)
+    local ang = self:LocalToWorldAngles(Angle(0, 0, -down))
+
+    if not IsValid(self.BoardMdl) then
+        self.BoardMdl = ClientsideModel("models/tbmg/vehicles/dot_board.mdl", RENDERGROUP_OPAQUE)
+        if not IsValid(self.BoardMdl) then return end
+        self.BoardMdl:SetNoDraw(true)
+    end
+    self.BoardMdl:SetPos(hinge)
+    self.BoardMdl:SetAngles(ang)
+    self.BoardMdl:SetupBones()
+    self.BoardMdl:DrawModel()
+
+    local on = up == 1 and self:GetNWBool("TBMG_Lights", false) and (CurTime() % 1.0) < 0.7
     render.SetColorMaterial()
     for _, p in ipairs(BOARD[self:GetNWString("TBMG_DOTSide", "left")] or BOARD.left) do
-        render.DrawBox(self:LocalToWorld(Vector(p[1], -69.2, p[2])), ang, LAMP_MIN, LAMP_MAX, on and LIT or DARK)
+        render.DrawBox(LocalToWorld(Vector(p[1], -1.9, p[2] - HINGE.z), angle_zero, hinge, ang), ang, LAMP_MIN, LAMP_MAX, on and LIT or DARK)
     end
 end
 
@@ -46,6 +62,7 @@ end
 
 function ENT:OnRemove()
     if IsValid(self.DriverMdl) then self.DriverMdl:Remove() end
+    if IsValid(self.BoardMdl) then self.BoardMdl:Remove() end
 end
 
 function ENT:Draw()
@@ -61,7 +78,28 @@ function ENT:Draw()
     if self:GetNWString("TBMG_ModelKey", "tow_truck") == "dot_truck" then self:DrawBoard() end
 end
 
+local Rope = Material("cable/cable2")
+
+--- The tow rope on anything this truck is dragging off
+function ENT:DrawRopes()
+    if CurTime() > (self.NextRopeScan or 0) then
+        self.NextRopeScan = CurTime() + 0.3
+        self.Roped = nil
+        for _, ent in ipairs(ents.FindByClass("prop_physics")) do
+            if ent:GetNWEntity("TBMG_RopeTo") == self then self.Roped = ent break end
+        end
+    end
+    local prop = self.Roped
+    if not IsValid(prop) then return end
+    local a, b = self:LocalToWorld(Vector(0, -184, 62)), prop:WorldSpaceCenter()
+    render.SetMaterial(Rope)
+    render.DrawBeam(a, b, 2.6, 0, (b - a):Length() / 24, Color(190, 196, 204))
+    render.SetColorMaterial()
+    render.DrawSphere(b, 3, 8, 8, Color(40, 42, 48))
+end
+
 function ENT:DrawTranslucent()
+    if self:GetNWString("TBMG_ModelKey", "tow_truck") == "heavy_wrecker" then self:DrawRopes() end
     if TBMG_JEEP_BODY and TBMG_JEEP_BODY.DrawLights then
         TBMG_JEEP_BODY.DrawLights(self, self:GetEngineActive(), self:GetNWBool("TBMG_Lights", false), self:GetNWString("TBMG_ModelKey", "tow_truck"))
     end
