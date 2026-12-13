@@ -1,6 +1,7 @@
 """Every model the generator builds."""
 from cars import *
 from heavy import *
+from armored import armored
 
 CIV_CROWN = [(20, 22, 26), (232, 234, 236), (150, 156, 166), (92, 18, 28), (30, 48, 86)]
 CIV_CHARGER = [(18, 19, 22), (244, 150, 196), (168, 24, 30), (30, 80, 170), (110, 116, 124)]
@@ -23,6 +24,7 @@ VEHICLES = {
     "police_van": lambda: express("police_van", police=True),
     "coroner_van": lambda: express("coroner_van", coroner=True),
     "swat_van": bearcat,
+    "armored_truck": armored,
     "ambulance": ambulance,
     "fire_truck": firetruck,
     "semi_police": lambda: semi("semi_police", True),

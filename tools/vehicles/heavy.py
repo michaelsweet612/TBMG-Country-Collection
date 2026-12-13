@@ -45,8 +45,7 @@ def express(key, police=False, coroner=False):
     for s in (1, -1):
         m.box((s*17, rear(72)-0.2, 72), (11.5, 0.4, 7.5), C(GLASS_DARK), bevel=0.3, pitch=-4.95)
         m.box((s*4, -112.7, 50), (2.6, 0.5, 0.8), black, bevel=0.3)
-    plate(v, -112.5, 40, "back", text)
-    plate(v, 112.8 if police else 109.0, 21.6, "front", text)
+    plate(v, -112.5, 40)
     for y, fr in ((68, True), (-64, False)):
         v.wheel(37.4, y, 17.5, 17.5, 5.0, "steel" if fleet else "alloy", fr)
     v.head = [(27.6, 107, 36.6), (-27.6, 107, 36.6)]
@@ -128,8 +127,7 @@ def bearcat():
     b.decal(v.txt("motto", ["CONTAIN", "PROSECUTION", "RESISTING"], blue, "bold", size=72), -20, 45, 9.0)
     b.decal(v.txt("swat", ["MCPD SWAT"], blue, size=150), -62, 70.5, 8.0, maxw=42)
     flat_decal(m, v.txt("tac", ["MCPD", "TACTICAL"], blue, size=110), (-19, -108.4, 66), 22, "back")
-    plate(v, -112.6, 34, "back")
-    plate(v, 115.0, 30, "front")
+    plate(v, -112.6, 34)
     for y, fr in ((58, True), (-62, False)):
         v.wheel(38.6, y, 22, 22, 7.6, "offroad", fr)
     pushbar(m, 113.6, 25, 24, 60, 42)
@@ -255,8 +253,7 @@ def ambulance():
         box_decal(m, v.atlas.add("star", star_of_life()), s, hw, -30, 62, 17)
     b.top_decal(v.txt("amb", ["AMBULANCE"], RED, "black", size=110), 86, 46)
     flat_decal(m, v.txt("amb", ["AMBULANCE"], RED, "black", size=110), (0, y0-0.3, 107), 40, "back")
-    plate(v, y0-7.0, 28, "back", "EMS-911")
-    plate(v, 109.4, 21.6, "front", "EMS-911")
+    plate(v, y0-7.0, 28)
     v.lights(19, b.top_z(19, 0)+2.2, 24, RED_LAMP, RED_LAMP)
     for x in (-41, -29, 29, 41):   # box-body flashers
         for yy, face in ((y1+0.2, 1), (y0-0.6, -1)):
@@ -398,8 +395,7 @@ def firetruck():
     for y in np.arange(y0+10, -6, 9):
         m.tube([(-16, float(y), 105.5), (16, float(y), 105.5)], 0.8, silver, 5)
     m.cyl((-30, -30, 103), (30, -30, 103), 4.6, C((190, 150, 70)))
-    plate(v, y0-7.2, 30, "back", "FD-01")
-    plate(v, 120.0, 27, "front", "FD-01")
+    plate(v, y0-7.2, 30)
     for y, fr, dual in ((72, True, False), (-76, False, True)):
         v.wheel(38.4 if fr else 43.6, y, 20.5, 20.5, 5.4, "steel", fr, dual)
     v.lights(52, b.top_z(52, 0)+2.2, 32, RED_LAMP, RED_LAMP)
@@ -620,8 +616,7 @@ def heavywrecker():
     bumper(m, 163, 29, 50, 7.0, 4.6, chrome)
     m.box((0, 167.8, 27), (16, 0.6, 3.0), black, bevel=0.5)
 
-    plate(v, y0-3.8, 34, "back", "DOT-HVY")
-    plate(v, 168.6, 33, "front", "DOT-HVY")
+    plate(v, y0-3.8, 34)
     for yy, fr, dual in ((128, True, False), (-68, False, True), (-112, False, True)):
         v.wheel(41.5 if fr else 43.8, yy, 21, 21, 5.8, "alum", fr, dual)
     v.lights(23, 130, 34, AMBER_LAMP, AMBER_LAMP)
@@ -675,6 +670,7 @@ def semi(key, police=False):
     m.box((0, 156, 28), (49, 5.0, 8), black if police else chrome, bevel=3)
     m.box((0, 126, 34), (22, 24, 4), black, bevel=1)
     # frame, fifth wheel, tanks, steps, stacks
+    m.box((0, -119, 36), (19.5, 1.0, 1.4), black)                                     # plate bar
     for s in (1, -1):
         m.box((s*19, -4, 33), (2.6, 116, 4.6), black, bevel=0.6)
     for y in (-110, -76, -34, 40, 96):
@@ -729,13 +725,13 @@ def semi(key, police=False):
         bull.box((s*42, 162.2, 28), (5, 0.6, 4), C((246, 170, 20)), bevel=0.4)
     for z in (40, 56, 72):
         bull.tube([(-22, 165, z), (22, 165, z)], 2.4, black)
+    plate(v, -120, 36)
     if not police:
         v.bull = bull
         white = (240, 240, 240)
         cab.decal(v.txt("co", ["TBMG FREIGHT"], white, "black", size=100), 48, 72, 8.0, maxw=38)
         for s in (1, -1):
             flat_decal(m, v.txt("dot", ["MAIN CITY, USA", "USDOT 1871977"], white, "bold", size=70), (s*46.3, -8, 66), 34, "right" if s > 0 else "left")
-        plate(v, 161.4, 22, "front", "TRK-018")
         return v
     m.extend(bull)
     for s in (1, -1):
@@ -748,7 +744,6 @@ def semi(key, police=False):
         hood.band(C(ROYAL), 72, 140, lambda y: 74-(y-72)*0.12, lambda y: 77.4-(y-72)*0.12, sides=(s,))
         hood.decal(v.txt("tbmg", ["TBMG"], ROYAL, "black", size=90), 82, 67, 6, sides=(s,))
     hood.top_decal(v.txt("police", ["POLICE"], ROYAL, "black", size=90), 134, 34)
-    plate(v, 169.0, 28, "front")
     v.lights(8, 153, 30, BLUE_LAMP, RED_LAMP)    # on top of the sleeper roof
     v.grille_strobes(168, 56, 16, BLUE_LAMP, RED_LAMP)
     return v
@@ -823,6 +818,7 @@ def trailer():
     m.box((0, 135, 45.8), (24, 24, 2.6), black, bevel=0.8)
     for y in (-118, -162):
         v.wheel(44, y, 22, 22, 6.0, "truck", False, True)
+    plate(v, -194.8, 62)
     v.tail = [(42, -198, 52), (-42, -198, 52)]
     v.turnr = [(49, -198, 44), (-49, -198, 44)]
     v.phys.append(taper_hull(-195, 158, 44, 152, 52, 52))
@@ -1007,6 +1003,8 @@ def tanker(wreck=False):
     m.box((0, 135, 45), (30, 24, 1.6), black, bevel=0.8)
     for y in (-118, -162):
         v.wheel(44, y, 22, 22, 6.0, "truck", False, True)
+    m.box((-20, -195, 37.5), (2.0, 0.5, 3.5), black)                        # plate bracket on the bumper
+    plate(v, -195, 39.8, x=-20)
     v.tail = [(42, -198, 52), (-42, -198, 52)]
     v.turnr = [(49, -198, 44), (-49, -198, 44)]
     v.phys.append(taper_hull(-186, 148, 40, 136 if wreck else 148, 46, 40))
@@ -1052,8 +1050,8 @@ def towtruck():
         m.box((s*40, y0-2.6, 26), (7, 2.0, 3.4), black)
         b.decal(v.txt("dot", ["TBMG DOT"], (18, 19, 22), "black", size=100), 24, 43, 6.4, sides=(s,))
         b.decal(v.txt("tow", ["TOWING  -  511"], (18, 19, 22), "bold", size=80), 24, 35.6, 3.8, sides=(s,))
-    plate(v, y0-5.6, 26, "back", "DOT-511")
-    plate(v, 109.4, 21.6, "front", "DOT-511")
+    m.box((0, y0-2.4, 26.5), (9.5, 2.0, 4.4), black)                                   # plate holder
+    plate(v, y0-4.7, 26)
     v.lights(19, b.top_z(19, 0)+2.2, 26, AMBER_LAMP, AMBER_LAMP)
     for y, fr, dual in ((68, True, False), (-140, False, True)):
         v.wheel(37.4 if fr else 41.4, y, 17.5, 17.5, 4.6, "steel", fr, dual)
@@ -1217,8 +1215,8 @@ def rollback(key):
     m.box((0, y0+2, 24), (30, 1.6, 2.4), black)
 
     tag = "DOT-513" if mv else "DOT-512"
-    plate(v, y0-0.6, 30, "back", tag)
-    plate(v, 119.4 if mv else 118.4, 30, "front", tag)
+    m.box((0, y0+1.0, 29.5), (9.5, 1.0, 5.2), black)                                   # plate holder
+    plate(v, y0-0.3, 30)
     v.lights(12, cab.top_z(12, 0)+2.2, 24, AMBER_LAMP, AMBER_LAMP)
     v.wheel(39.0, 86, 20, 20, 5.4, "alum", True)
     v.wheel(42.0, -140, 20, 20, 5.0, "alum", False, True)

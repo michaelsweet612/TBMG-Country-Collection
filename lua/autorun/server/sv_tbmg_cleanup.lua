@@ -20,6 +20,7 @@ local LITTER = C.Litter
 local REACH = 500               -- props this close together are one mess
 local GIANT, HEAVY = 90, 400    -- longer or heavier than this: the wrecker's job
 local MAX_CREWS, MAX_WRECKERS = 2, 1
+local FEW = 4        -- this many things or fewer is a quick grab: no cones, no arrow board
 local CLASSES = { prop_physics = true, prop_physics_multiplayer = true }
 
 -- ============================================================================
@@ -144,6 +145,13 @@ function C.Plan(props, centre, u, leftW, rightW)
         sLo, sHi = math.min(sLo, d:Dot(v) - r), math.max(sHi, d:Dot(v) + r)
     end
 
+    -- only a few things: just pull over toward the near kerb with the lights going
+    if #props <= FEW then
+        local kerbS = (sLo + sHi) >= 0 and rightW - 60 or -leftW + 60
+        return { u = u, quick = true, side = "quick", block = false, cones = {},
+                 park = Ground(centre + u * (aLo - 220) + v * kerbS) }
+    end
+
     local freeLeft, freeRight = leftW + sLo, rightW - sHi
     local plan = { u = u, block = math.max(freeLeft, freeRight) < 150 }
     local function At(a, s) return Ground(centre + u * a + v * s) end
@@ -213,7 +221,7 @@ local function StartJob(kind, props)
     if not u then return false end
     if math.random(1, 2) == 1 then u, leftW, rightW = -u, rightW, leftW end
 
-    local job = { kind = kind, props = props, centre = centre, u = u }
+    local job = { kind = kind, props = props, centre = centre, u = u, leftW = leftW, rightW = rightW }
     local variant, park = "dot_truck", nil
     if kind == "crew" then
         job.plan = C.Plan(props, centre, u, leftW, rightW)
@@ -271,6 +279,8 @@ function C.Abort(truck)
     TBMG_DOT.Blocks[truck] = nil
     if IsValid(job.worker) then
         if IsValid(job.worker.Held) then Release(job.worker.Held) end
+        for _, p in ipairs(job.worker.Packed or {}) do Release(p) end     -- tip the crate back out
+        if IsValid(job.worker.Crate) then job.worker.Crate:Remove() end
         TBMG_DOT.Blocks[job.worker] = nil
         job.worker:Remove()
     end
@@ -312,8 +322,10 @@ local function Parked(truck, job)
         truck:SetEngine(true)
         return
     end
-    truck:SetNWString("TBMG_DOTSide", job.plan.side)
-    truck:SetNWBool("TBMG_BoardUp", true)
+    if not job.plan.quick then
+        truck:SetNWString("TBMG_DOTSide", job.plan.side)
+        truck:SetNWBool("TBMG_BoardUp", true)
+    end
 
     local worker = ents.Create("ent_tbmg_dot_cleaner")
     if not IsValid(worker) then return end
@@ -322,6 +334,10 @@ local function Parked(truck, job)
     worker.Truck, worker.Job = truck, job
     worker:Spawn()
     job.worker = worker
+    if job.plan.quick then
+        worker.Step = "props"                 -- straight to the crate
+        TBMG_DOT.Cones[worker] = true         -- no cones out, so traffic has to steer round him
+    end
     if job.plan.lines then
         TBMG_DOT.Blocks[truck], TBMG_DOT.Blocks[worker] = job.plan.lines[1], job.plan.lines[2]
     end
@@ -468,6 +484,12 @@ function C.Dispatch()
                     job.props[#job.props + 1], p.TBMG_CleanJob = p, job
                     table.remove(ready, i)
                 end
+            end
+            -- more turned up before it got there: now it's worth doing properly
+            if job.plan.quick and job.stage == "drive" and #job.props > FEW and IsValid(job.truck) then
+                job.plan = C.Plan(job.props, job.centre, job.u, job.leftW, job.rightW)
+                job.park = job.plan.park
+                job.truck:RouteTo(job.park)
             end
         end
     end

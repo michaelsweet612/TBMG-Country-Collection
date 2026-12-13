@@ -426,7 +426,7 @@ function ENT:FindBehind(ply)
             if ent ~= self and not ent.TBMG_Towed and not IsValid(ent.PlayerDriver) then
                 local d = ent:GetPos():DistToSqr(back)
                 if d < bestDist then
-                    if kind == "heavy_wrecker" and self.Variant ~= "heavy_wrecker" then tooBig = true
+                    if (kind == "heavy_wrecker" or ent.IsArmored) and self.Variant ~= "heavy_wrecker" then tooBig = true
                     else best, bestDist = ent, d end
                 end
             end

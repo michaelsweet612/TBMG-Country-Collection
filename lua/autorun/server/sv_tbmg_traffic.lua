@@ -1031,16 +1031,17 @@ function TBMG_TRAFFIC.SpawnTruckDriver(pos, yaw, spawnerPly, isGlobalTraffic, is
     return truck
 end
 
-function TBMG_TRAFFIC.SpawnCivilianVan(pos, yaw, spawnerPly, isGlobalTraffic)
+function TBMG_TRAFFIC.SpawnCivilianVan(pos, yaw, spawnerPly, isGlobalTraffic, variant)
     local van = ents.Create("ent_tbmg_van")
     if not IsValid(van) then return NULL end
+    van.InitialVariant = variant
     van:SetPos(pos + Vector(0, 0, 24))
     van:SetAngles(Angle(0, (yaw or 0) - 90, 0))
     van.IsGlobalTraffic = isGlobalTraffic and true or false
     van:Spawn()
     van:Activate()
     if IsValid(spawnerPly) then
-        undo.Create("Civilian Van")
+        undo.Create(variant == "armored_truck" and "Armored Cash Truck" or "Civilian Van")
             undo.AddEntity(van)
             undo.SetPlayer(spawnerPly)
         undo.Finish()
@@ -1336,6 +1337,8 @@ hook.Add("PlayerSpawnedVehicle", "TBMG_ConvertSpawnmenuVehicles", function(ply, 
         SpawnSimple("ent_tbmg_civilian_car", "TbMg Rancher 1500", "rancher")
     elseif vType == "tbmg_veh_civilian_van" then
         SpawnSimple("ent_tbmg_van", "Civilian Cargo Van")
+    elseif vType == "tbmg_veh_armored_truck" then
+        SpawnSimple("ent_tbmg_van", "Armored Cash Truck", "armored_truck")
     elseif vType == "tbmg_veh_ambulance" then
         SpawnSimple("ent_tbmg_ambulance", "EMS Ambulance")
     elseif vType == "tbmg_veh_firetruck" then
@@ -1608,7 +1611,8 @@ hook.Add("Think", "TBMG_GlobalTrafficManager", function()
             elseif roll > 0.86 then
                 spawned = IsValid(TBMG_TRAFFIC.SpawnTaxi(pos, yaw))
             elseif allowVans and roll < 0.50 then
-                spawned = IsValid(TBMG_TRAFFIC.SpawnCivilianVan(pos, yaw, nil, true))
+                -- now and then the bank's cash run comes through instead
+                spawned = IsValid(TBMG_TRAFFIC.SpawnCivilianVan(pos, yaw, nil, true, math.random() < 0.2 and "armored_truck" or nil))
             end
             if not spawned then
                 TBMG_TRAFFIC.SpawnCivilianCar(pos, yaw, nil, true)

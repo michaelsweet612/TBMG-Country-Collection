@@ -37,9 +37,7 @@ def crown(key, police=True, parking=False, skins=None, taxi=False):
     lamps(m, [(27, -108.2, 33.5), (-27, -108.2, 33.5)], (8.5, 0.9, 3.8), LAMP_R)
     lamps(m, [(16.5, -108.3, 33.5), (-16.5, -108.3, 33.5)], (2.0, 0.8, 3.6), LAMP_W, False)
     bumper(m, -106.6, 20.5, 38, 4.8, 3.4, v.paint)
-    number = "TAXI-07" if taxi else "187-7CST"
-    plate(v, -109.0, 30.5, "back", number)
-    plate(v, 108.6, 20, "front", number)
+    plate(v, -109.0, 30.5)
     m.tube([(-13, -109, 38), (13, -109, 38)], 0.6, C(CHROME, shiny=True))
     style = "cop"          # every Crown Vic (patrol, civilian, taxi) rides on black steelies
     for y, fr in ((65, True), (-61, False)):
@@ -147,7 +145,7 @@ def charger(key, police=True, skins=None):
     m.box((0, -103.8, 18.6), (30, 2.2, 5.0), black, bevel=1.4)
     for s in (1, -1):
         m.cyl((s*19, -108, 17), (s*19, -103, 17), 2.6, C(CHROME, shiny=True))
-    plate(v, -105.0, 28.4, "back")
+    plate(v, -105.0, 28.4)
     for y, fr in ((66, True), (-62, False)):
         v.wheel(36.4, y, 17, 17, 5.6, "sport", fr)
     v.head = [(21, 107.5, 29.3), (-21, 107.5, 29.3)]
@@ -174,7 +172,6 @@ def charger(key, police=True, skins=None):
     police_text(v, b, 2, -30, 27, 27.0, motto=("CONTAIN", "PROSECUTION", "RESISTING"), sh=17.5, mh=10.6)
     b.decal(v.txt("police", ["POLICE"], ROYAL, "black", size=80), 40, 31.4, 3.2, maxw=12)
     b.decal(v.badge(), -82, 40, 6, off=0.6)
-    plate(v, 109.6, 19.5, "front")
     pushbar(m, 109.5, 16.5, 12, 33, 32)
     for s in (1, -1):
         x = b.side_x(36, 43)
@@ -219,8 +216,7 @@ def lambo():
         m.cyl((s*9, -108, 22), (s*9, -103, 22), 3.2, C(STEEL, shiny=True))
         m.box((s*26, -90, 44), (1.0, 4.2, 5.4), black, bevel=0.6)
     m.box((0, -93, 49.6), (42, 6.2, 1.0), black, bevel=0.7, pitch=-6)
-    plate(v, -105.6, 25, "back")
-    plate(v, 108.2, 17, "front")
+    plate(v, -105.6, 25)
     for y, fr in ((66, True), (-64, False)):
         v.wheel(37.4, y, 15.5, 15.5, 6.0, "lambo", fr)
     pale = C((110, 170, 232))
@@ -279,8 +275,7 @@ def explorer():
         m.tube([(s*27, -86, 71.6), (s*27, 6, 72)], 1.0, black)
         for y in (-84, -40, 4):
             m.tube([(s*27, y, 69.6), (s*27, y, 71.6)], 0.8, black)
-    plate(v, -103.0, 35, "back")
-    plate(v, 108.6, 23, "front")
+    plate(v, -103.0, 35)
     b.band(C(ROYAL), -98, 94, 40.2, 43.2)
     b.band(C(ROYAL), -38, 44, 24.0, 26.4)
     police_text(v, b, 1, -30, 24, 33.2, sh=16, mh=9.4)
@@ -333,8 +328,7 @@ def sedan():
     m.box((0, -101, 18), (28, 2.0, 4.0), C(DARK), bevel=1.4)
     for s in (1, -1):
         m.cyl((s*21, -104.6, 16.5), (s*21, -101, 16.5), 2.2, C(CHROME, shiny=True))
-    plate(v, -103.0, 28, "back", "TBMG-042")
-    plate(v, 106.0, 20, "front", "TBMG-042")
+    plate(v, -103.0, 28)
     for y, fr in ((64, True), (-60, False)):
         v.wheel(34, y, 16, 16, 4.6, "alloy", fr)
     antenna(m, 0, -58, b.top_z(-58, 0), 5)
@@ -495,8 +489,7 @@ def pickup(key, fictional=False, dot=False):
     lamps(m, [(37.6, -115.6, 43), (-37.6, -115.6, 43)], (2.8, 1.2, 7.2), LAMP_R)
     bumper(m, -115, 23, 42, 4.6, 3.4, black if fictional else chrome)
     m.box((0, -119.6, 18), (2.4, 2.6, 2.4), black, bevel=0.5)
-    plate(v, -118.8, 27, "back", "TBMG-150")
-    plate(v, 115.6 if fictional else 112.2, 23.5, "front", "TBMG-150")
+    plate(v, -118.8, 27)
     for y, fr in ((70, True), (-68, False)):
         v.wheel(37.6, y, 19.5, 19.5, 6.0, "offroad" if fictional else "pickup", fr)
     antenna(m, 36, 46, 52, 14)

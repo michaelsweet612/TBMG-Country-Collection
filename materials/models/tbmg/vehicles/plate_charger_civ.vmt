@@ -1,6 +1,6 @@
 "VertexLitGeneric"
 {
-	"$basetexture" "models/tbmg/vehicles/decal_suspect"
+	"$basetexture" "models/tbmg/vehicles/plate_charger_civ"
 	"$nocull" "1"
 	"$halflambert" "1"
 	"$alphatest" "1"

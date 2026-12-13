@@ -17,6 +17,7 @@ local VEHICLE_CATALOG = {
     { key = "tbmg_veh_f150", model = "f150",                name = "Focus A-250",                  icon = "entities/tbmg_f150.png" },
     { key = "tbmg_veh_rancher", model = "rancher",             name = "TbMg Rancher 1500",           icon = "entities/tbmg_rancher.png" },
     { key = "tbmg_veh_civilian_van", model = "van",        name = "Civilian Cargo Van",          icon = "entities/tbmg_civilian_van.png" },
+    { key = "tbmg_veh_armored_truck", model = "armored_truck", name = "Armored Cash Truck",        icon = "entities/tbmg_armored_truck.png" },
     { key = "tbmg_veh_truck_driver", model = "semi_civ",        name = "Semi-Truck & Trailer",        icon = "entities/tbmg_truck_driver.png" },
     { key = "tbmg_veh_tanker", model = "semi_civ",              name = "Fuel Tanker Truck",           icon = "entities/tbmg_tanker.png" },
     { key = "tbmg_veh_taxi", model = "taxi",                    name = "TbMg Taxi (with driver)",     icon = "entities/tbmg_taxi.png",

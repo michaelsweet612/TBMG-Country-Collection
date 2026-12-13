@@ -126,6 +126,9 @@ def render(v, az=35, el=16, W=900, H=560, skin=0, zoom=1.0, target=None, bar=1, 
                 col = col*lam[:, None] + (170*spec**18)[:, None]*(mat == "chrome")
         elif mat.startswith("paint") or mat == "trailer_stripe":
             col = paintc*lam[:, None] + (120*spec**40)[:, None]
+        elif mat == "plate":
+            sheet = np.asarray(v.plate_img).astype(float)
+            s = sample(sheet); col = s[:, :3]*np.minimum(lam, 1.05)[:, None]; alpha = (s[:, 3] > 110).astype(float)
         elif mat == "decal":
             s = sample(atlas); col = s[:, :3]*np.minimum(lam, 1.05)[:, None]; alpha = (s[:, 3] > 110).astype(float)
         elif mat.startswith("trailer_ad"):

@@ -6,9 +6,22 @@ include("shared.lua")
 -- out, every prop into the back of the truck, cones back in, then into the cab.
 local MODELS = { "models/humans/group01/male_02.mdl", "models/humans/group01/male_05.mdl",
                  "models/humans/group01/male_08.mdl", "models/humans/group01/female_02.mdl" }
-local SPEED, ARMFUL = 100, 4
+local SPEED = 100
 local BED = Vector(-64, -82, 0)                    -- beside the bed, in the truck's space
 local DOOR = Vector(-66, 12, 0)
+-- little things don't get carried one at a time: they go in a milk crate, and the crate goes in the truck
+local CRATE, TINY, ROOM = "models/props_junk/plasticcrate01a.mdl", 20, 8
+
+local function IsTiny(prop)
+    local d = prop:OBBMaxs() - prop:OBBMins()
+    return math.max(d.x, d.y, d.z) <= TINY
+end
+
+--- How much of a crate it fills
+local function Cost(prop)
+    local d = prop:OBBMaxs() - prop:OBBMins()
+    return math.max(d.x, d.y) > 9 and 2 or 1
+end
 
 function ENT:Initialize()
     self:SetModel(MODELS[math.random(1, #MODELS)])
@@ -19,6 +32,7 @@ function ENT:Initialize()
     self.Path, self.Cones, self.Wait = {}, {}, 0.8
     self.Step = "out"
     self.NextCone, self.Slot = 1, 0
+    self.Crates, self.Used, self.Packed = 0, 0, {}
     self:Pose("idle")
 end
 
@@ -102,11 +116,86 @@ end
 local function Bed(self) return self.Truck:LocalToWorld(BED) end
 
 -- ---------------------------------------------------------------- props in hand and in the bed
-function ENT:Take(prop)
+local function Freeze(prop)
     local phys = prop:GetPhysicsObject()
     if IsValid(phys) then phys:EnableMotion(false) end
     prop:SetMoveType(MOVETYPE_NONE)
     prop:SetSolid(SOLID_NONE)
+end
+
+local function Loaded(job, ent)
+    job.loaded = job.loaded or {}
+    job.loaded[#job.loaded + 1] = ent
+end
+
+function ENT:HoldCrate()
+    local crate = self.Crate
+    crate:SetParent(self)
+    crate:SetLocalPos(Vector(21, 0, 39))
+    crate:SetLocalAngles(angle_zero)
+    self:SetCarrying(true)
+end
+
+--- Take an empty crate off the truck
+function ENT:GetCrate()
+    local crate = ents.Create("prop_dynamic")
+    if not IsValid(crate) then return end
+    crate:SetModel(CRATE)
+    crate:SetPos(self:GetPos())
+    crate:Spawn()
+    crate:SetSolid(SOLID_NONE)
+    self.Crate, self.Used, self.Packed = crate, 0, {}
+    self:HoldCrate()
+    crate:EmitSound("physics/plastic/plastic_box_impact_soft" .. math.random(1, 4) .. ".wav", 62, 100, 0.7)
+end
+
+--- The crate goes down beside him while he picks something up
+function ENT:CrateDown()
+    local crate = self.Crate
+    local yaw = Angle(0, self:GetAngles().y, 0)
+    crate:SetParent(nil)
+    crate:SetPos(self:GetPos() + yaw:Forward() * 8 + yaw:Right() * 24 + Vector(0, 0, 8))
+    crate:SetAngles(yaw)
+    self:SetCarrying(false)
+end
+
+--- Drop a small thing into the crate
+function ENT:Pack(prop)
+    Freeze(prop)
+    local slot = self.Used
+    self.Used = slot + Cost(prop)
+    local c = prop:OBBCenter()
+    prop:SetParent(self.Crate)
+    prop:SetLocalAngles(angle_zero)
+    prop:SetLocalPos(Vector((slot % 2 == 0 and -4 or 4) - c.x, (math.floor(slot / 2) % 2 == 0 and -6 or 6) - c.y,
+        -6.5 + math.floor(slot / 4) * 6 - prop:OBBMins().z))
+    self.Packed[#self.Packed + 1] = prop
+    prop:EmitSound("physics/plastic/plastic_box_impact_soft" .. math.random(1, 4) .. ".wav", 60, 115, 0.6)
+    Loaded(self.Job, prop)
+    self:HoldCrate()
+end
+
+--- The whole crate goes in the back, two across and then on top of each other
+function ENT:StowCrate()
+    local crate, truck = self.Crate, self.Truck
+    self.Crate, self.Packed = nil, {}
+    self:SetCarrying(false)
+    if not IsValid(crate) then return end
+    local i = self.Crates
+    self.Crates = i + 1
+    crate:SetParent(truck)
+    crate:SetLocalPos(Vector(i % 2 == 0 and -12 or 12, -70, 41.5 + math.floor(i / 2) * 15))
+    crate:SetLocalAngles(angle_zero)
+    crate:EmitSound("physics/metal/metal_box_impact_soft" .. math.random(1, 3) .. ".wav", 62, 100, 0.7)
+    Loaded(self.Job, crate)
+end
+
+function ENT:Take(prop)
+    if IsValid(self.Crate) then
+        self:Pack(prop)
+        return
+    end
+    Freeze(prop)
     local c = prop:OBBCenter()
     local size = prop:OBBMaxs() - prop:OBBMins()
     prop:SetAngles(Angle(0, self:GetAngles().y, 0))
@@ -124,7 +213,7 @@ function ENT:BedSlot(prop)
     local i = self.Slot - 1
     local x = ({ -18, 18, 0 })[i % 3 + 1]
     local y = -66 - math.floor(i % 6 / 3) * 30
-    local z = 35 - prop:OBBMins().z + math.floor(i / 6) * 16
+    local z = 35 - prop:OBBMins().z + math.floor(i / 6) * 16 + math.ceil(self.Crates / 2) * 15
     local c = prop:OBBCenter()
     return Vector(x - c.x, y - c.y, z)
 end
@@ -138,8 +227,7 @@ function ENT:Stow()
     prop:SetLocalPos(self:BedSlot(prop))
     prop:SetLocalAngles(angle_zero)
     prop:EmitSound("physics/metal/metal_box_impact_soft" .. math.random(1, 3) .. ".wav", 62, 100, 0.7)
-    self.Job.loaded = self.Job.loaded or {}
-    self.Job.loaded[#self.Job.loaded + 1] = prop
+    Loaded(self.Job, prop)
 end
 
 -- ---------------------------------------------------------------- the job, one step at a time
@@ -148,7 +236,7 @@ function ENT:Next()
     local job, truck = self.Job, self.Truck
     local plan = job.plan
 
-    if self.Step == "out" then                     -- cones out, an armful at a time
+    if self.Step == "out" then                     -- every cone in one armful, set down one by one
         if self.NextCone > #plan.cones then
             self.Step = "props"
             return
@@ -157,7 +245,7 @@ function ENT:Next()
             self:PathTo(Bed(self))
             self.Arrive = function()
                 self:Face(truck:GetPos())
-                self:SetCones(math.min(ARMFUL, #plan.cones - self.NextCone + 1))
+                self:SetCones(#plan.cones - self.NextCone + 1)
                 self:SetCarrying(true)
                 self:Pose("stoop")
                 self.Wait = 0.7
@@ -194,12 +282,34 @@ function ENT:Next()
             end
             return
         end
+        local packing = IsValid(self.Crate)          -- with a crate in hand, only little things will do
         local best, bestDist
         for _, p in ipairs(job.props) do
-            if IsValid(p) and p.TBMG_CleanJob == job and not IsValid(p:GetParent()) and not p.TBMG_Held and not p:IsPlayerHolding() then
+            if IsValid(p) and p.TBMG_CleanJob == job and not IsValid(p:GetParent()) and not p.TBMG_Held and not p:IsPlayerHolding()
+                and (not packing or (IsTiny(p) and self.Used + Cost(p) <= ROOM)) then
                 local d = p:GetPos():DistToSqr(self:GetPos())
                 if not best or d < bestDist then best, bestDist = p, d end
             end
+        end
+        if packing and not best then                  -- full, or nothing small left
+            self:PathTo(Bed(self))
+            self.Arrive = function()
+                self:Face(truck:GetPos())
+                self:StowCrate()
+                self:Pose("stoop")
+                self.Wait = 0.8
+            end
+            return
+        end
+        if best and not packing and IsTiny(best) then
+            self:PathTo(Bed(self))
+            self.Arrive = function()
+                self:Face(truck:GetPos())
+                self:Pose("stoop")
+                self.Wait = 0.6
+                self:GetCrate()
+            end
+            return
         end
         if not best then
             self.Step, job.closing = "in", true
@@ -215,13 +325,14 @@ function ENT:Next()
             if not IsValid(best) or best.TBMG_Held then return end
             if (best:WorldSpaceCenter() - self:GetPos()):Length2D() > 110 then return end     -- it was moved
             self:Face(best:WorldSpaceCenter())
+            if IsValid(self.Crate) then self:CrateDown() end
             self:Pose("stoop")
             self.Wait, self.Grab = 0.9, best
         end
 
     elseif self.Step == "in" then                  -- collect the cones again
         local cones = job.coneEnts or {}
-        if self:GetCones() >= ARMFUL or (#cones == 0 and self:GetCones() > 0) then
+        if #cones == 0 and self:GetCones() > 0 then     -- got them all: one trip to the truck
             self:PathTo(Bed(self))
             self.Arrive = function()
                 self:Face(truck:GetPos())
@@ -279,6 +390,7 @@ function ENT:Think()
         if self.Wait <= 0 then
             if IsValid(self.Grab) and not self.Grab.TBMG_Held then self:Take(self.Grab) end
             self.Grab = nil
+            if IsValid(self.Crate) and self.Crate:GetParent() ~= self then self:HoldCrate() end
             if self.Boarding then self.Done = true end
         end
         return true

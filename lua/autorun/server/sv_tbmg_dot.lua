@@ -326,6 +326,7 @@ local function Send(wreck, job)
     local class = wreck:GetClass()
     local kind = TOWABLE[class]
     if class == "ent_tbmg_dot_truck" and wreck.Variant == "dot_truck" then kind = "tow_truck" end
+    if wreck.IsArmored then kind = "heavy_wrecker" end
 
     local truck = FindIdle(kind, wreck:GetPos())
     if not truck then

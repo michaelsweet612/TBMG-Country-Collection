@@ -430,6 +430,15 @@ hook.Add("PlayerSpawnedNPC", "TBMGCiv_PlayerSpawnedNPC", function(ply, ent)
         end
         return
     end
+    if (info and info.typeId == "armored_truck") or ent.TBMGCivType == "armored_truck" then
+        local spawnPos = ent:GetPos()
+        local yaw = IsValid(ply) and ply:EyeAngles().y or ent:GetAngles().y
+        ent:Remove()
+        if TBMG_TRAFFIC and TBMG_TRAFFIC.SpawnCivilianVan then
+            TBMG_TRAFFIC.SpawnCivilianVan(spawnPos, yaw, ply, false, "armored_truck")
+        end
+        return
+    end
     if (info and info.typeId == "swat_van") or ent.TBMG_IsSwatVanSpawner or ent.TBMGCivType == "swat_van" then
         local spawnPos = ent:GetPos()
         local yaw = IsValid(ply) and ply:EyeAngles().y or ent:GetAngles().y

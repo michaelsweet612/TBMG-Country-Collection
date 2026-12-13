@@ -1,0 +1,8 @@
+"VertexLitGeneric"
+{
+	"$basetexture" "models/tbmg/vehicles/plate_interceptor"
+	"$nocull" "1"
+	"$halflambert" "1"
+	"$alphatest" "1"
+	"$alphatestreference" "0.45"
+}

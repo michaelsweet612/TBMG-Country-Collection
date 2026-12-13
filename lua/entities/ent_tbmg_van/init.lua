@@ -12,7 +12,14 @@ local VAN_DRIVER_MODELS = {
 }
 
 function ENT:Initialize()
-    self.MaxHP          = 280
+    -- the bank's armored truck is this van in a different, far tougher body
+    local key = self.InitialVariant == "armored_truck" and "armored_truck" or "van"
+    self.IsArmored      = key == "armored_truck"
+    self.MaxHP          = self.IsArmored and 1400 or 280
+    if self.IsArmored then
+        self.TBMG_Dyn = { L = 176, maxDeg = 36, latA = 230, accel = 320, brake = 620, rev = 190, grip = 6.8 }
+    end
+    self:SetNWString("TBMG_ModelKey", key)
     self.IsCivilianTraffic = true
     self.BailedOut      = false
     self.IsDestroyed    = false
@@ -28,8 +35,8 @@ function ENT:Initialize()
     self.NextBiasFlip   = CurTime() + math.Rand(5.0, 11.0)
     self.NextHornTime   = 0
 
-    self:SetModel(TBMG_VehInfo("van").model)
-    self:SetSkin(TBMG_VehRandomSkin(TBMG_VehInfo("van")))
+    self:SetModel(TBMG_VehInfo(key).model)
+    self:SetSkin(TBMG_VehRandomSkin(TBMG_VehInfo(key)))
     self:SetDriverVariant(math.random(1, #VAN_DRIVER_MODELS))
     self:SetEngineActive(true)
 
@@ -42,7 +49,7 @@ function ENT:Initialize()
 
     local phys = self:GetPhysicsObject()
     if IsValid(phys) then
-        phys:SetMass(1520)
+        phys:SetMass(self.IsArmored and 4200 or 1520)
         phys:SetMaterial("gmod_ice")
         phys:SetDamping(0.18, 2.2)
         phys:Wake()
@@ -91,8 +98,8 @@ function ENT:Use(activator, caller)
     end
 
     if TBMG_TRAFFIC and TBMG_TRAFFIC.EnterStolenVehicle then
-        TBMG_TRAFFIC.EnterStolenVehicle(self, activator, TBMG_VehSeatPos("van"), Angle(0, 0, 0),
-            "[Civilian Van] Stolen! Drive with W/A/S/D, [SPACE] brake, [R] horn, [E] exit.")
+        TBMG_TRAFFIC.EnterStolenVehicle(self, activator, TBMG_VehSeatPos(self:GetNWString("TBMG_ModelKey", "van")), Angle(0, 0, 0),
+            (self.IsArmored and "[Armored Truck]" or "[Civilian Van]") .. " Stolen! Drive with W/A/S/D, [SPACE] brake, [R] horn, [E] exit.")
     end
 end
 
@@ -138,8 +145,8 @@ function ENT:BailOutCivilian(attacker, wasHijacked)
         civ:SetHealth(100)
         civ:SetMaxHealth(100)
         civ.IsTBMGCivilian = true
-        civ.PrintName = "Van Driver"
-        civ:SetNWString("PrintName", "Van Driver")
+        civ.PrintName = self.IsArmored and "Bank Truck Driver" or "Van Driver"
+        civ:SetNWString("PrintName", civ.PrintName)
         if IsValid(attacker) then
             civ:AddEntityRelationship(attacker, D_FR, 99)
             civ:SetSchedule(SCHED_RUN_FROM_ENEMY)
@@ -172,7 +179,7 @@ function ENT:Think()
         local phys = self:GetPhysicsObject()
         if IsValid(phys) and TBMG_TRAFFIC then
             phys:Wake()
-            TBMG_TRAFFIC.DriveStolenJeep(self, phys, dt, 600)
+            TBMG_TRAFFIC.DriveStolenJeep(self, phys, dt, self.IsArmored and 500 or 600)
         end
         self:NextThink(now)
         return true

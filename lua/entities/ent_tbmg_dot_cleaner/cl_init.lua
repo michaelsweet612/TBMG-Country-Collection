@@ -3,7 +3,7 @@ include("shared.lua")
 local CONE = "models/props_junk/trafficcone001a.mdl"
 
 function ENT:Initialize()
-    self:SetRenderBounds(Vector(-40, -40, -4), Vector(60, 40, 100))
+    self:SetRenderBounds(Vector(-40, -40, -4), Vector(60, 40, 170))
     self:AddCallback("BuildBonePositions", function(ent)
         if not ent.GetCarrying or not ent:GetCarrying() or not TBMG_ADS or not TBMG_ADS.Aim then return end
         local f, r, u = ent:GetForward(), ent:GetRight(), ent:GetUp()
@@ -38,7 +38,7 @@ function ENT:Draw()
         end
         local base = self:LocalToWorld(Vector(18, 0, 46))
         for i = 0, n - 1 do
-            self.ConeMdl:SetPos(base + Vector(0, 0, i * 4.5))
+            self.ConeMdl:SetPos(base + Vector(0, 0, i * 3.5))      -- nested into each other
             self.ConeMdl:SetAngles(self:GetAngles())
             self.ConeMdl:SetupBones()
             self.ConeMdl:DrawModel()

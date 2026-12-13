@@ -124,7 +124,7 @@ def sheet_height(v):
 
 
 def rename(mesh, key, vscale=1.0):
-    names = {"pal": "tbmg_pal", "chrome": "tbmg_chrome", "glow": "tbmg_glow", "glass": "tbmg_glass", "decal": "decal_" + key}
+    names = {"pal": "tbmg_pal", "chrome": "tbmg_chrome", "glow": "tbmg_glow", "glass": "tbmg_glass", "decal": "decal_" + key, "plate": "plate_" + key}
     m = Mesh()
     m.group = mesh.group
     m.tris = [(names.get(t[0], t[0]), t[1], t[2], [(u, w*vscale) for u, w in t[3]] if t[0] == "decal" else t[3])
@@ -290,6 +290,9 @@ def main():
             sheet = v.atlas.im.crop((0, 0, v.atlas.size, sheet_height(v)))
             write_vtf(os.path.join(MAT_OUT, "decal_%s.vtf" % v.key), sheet)
             put_vmt("decal_" + v.key, "VertexLitGeneric", base_vmt("decal_" + v.key, {"$alphatest": 1, "$alphatestreference": 0.45}))
+        if getattr(v, "plate_img", None) is not None:
+            write_vtf(os.path.join(MAT_OUT, "plate_%s.vtf" % v.key), v.plate_img)
+            put_vmt("plate_" + v.key, "VertexLitGeneric", base_vmt("plate_" + v.key, {"$alphatest": 1, "$alphatestreference": 0.45}))
         if only and v.key not in only:
             continue
         compile_model(v)

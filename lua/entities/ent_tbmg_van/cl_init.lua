@@ -23,15 +23,20 @@ function ENT:OnRemove()
     if IsValid(self.WheelMdl)  then self.WheelMdl:Remove()  end
 end
 
+local function ModelKey(ent)
+    local key = ent:GetNWString("TBMG_ModelKey", "van")
+    return key ~= "" and key or "van"
+end
+
 function ENT:Draw()
     if TBMG_JEEP_BODY and TBMG_JEEP_BODY.DrawFilledJeep then
         local idx = math.Clamp(self:GetDriverVariant(), 1, #DRIVER_MODELS)
-        TBMG_JEEP_BODY.DrawFilledJeep(self, "van", self:GetColor(), DRIVER_MODELS[idx], self:GetEngineActive(), false)
+        TBMG_JEEP_BODY.DrawFilledJeep(self, ModelKey(self), self:GetColor(), DRIVER_MODELS[idx], self:GetEngineActive(), false)
     end
 end
 
 function ENT:DrawTranslucent()
     if TBMG_JEEP_BODY and TBMG_JEEP_BODY.DrawLights then
-        TBMG_JEEP_BODY.DrawLights(self, self:GetEngineActive(), false, "van")
+        TBMG_JEEP_BODY.DrawLights(self, self:GetEngineActive(), false, ModelKey(self))
     end
 end
