@@ -17,7 +17,10 @@ local VEHICLE_CATALOG = {
     { key = "tbmg_veh_f150", model = "f150",                name = "Focus A-250",                  icon = "entities/tbmg_f150.png" },
     { key = "tbmg_veh_rancher", model = "rancher",             name = "TbMg Rancher 1500",           icon = "entities/tbmg_rancher.png" },
     { key = "tbmg_veh_civilian_van", model = "van",        name = "Civilian Cargo Van",          icon = "entities/tbmg_civilian_van.png" },
-    { key = "tbmg_veh_armored_truck", model = "armored_truck", name = "Armored Cash Truck",        icon = "entities/tbmg_armored_truck.png" },
+    { key = "tbmg_veh_armored_truck", model = "armored_truck", name = "Armored Truck (Non-Commercial)",        icon = "entities/tbmg_armored_truck.png" },
+    { key = "tbmg_veh_armored_tbmg", model = "armored_tbmg", name = "TBMG Bank Truck (Commercial)",        icon = "entities/tbmg_armored_tbmg.png" },
+    { key = "tbmg_veh_armored_blinks", model = "armored_blinks", name = "Blink's Truck (Commercial)",        icon = "entities/tbmg_armored_blinks.png" },
+    { key = "tbmg_veh_armored_lumis", model = "armored_lumis", name = "Lumis Truck (Commercial)",        icon = "entities/tbmg_armored_lumis.png" },
     { key = "tbmg_veh_truck_driver", model = "semi_civ",        name = "Semi-Truck & Trailer",        icon = "entities/tbmg_truck_driver.png" },
     { key = "tbmg_veh_tanker", model = "semi_civ",              name = "Fuel Tanker Truck",           icon = "entities/tbmg_tanker.png" },
     { key = "tbmg_veh_taxi", model = "taxi",                    name = "TbMg Taxi (with driver)",     icon = "entities/tbmg_taxi.png",
@@ -27,7 +30,8 @@ local VEHICLE_CATALOG = {
     -- Emergency Services (EMS, Fire, & Coroner)
     { key = "tbmg_veh_ambulance", model = "ambulance",           name = "EMS Ambulance",               icon = "entities/tbmg_ems_ambulance.png" },
     { key = "tbmg_veh_firetruck", model = "fire_truck",           name = "Fire Truck (Engine 01)",      icon = "entities/tbmg_fire_truck.png" },
-    { key = "tbmg_veh_coroner_van", model = "coroner_van",         name = "The Coroner (MCPD Van)",      icon = "entities/tbmg_coroner_van.png" },
+    { key = "tbmg_veh_coroner_van", model = "coroner_van",         name = "The Coroner (MCPD Van)",      icon = "entities/tbmg_coroner_van.png",
+      info = "Homicide & Crime Scene Clean-up Unit • Press [E] to drive" },
 
     -- DOT
     { key = "tbmg_veh_dot_tow", model = "tow_truck",             name = "DOT Tow Truck",               icon = "entities/tbmg_dot_tow_truck.png",

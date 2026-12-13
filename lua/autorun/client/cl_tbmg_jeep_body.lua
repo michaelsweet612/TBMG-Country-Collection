@@ -84,7 +84,11 @@ local function DrawProp(m, pos, ang, scale)
 end
 
 local function EnsureDriver(ent, mdlPath)
-    if IsValid(ent.DriverMdl) then return ent.DriverMdl end
+    if IsValid(ent.DriverMdl) then
+        if ent.DriverWant == mdlPath then return ent.DriverMdl end
+        ent.DriverMdl:Remove()                  -- someone else is at the wheel now
+    end
+    ent.DriverWant = mdlPath
     -- Models without a driving animation would T-pose, so fall back to the police player model
     local function TrySeat(path)
         local m = ClientsideModel(path, RENDERGROUP_OPAQUE)
@@ -146,6 +150,10 @@ function VB.Draw(ent, variant, opts)
     if opts.hasDriver and not ent:GetNWBool("TBMG_PlayerDriven", false) then
         local drv = EnsureDriver(ent, opts.driverModel)
         if IsValid(drv) then
+            if ent.TBMG_Uniform and drv.TBMG_Uniform ~= ent.TBMG_Uniform then
+                drv.TBMG_Uniform = ent.TBMG_Uniform
+                TBMG_GUARD.Dress(drv, ent.TBMG_Uniform)
+            end
             drv:SetPoseParameter("vehicle_steer", -steerDeg / 30)
             drv:FrameAdvance(dt)
             drv:SetPos(ent:LocalToWorld(info.seat))

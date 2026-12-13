@@ -1041,7 +1041,7 @@ function TBMG_TRAFFIC.SpawnCivilianVan(pos, yaw, spawnerPly, isGlobalTraffic, va
     van:Spawn()
     van:Activate()
     if IsValid(spawnerPly) then
-        undo.Create(variant == "armored_truck" and "Armored Cash Truck" or "Civilian Van")
+        undo.Create(TBMG_ARMORED[variant] and TBMG_ARMORED[variant].name or "Civilian Van")
             undo.AddEntity(van)
             undo.SetPlayer(spawnerPly)
         undo.Finish()
@@ -1337,8 +1337,8 @@ hook.Add("PlayerSpawnedVehicle", "TBMG_ConvertSpawnmenuVehicles", function(ply, 
         SpawnSimple("ent_tbmg_civilian_car", "TbMg Rancher 1500", "rancher")
     elseif vType == "tbmg_veh_civilian_van" then
         SpawnSimple("ent_tbmg_van", "Civilian Cargo Van")
-    elseif vType == "tbmg_veh_armored_truck" then
-        SpawnSimple("ent_tbmg_van", "Armored Cash Truck", "armored_truck")
+    elseif TBMG_ARMORED[string.sub(vType, 10)] then            -- tbmg_veh_armored_*
+        SpawnSimple("ent_tbmg_van", TBMG_ARMORED[string.sub(vType, 10)].name, string.sub(vType, 10))
     elseif vType == "tbmg_veh_ambulance" then
         SpawnSimple("ent_tbmg_ambulance", "EMS Ambulance")
     elseif vType == "tbmg_veh_firetruck" then
@@ -1612,7 +1612,7 @@ hook.Add("Think", "TBMG_GlobalTrafficManager", function()
                 spawned = IsValid(TBMG_TRAFFIC.SpawnTaxi(pos, yaw))
             elseif allowVans and roll < 0.50 then
                 -- now and then the bank's cash run comes through instead
-                spawned = IsValid(TBMG_TRAFFIC.SpawnCivilianVan(pos, yaw, nil, true, math.random() < 0.2 and "armored_truck" or nil))
+                spawned = IsValid(TBMG_TRAFFIC.SpawnCivilianVan(pos, yaw, nil, true, math.random() < 0.2 and (math.random() < 0.4 and "armored_truck" or TBMG_GUARD.RandomTruck()) or nil))
             end
             if not spawned then
                 TBMG_TRAFFIC.SpawnCivilianCar(pos, yaw, nil, true)

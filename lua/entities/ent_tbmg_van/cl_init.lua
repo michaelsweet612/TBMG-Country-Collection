@@ -30,8 +30,15 @@ end
 
 function ENT:Draw()
     if TBMG_JEEP_BODY and TBMG_JEEP_BODY.DrawFilledJeep then
-        local idx = math.Clamp(self:GetDriverVariant(), 1, #DRIVER_MODELS)
-        TBMG_JEEP_BODY.DrawFilledJeep(self, ModelKey(self), self:GetColor(), DRIVER_MODELS[idx], self:GetEngineActive(), false)
+        local co = self:GetNWString("TBMG_Uniform", "")
+        local driver
+        if co ~= "" then
+            driver = "models/player/group03/" .. TBMG_GUARD.Models[math.Clamp(self:GetDriverVariant(), 1, #TBMG_GUARD.Models)] .. ".mdl"
+        else
+            driver = DRIVER_MODELS[math.Clamp(self:GetDriverVariant(), 1, #DRIVER_MODELS)]
+        end
+        self.TBMG_Uniform = co ~= "" and co or nil
+        TBMG_JEEP_BODY.DrawFilledJeep(self, ModelKey(self), self:GetColor(), driver, self:GetEngineActive(), false)
     end
 end
 

@@ -12,9 +12,11 @@ local VAN_DRIVER_MODELS = {
 }
 
 function ENT:Initialize()
-    -- the bank's armored truck is this van in a different, far tougher body
-    local key = self.InitialVariant == "armored_truck" and "armored_truck" or "van"
-    self.IsArmored      = key == "armored_truck"
+    -- the armored trucks are this van in a different, far tougher body; company ones have a security guard
+    local armored = TBMG_ARMORED[self.InitialVariant]
+    local key = armored and self.InitialVariant or "van"
+    self.IsArmored      = armored ~= nil
+    self.Company        = armored and armored.company
     self.MaxHP          = self.IsArmored and 1400 or 280
     if self.IsArmored then
         self.TBMG_Dyn = { L = 176, maxDeg = 36, latA = 230, accel = 320, brake = 620, rev = 190, grip = 6.8 }
@@ -37,7 +39,8 @@ function ENT:Initialize()
 
     self:SetModel(TBMG_VehInfo(key).model)
     self:SetSkin(TBMG_VehRandomSkin(TBMG_VehInfo(key)))
-    self:SetDriverVariant(math.random(1, #VAN_DRIVER_MODELS))
+    self:SetDriverVariant(math.random(1, self.Company and #TBMG_GUARD.Models or #VAN_DRIVER_MODELS))
+    self:SetNWString("TBMG_Uniform", self.Company or "")
     self:SetEngineActive(true)
 
     self:PhysicsInit(SOLID_VPHYSICS)
@@ -133,7 +136,13 @@ function ENT:BailOutCivilian(attacker, wasHijacked)
     })
     local spawnPos = tr.Hit and (self:GetPos() + carRight * 78 + Vector(0, 0, 14)) or sidePos
 
-    local civ = ents.Create("npc_citizen")
+    if self.Company then                        -- the security guard gets out, gun drawn
+        local guard = TBMG_GUARD.Spawn(spawnPos, self:GetAngles().y + 90, self.Company, TBMG_GUARD.Models[self:GetDriverVariant()])
+        TBMG_GUARD.Alert(guard, attacker)
+        self.Guard = guard
+    end
+
+    local civ = not self.Company and ents.Create("npc_citizen") or NULL
     if IsValid(civ) then
         local mdl = VAN_DRIVER_MODELS[math.Clamp(self:GetDriverVariant(), 1, #VAN_DRIVER_MODELS)]
         civ:SetPos(spawnPos)
@@ -154,7 +163,7 @@ function ENT:BailOutCivilian(attacker, wasHijacked)
     end
 
     if not wasHijacked then
-        timer.Simple(16, function()
+        timer.Simple(self.Company and 90 or 16, function()      -- a guarded truck waits for its people
             if IsValid(self) and not IsValid(self.PlayerDriver) and not self.TBMG_DOTClaimed then self:Remove() end
         end)
     end
@@ -164,6 +173,10 @@ function ENT:OnTakeDamage(dmginfo)
     local dmg = dmginfo:GetDamage()
     if dmg <= 0 then return end
     self:SetHealth(self:Health() - dmg)
+    local who = dmginfo:GetAttacker()
+    if self.Company and not self.BailedOut and self:Health() < self.MaxHP * 0.75 and IsValid(who) and who:IsPlayer() then
+        self:BailOutCivilian(who, false)            -- shot up: the guard stops and gets out to deal with it
+    end
     if self:Health() <= 0 and not self.IsDestroyed then
         self.IsDestroyed = true
         self:Ignite(6)

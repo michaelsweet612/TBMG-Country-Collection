@@ -1,7 +1,11 @@
 """The armored cash truck (an Intercontinental DuraKing with a vault body), traced from
-side, front, rear and top pictures. Design space: +Y nose, +X the truck's right."""
+side, front, rear and top pictures. Design space: +Y nose, +X the truck's right.
+
+Plain, it is a privately owned truck. The commercial ones carry a company livery: TBMG Bank and
+two made-up takes on real cash carriers (names and logos are our own)."""
 import math
 import numpy as np
+from PIL import Image, ImageDraw
 from meshlib import *
 from carbody import *
 from parts import *
@@ -11,6 +15,71 @@ W = 48.0                      # half width of the vault
 VAULT_REAR, CAB_BACK = -122.0, 38.0
 ROOF = 114.0
 FRONT_Y, REAR_Y, AXLE_Z, TYRE = 104.0, -74.0, 22.0, 22.0
+PLAIN = (226, 229, 233)
+COMPANIES = {
+    "tbmg": dict(paint=(232, 234, 230), band=(24, 88, 54), trim=(214, 172, 56), ink=(24, 88, 54),
+                 name="TBMG BANK", sub="ARMORED CASH SERVICES", number="204518"),
+    "blinks": dict(paint=(228, 231, 236), band=(20, 42, 104), trim=(204, 36, 40), ink=(20, 42, 104),
+                   name="BLINK'S", sub="SECURE TRANSPORT", number="118306"),
+    "lumis": dict(paint=(26, 40, 68), band=(24, 146, 128), trim=(232, 236, 240), ink=(240, 243, 247),
+                  name="LUMIS", sub="CASH LOGISTICS", number="337291"),
+}
+
+
+def emblem(company):
+    """Each company's badge, 512 pixels square."""
+    co = COMPANIES[company]
+    im = Image.new("RGBA", (512, 512), (0, 0, 0, 0))
+    d = ImageDraw.Draw(im)
+    band, trim, white = co["band"]+(255,), co["trim"]+(255,), (246, 247, 249, 255)
+    if company == "tbmg":                                     # a bank front in a gold ring
+        d.ellipse((6, 6, 506, 506), fill=trim)
+        d.ellipse((40, 40, 472, 472), fill=band)
+        d.polygon([(110, 208), (256, 110), (402, 208)], fill=white)
+        d.rectangle((124, 222, 388, 248), fill=white)
+        for x in (142, 216, 290, 348):
+            d.rectangle((x, 262, x+30, 362), fill=white)
+        d.rectangle((118, 374, 394, 402), fill=white)
+    elif company == "blinks":                                 # a hexagon with a B and a red slash
+        d.polygon([(256, 6), (478, 132), (478, 380), (256, 506), (34, 380), (34, 132)], fill=band)
+        d.polygon([(256, 40), (448, 150), (448, 362), (256, 472), (64, 362), (64, 150)], outline=white, width=12)
+        b = text_image(["B"], (246, 247, 249), "black", size=330)
+        im.alpha_composite(b, (256-b.width//2, 256-b.height//2))
+        d.polygon([(88, 380), (132, 410), (430, 132), (386, 102)], fill=trim)
+    else:                                                     # a sunrise
+        d.ellipse((6, 6, 506, 506), fill=band)
+        for a in range(-72, 73, 24):
+            s, c = math.sin(math.radians(a)), math.cos(math.radians(a))
+            d.line((256+150*s, 330-150*c, 256+225*s, 330-225*c), fill=white, width=30)
+        d.pieslice((140, 214, 372, 446), 180, 360, fill=white)
+        d.rectangle((70, 352, 442, 380), fill=white)
+    return im
+
+
+def lockup(company):
+    """Badge, name and line of business side by side, for the vault walls."""
+    co = COMPANIES[company]
+    name = text_image([co["name"]], co["ink"], "black", size=190)
+    sub = text_image([co["sub"]], co["ink"], "bold", size=70)
+    wide = max(name.width, sub.width)
+    im = Image.new("RGBA", (300+40+wide, 300), co["ink"]+(0,))
+    im.alpha_composite(emblem(company).resize((300, 300), Image.LANCZOS), (0, 0))
+    im.alpha_composite(name, (340+(wide-name.width)//2, 40))
+    im.alpha_composite(sub, (340+(wide-sub.width)//2, 40+name.height+34))
+    return im
+
+
+def livery(v, company):
+    m, co = v.m, COMPANIES[company]
+    for s in (1, -1):
+        side = "right" if s > 0 else "left"
+        plate_on(m, s, rect(-121.4, 76, 52.6, 60.4), C(co["band"]), 0.25)
+        plate_on(m, s, rect(-121.4, 76, 61.4, 63.0), C(co["trim"]), 0.25)
+        flat_decal(m, v.atlas.add("lockup", lockup(company)), (s*(W+0.6), -69, 87), 90, side)
+        flat_decal(m, v.atlas.add("emblem", emblem(company)), (s*(W+0.8), 52.5, 71), 12, side)
+        flat_decal(m, v.txt("commercial", ["COMMERCIAL", "No. " + co["number"]], (246, 247, 249), "bold", size=60),
+                   (s*(W+0.9), 52, 56.5), 20, side)
+    flat_decal(m, v.txt("rear", [co["name"]], co["ink"], "black", size=110), (0, VAULT_REAR-0.9, 102), 30, "back")
 
 
 def plate_on(m, s, pts, mat, t=0.5, off=0.0):
@@ -40,8 +109,8 @@ def outline(m, s, y0, y1, z0, z1, mat):
     m.tube([(x, y0, z0), (x, y1, z0), (x, y1, z1), (x, y0, z1)], 0.32, mat, 4, True)
 
 
-def armored():
-    v = Vehicle("armored_truck", [(226, 229, 233)])
+def armored(key="armored_truck", company=None):
+    v = Vehicle(key, [COMPANIES[company]["paint"] if company else PLAIN])
     m = v.m
     paint = v.paint
     black, chrome, steel = C((18, 19, 22)), C(CHROME, shiny=True), C(STEEL, shiny=True)
@@ -225,6 +294,8 @@ def armored():
     for y in (FRONT_Y, REAR_Y):
         m.cyl((-36, y, AXLE_Z), (36, y, AXLE_Z), 3.0, black, 10)
 
+    if company:
+        livery(v, company)
     plate(v, back-0.4, 34, x=-33)
 
     v.wheel(42.0, FRONT_Y, AXLE_Z, TYRE, 6.0, "alum", True)

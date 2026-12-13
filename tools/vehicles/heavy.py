@@ -71,7 +71,7 @@ def express(key, police=False, coroner=False):
         gold = (228, 184, 60)
         b.band(C(gold), -110, 92, 48.4, 50.4)
         b.decal(v.txt("cor", ["THE CORONER"], gold, "black", size=110), -40, 66, 9.0, maxw=58)
-        b.decal(v.txt("sub", ["COUNTY MEDICAL EXAMINER  -  MCPD"], (226, 228, 232), "bold", size=64), -40, 57.6, 3.2, maxw=62)
+        b.decal(v.txt("sub", ["HOMICIDE & CRIME SCENE", "CLEAN-UP UNIT"], (226, 228, 232), "bold", size=64), -40, 56.0, 7.0, maxw=62)
         b.decal(v.badge(), 31, 41, 16, off=0.7)
         v.lights(24, b.top_z(24, 0)+2.2, 24, AMBER_LAMP, AMBER_LAMP)
     else:

@@ -12,7 +12,8 @@ CIVIL, EMS, POLICE = (26, 74, 82), (104, 24, 30), (24, 46, 100)
 DOT = (52, 58, 72)
 ICONS = [   # picture name, model, background, paint skin
     ("tbmg_civilian_car", "civilian", CIVIL, 1), ("tbmg_civilian_van", "van", CIVIL, 0), ("tbmg_crown_civ", "crown_civ", CIVIL, 3),
-    ("tbmg_armored_truck", "armored_truck", CIVIL, 0),
+    ("tbmg_armored_truck", "armored_truck", CIVIL, 0), ("tbmg_armored_tbmg", "armored_tbmg", CIVIL, 0),
+    ("tbmg_armored_blinks", "armored_blinks", CIVIL, 0), ("tbmg_armored_lumis", "armored_lumis", CIVIL, 0),
     ("tbmg_charger_civ", "charger_civ", CIVIL, 0), ("tbmg_f150", "f150", CIVIL, 0), ("tbmg_rancher", "rancher", CIVIL, 0),
     ("tbmg_truck_driver", "semi_civ", CIVIL, 0), ("tbmg_truck_driver_peaceful", "semi_civ", CIVIL, 1),
     ("tbmg_ems_ambulance", "ambulance", EMS, 0), ("tbmg_fire_truck", "fire_truck", EMS, 0),
