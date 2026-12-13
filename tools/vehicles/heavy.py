@@ -324,6 +324,25 @@ def stretcher(low=False):
     return v
 
 
+# ---------------------------------------------------------------- the paramedics' heart monitor
+def heart_monitor():
+    """Sits on the ground, origin under the middle, screen facing +Y. The game draws the trace on it."""
+    v = Vehicle("heart_monitor", [(232, 148, 28)])
+    m = v.m
+    orange, black, dark = C((232, 148, 28)), C((18, 19, 22)), C((48, 50, 58))
+    m.box((0, 0, 6.0), (7.5, 3.6, 5.6), orange, bevel=1.4)                       # case
+    m.box((0, 0, 0.5), (7.8, 3.9, 0.5), black, bevel=0.3)                        # rubber foot
+    m.box((-1.2, 3.55, 6.8), (5.6, 0.35, 3.9), black, bevel=0.2)                 # screen bezel
+    m.box((-1.2, 3.92, 6.8), (5.0, 0.05, 3.3), C((6, 22, 14)))                   # screen
+    for z, col in ((9.2, (60, 190, 90)), (7.0, (226, 228, 232)), (4.8, (206, 44, 46))):
+        m.cyl((5.9, 3.5, z), (5.9, 4.2, z), 0.75, C(col), n=10)                  # buttons
+    m.box((-1.2, 3.7, 1.9), (5.0, 0.25, 0.7), dark, bevel=0.15)                  # lead sockets
+    m.tube([(-5.2, 0, 11.2), (-4.4, 0, 13.6), (4.4, 0, 13.6), (5.2, 0, 11.2)], 0.75, black, 8)   # handle
+    for s in (1, -1):
+        m.box((s*8.3, 0, 5.2), (0.9, 2.9, 3.8), dark, bevel=0.6)                 # lead pouches
+    return v
+
+
 # ---------------------------------------------------------------- rescue engine
 def big_cab(v):
     """Tall heavy-truck cab (fire engine, DOT heavy wrecker)."""

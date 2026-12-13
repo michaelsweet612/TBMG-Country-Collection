@@ -155,6 +155,10 @@ function ENT:AssignBodyCall(bodyRec, isAuto)
     self.CoronerReportInProgress = false
     self.HospitalTransport       = false
     self.StretcherPatient        = nil
+    self.PickupRec               = nil
+    self.ReliefFor               = nil
+    self.FoundByPatrol           = nil
+    self.PartnerInCab            = nil
     self.ParkGoalPos             = nil
     self.DispatchPos             = bodyRec and (IsValid(bodyRec.ragdoll) and bodyRec.ragdoll:GetPos() or bodyRec.reportedPos) or nil
     self.DispatchStartTime       = CurTime()
@@ -232,48 +236,94 @@ function ENT:DeployParamedics()
     self:SetNWInt("TBMG_TurnSignal", 3) -- Hazards while parked on scene
     self:EmitSound("doors/door_metal_medium_open1.wav", 75, 108, 0.7)
 
-    local nose, carRight = TBMG_TRAFFIC.GetJeepAxes(self)
-    local rearBase = self:GetPos() - nose * 152 + Vector(0, 0, 12)
-    local offsets  = { carRight * -34, carRight * 34 }
+    self.DeployedMedics = {}
+    self.PartnerInCab = nil
 
-    -- Pick primary body for Medic 1; if a 2nd body is at this scene, Medic 2 splits off to triage it in parallel!
+    -- Came only to collect a second survivor: both out and straight to the stretcher
+    local pickup = self.PickupRec
+    if pickup and IsValid(pickup.ragdoll) then
+        self.HandledBodiesCount = 99
+        pickup.patientPos = pickup.ragdoll:GetPos()
+        pickup.onStretcher = true
+        self.StretcherPatient = pickup
+        for i = 1, 2 do
+            local medic = self:SpawnMedic(i == 1 and -1 or 1, nil, i == 1)
+            if IsValid(medic) then medic.MedicState = "return_vehicle" end
+        end
+        self:SetNWBool("TBMG_CabEmpty", true)
+        return
+    end
+
+    -- Pick primary body for Medic 1
     local primaryBody = self.BodyRecord
     if (not primaryBody or not IsValid(primaryBody.ragdoll) or primaryBody.triageDone)
        and TBMG_EMERGENCY and TBMG_EMERGENCY.FindNextBodyForMedic then
         primaryBody = TBMG_EMERGENCY.FindNextBodyForMedic(self:GetPos(), nil, nil)
     end
-    local secondaryBody = nil
-    if TBMG_EMERGENCY and TBMG_EMERGENCY.FindNextBodyForMedic then
-        secondaryBody = TBMG_EMERGENCY.FindNextBodyForMedic(self:GetPos(), nil, primaryBody)
+
+    if self.FoundByPatrol then
+        -- They saw it themselves: both hop out. A second body gets the second paramedic.
+        local second = TBMG_EMERGENCY.FindNextBodyForMedic(self:GetPos(), nil, primaryBody)
+        self:SpawnMedic(1, primaryBody, true)
+        self:SpawnMedic(-1, second or primaryBody, second ~= nil)
+        self:SetNWBool("TBMG_CabEmpty", true)
+        return
     end
 
-    self.DeployedMedics = {}
-    for i = 1, 2 do
-        local spPos = rearBase + offsets[i]
-        local tr = util.TraceHull({
-            start  = self:GetPos() + Vector(0, 0, 44),
-            endpos = spPos,
-            mins   = Vector(-16, -16, 0),
-            maxs   = Vector(16, 16, 72),
-            filter = { self },
-            mask   = MASK_NPCSOLID,
-        })
-        if tr.Hit then
-            spPos = self:GetPos() + carRight * (i == 1 and -84 or 84) + Vector(0, 0, 12)
-        end
-
-        if TBMG_EMERGENCY and TBMG_EMERGENCY.SpawnParamedic then
-            local targetBody = (i == 1) and primaryBody or (secondaryBody or primaryBody)
-            local isLead     = (i == 1) or (secondaryBody ~= nil)
-            local medic = TBMG_EMERGENCY.SpawnParamedic(spPos, Angle(0, self:GetAngles().y, 0), self, targetBody, isLead)
-            if IsValid(medic) then
-                if targetBody and isLead and TBMG_EMERGENCY.BindBodyToMedic then
-                    TBMG_EMERGENCY.BindBodyToMedic(medic, targetBody)
-                end
-                table.insert(self.DeployedMedics, medic)
-            end
-        end
+    -- A call: one gets out to look first, the other waits at the wheel
+    local lead = self:SpawnMedic(1, primaryBody, true)
+    if not IsValid(lead) then return end
+    if primaryBody then
+        self.PartnerInCab = true
+        lead.MedicState, lead.StateStart = "sizeup", CurTime()
+    else
+        lead.MedicState = "return_vehicle"     -- nothing left to see to
     end
+end
+
+--- Just outside a cab door: side 1 = passenger, -1 = driver
+function ENT:DoorPos(side)
+    local nose, carRight = TBMG_TRAFFIC.GetJeepAxes(self)
+    return self:GetPos() + nose * 62 + carRight * (side * 82) + Vector(0, 0, 12)
+end
+
+function ENT:DriverDoorPos()
+    return self:DoorPos(-1)
+end
+
+function ENT:SpawnMedic(side, bodyRec, isLead)
+    if not (TBMG_EMERGENCY and TBMG_EMERGENCY.SpawnParamedic) then return nil end
+    local spPos = self:DoorPos(side)
+    local tr = util.TraceHull({
+        start  = self:GetPos() + Vector(0, 0, 44),
+        endpos = spPos,
+        mins   = Vector(-16, -16, 0),
+        maxs   = Vector(16, 16, 72),
+        filter = { self },
+        mask   = MASK_NPCSOLID,
+    })
+    if tr.Hit then
+        -- door blocked: climb out the back instead
+        local nose, carRight = TBMG_TRAFFIC.GetJeepAxes(self)
+        spPos = self:GetPos() - nose * 152 + carRight * (side * 34) + Vector(0, 0, 12)
+    end
+    local medic = TBMG_EMERGENCY.SpawnParamedic(spPos, Angle(0, self:GetAngles().y, 0), self, bodyRec, isLead)
+    if not IsValid(medic) then return nil end
+    if bodyRec and isLead and TBMG_EMERGENCY.BindBodyToMedic then
+        TBMG_EMERGENCY.BindBodyToMedic(medic, bodyRec)
+    end
+    table.insert(self.DeployedMedics, medic)
+    return medic
+end
+
+--- The one at the wheel joins in, on this body
+function ENT:SendOutPartner(bodyRec)
+    if not self.PartnerInCab then return end
+    self.PartnerInCab = nil
+    self:SetNWBool("TBMG_CabEmpty", true)
+    self:EmitSound("doors/door_metal_medium_open1.wav", 72, 115, 0.6)
+    local own = bodyRec ~= nil and not (IsValid(bodyRec.claimedByMedic) and bodyRec.claimedByMedic:Health() > 0)
+    self:SpawnMedic(-1, bodyRec, own)
 end
 
 function ENT:OnAllParamedicsReturned()
@@ -281,6 +331,11 @@ function ENT:OnAllParamedicsReturned()
     self.DeployedNow             = false
     self:SetRearDoors(false)
     self.DeployedMedics          = {}
+    self.PickupRec               = nil
+    self.ReliefFor               = nil
+    self.FoundByPatrol           = nil
+    self.PartnerInCab            = nil
+    self:SetNWBool("TBMG_CabEmpty", false)
     self.WaitingForPatient       = nil
     self.WaitingForPatients      = {}
     self.BodyRecord              = nil
@@ -387,6 +442,12 @@ function ENT:Think()
                 aliveCount = aliveCount + 1
             end
         end
+        -- never leave the partner sitting there if the first one out went down
+        if aliveCount == 0 and self.PartnerInCab then
+            self:SendOutPartner(self.BodyRecord)
+            self:NextThink(now + 0.2)
+            return true
+        end
         local waitingPatient = self:HasWaitingPatients()
         if IsValid(self.StretcherJob) then
             self:NextThink(now + 0.2)
@@ -427,6 +488,11 @@ function ENT:Think()
             self:Remove()
             return
         end
+    end
+
+    -- Driving around (not already on the way somewhere): stop for a body we can see
+    if TBMG_EMS and (self.DispatchState == "patrol" or (self.DispatchState == "departing" and not self.HospitalTransport)) then
+        TBMG_EMS.PatrolLook(self, now)
     end
 
     -- Check if enroute to an active body call (park BESIDE the body, NEVER drive over it!)

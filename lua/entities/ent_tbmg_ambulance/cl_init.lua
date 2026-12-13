@@ -25,7 +25,8 @@ end
 function ENT:Draw()
     if TBMG_JEEP_BODY and TBMG_JEEP_BODY.DrawFilledJeep then
         local idx = math.Clamp(self:GetDriverVariant(), 1, #DRIVER_MODELS)
-        TBMG_JEEP_BODY.DrawFilledJeep(self, "ambulance", Color(246, 248, 252), DRIVER_MODELS[idx], self:GetEngineActive(), self:GetSirenActive())
+        TBMG_JEEP_BODY.DrawFilledJeep(self, "ambulance", Color(246, 248, 252), DRIVER_MODELS[idx],
+            self:GetEngineActive() and not self:GetNWBool("TBMG_CabEmpty", false), self:GetSirenActive())
     end
 end
 

@@ -234,7 +234,7 @@ function ENT:Think()
         end
 
     elseif stage == "close" then
-        if t > 1.6 then
+        if t > 1.6 and not (TBMG_EMS and TBMG_EMS.HoldForRelief(amb, t)) then
             self:Stage("transport")
             amb.StretcherJob, amb.StretcherPatient = nil, nil
             amb.HospitalTransport = true

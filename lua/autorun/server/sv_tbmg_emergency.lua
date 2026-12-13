@@ -535,12 +535,28 @@ local function ClearBodyWitnessAndOfficer(bodyRec)
     end
 end
 
+function TBMG_EMERGENCY.Bodies() return DeadBodies end
+TBMG_EMERGENCY.ClearReport      = ClearBodyWitnessAndOfficer
+TBMG_EMERGENCY.FindVehicleSpawn = FindEmergencyVehicleSpawn
+
+--- Nobody came to collect them: they get up and walk it off
+function TBMG_EMERGENCY.PatientGetsUp(rec)
+    if not IsValid(rec.ragdoll) then
+        rec.state = "resolved"
+        return
+    end
+    local survivor = SpawnRevivedSurvivor(rec, rec.ragdoll:GetPos())
+    rec.ragdoll:Remove()
+    rec.state, rec.survivor = "revived", survivor
+end
+
 function TBMG_EMERGENCY.FindNearbyActiveAmbulance(pos, maxDist)
     if not pos then return NULL end
     maxDist = maxDist or EMS_SCENE_RADIUS
     local best, bestDist = NULL, maxDist
     for _, ent in ipairs(ents.FindByClass("ent_tbmg_ambulance")) do
         if IsValid(ent) and not ent.IsDestroyed and not ent.BailedOut and not IsValid(ent.StretcherJob)
+           and not ent.PickupRec
            and (ent.DispatchState == "enroute" or ent.DispatchState == "on_scene")
            and (ent.HandledBodiesCount or 0) < MAX_BODIES_PER_VISIT then
             local d = ent:GetPos():Distance(pos)
@@ -639,7 +655,7 @@ function TBMG_EMERGENCY.FindNextBodyForCoroner(anchorPos, officer, excludeRec, m
     local best, bestDist = nil, maxDist
     for _, b in ipairs(DeadBodies) do
         if b ~= excludeRec and IsValid(b.ragdoll)
-           and b.state ~= "resolved" and b.state ~= "revived" then
+           and b.state ~= "resolved" and b.state ~= "revived" and b.state ~= "awaiting_transport" then
             local validState = (b.state == "waiting_coroner" or b.state == "coroner_dispatched") or (not hasVan)
             local claimedByOther = IsValid(b.claimedByCoroner) and b.claimedByCoroner:Health() > 0 and b.claimedByCoroner ~= officer
             if validState and not claimedByOther then
@@ -1347,7 +1363,7 @@ hook.Add("Think", "TBMG_EmergencyServicesAI", function()
             local rec = DeadBodies[i]
             local rag = rec.ragdoll
 
-            local inActivePipeline = (rec.state == "ems_dispatched" or rec.state == "waiting_coroner" or rec.state == "coroner_dispatched")
+            local inActivePipeline = (rec.state == "ems_dispatched" or rec.state == "waiting_coroner" or rec.state == "coroner_dispatched" or rec.state == "awaiting_transport")
 
             -- Remove resolved or expired records cleanly
             if rec.state == "resolved" or rec.state == "revived" then
@@ -1600,6 +1616,9 @@ hook.Add("Think", "TBMG_EmergencyServicesAI", function()
                         rec.nextSpotTime = now + 6.0
                     end
 
+                elseif rec.state == "awaiting_transport" then
+                    TBMG_EMS.WaitingPatient(rec, now)
+
                 elseif rec.state == "waiting_coroner" then
                     if not IsValid(rag) then
                         rec.state = "resolved"
@@ -1660,19 +1679,17 @@ hook.Add("Think", "TBMG_EmergencyServicesAI", function()
                             m.MedicState = "treating"
                             m.TreatStart = now
                             m.StateStart = now
-                            m._MidTreatSoundDone = false
-                            FacePosition(m, rPos)
                             StartScriptedPose(m, KNEEL_SEQS)
                             m:SetNWBool("TBMG_MedicKneeling", true)
-                            if m.IsLeadMedic then
-                                m:EmitSound("items/medshot4.wav", 75, 100)
-                                NotifyNearbyPlayers(rPos, 1100, "[EMS Paramedic] Kneeling down to check vitals and try to revive them...")
-                            end
+                            TBMG_EMS.Arrive(m, rec, now)
                         else
                             m:SetLastPosition(rPos)
                             m:SetSchedule(SCHED_FORCED_GO_RUN)
                         end
                     end
+
+                elseif m.MedicState == "sizeup" or m.MedicState == "look_around" or m.MedicState == "fetch_partner" then
+                    TBMG_EMS.Crew(m, now)
 
                 elseif m.MedicState == "treating" then
                     if not rec or rec.state == "resolved" then
@@ -1683,7 +1700,7 @@ hook.Add("Think", "TBMG_EmergencyServicesAI", function()
                         -- Partner medic mirrors the lead medic's outcome cleanly
                         StopScriptedPose(m)
                         m:SetNWBool("TBMG_MedicKneeling", false)
-                        if rec.state == "revived" and (IsValid(rec.survivor) or rec.onStretcher) then
+                        if rec.state == "awaiting_transport" or (rec.state == "revived" and (IsValid(rec.survivor) or rec.onStretcher)) then
                             m.MedicState = "check_survivor"
                             m.StateStart = now
                             FacePosition(m, IsValid(rec.survivor) and rec.survivor:GetPos() or rec.patientPos)
@@ -1698,10 +1715,10 @@ hook.Add("Think", "TBMG_EmergencyServicesAI", function()
                         m:SetNWBool("TBMG_MedicKneeling", false)
                         AdvanceMedicAfterBody(m, now, voDir)
                     else
-                        FacePosition(m, rec.ragdoll:GetPos())
+                        FacePosition(m, TBMG_EMS.ChestPos(rec.ragdoll))
                         MaintainScriptedPose(m)
 
-                        if (now - (m.TreatStart or now)) >= 4.8 then
+                        if TBMG_EMS.Treat(m, rec, now) then
                             StopScriptedPose(m)
                             m:SetNWBool("TBMG_MedicKneeling", false)
 
@@ -1718,6 +1735,7 @@ hook.Add("Think", "TBMG_EmergencyServicesAI", function()
                                 local survived = (math.random() < GetEMSReviveChance())
 
                                 local ride = m.HomeAmbulance
+                                TBMG_EMS.Result(rec, survived)
                                 if survived and IsValid(ride) and not ride.IsDestroyed and not ride.BailedOut
                                    and not ride.StretcherPatient then
                                     -- OUTCOME A: they have a pulse and go to hospital on the stretcher
@@ -1727,6 +1745,12 @@ hook.Add("Think", "TBMG_EmergencyServicesAI", function()
                                     ride.StretcherPatient = rec
                                     m:EmitSound("items/smallmedkit1.wav", 78, 105)
                                     NotifyNearbyPlayers(rPos, 1300, "[EMS Paramedic] We got a pulse! Get the stretcher, this one's going to hospital.")
+                                    m.MedicState = "check_survivor"
+                                    m.StateStart = now
+                                elseif survived and IsValid(ride) and not ride.IsDestroyed and not ride.BailedOut then
+                                    -- a second survivor: another ambulance comes for this one
+                                    TBMG_EMS.NeedPickup(rec, ride)
+                                    m:EmitSound("items/smallmedkit1.wav", 78, 105)
                                     m.MedicState = "check_survivor"
                                     m.StateStart = now
                                 elseif survived then
@@ -1785,10 +1809,6 @@ hook.Add("Think", "TBMG_EmergencyServicesAI", function()
                                     m.StateStart = now
                                 end
                             end
-                        elseif (not m._MidTreatSoundDone) and (now - (m.TreatStart or now)) >= 2.2 then
-                            -- Use a clean non-looping one-shot sound (NEVER items/medcharge4.wav, which has an embedded WAV loop cue!)
-                            m._MidTreatSoundDone = true
-                            m:EmitSound("items/medshot4.wav", 66, 112, 0.45, CHAN_ITEM)
                         end
                     end
 

@@ -103,6 +103,10 @@ local function UpdateEmergencyHeadAndArmBones(ent, now)
             local shake = math.sin(now * 6.8) * 18
             ent:ManipulateBoneAngles(headIdx, Angle(0, shake, 22))
             ent.TBMG_HeadBoneMod = true
+        elseif ent:GetNWFloat("TBMG_LookUntil", 0) > now then
+            -- looking around the scene
+            ent:ManipulateBoneAngles(headIdx, Angle(0, math.sin(now * 3.2) * 55, 0))
+            ent.TBMG_HeadBoneMod = true
         elseif isKneeling then
             -- Look down toward the patient while kneeling & checking vitals
             ent:ManipulateBoneAngles(headIdx, Angle(0, 0, 24))
@@ -118,7 +122,8 @@ local function UpdateEmergencyHeadAndArmBones(ent, now)
     local lArm = ent:LookupBone("ValveBiped.Bip01_L_UpperArm")
     if rArm and lArm then
         if isKneeling then
-            local pump = math.sin(now * 9.0) * 10
+            -- hands still while checking breathing, pumping only during CPR
+            local pump = ent:GetNWBool("TBMG_MedicCPR", false) and math.sin(now * 11.5) * 14 or 0
             ent:ManipulateBoneAngles(rArm, Angle(-12, 26 + pump, 8))
             ent:ManipulateBoneAngles(lArm, Angle( 12, 26 + pump, -8))
             ent.TBMG_ArmBoneMod = true
