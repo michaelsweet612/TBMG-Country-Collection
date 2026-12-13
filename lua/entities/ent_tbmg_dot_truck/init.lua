@@ -261,7 +261,8 @@ function ENT:Steer(phys, dt, aim)
     local fwd = vel.x * nose.x + vel.y * nose.y
     if TBMG_AUTOPILOT and TBMG_AUTOPILOT.ComputeDriveCommand then
         local cmd = TBMG_AUTOPILOT.ComputeDriveCommand(self, pos, nose, right, fwd, {
-            profile = spec.profile, maxSpeed = spec.cruise, filter = { self }, goalPos = aim,
+            profile = spec.profile, maxSpeed = self.HaulSpeed or spec.cruise, filter = { self }, goalPos = aim,
+            ignoreRedLights = self.HaulSpeed ~= nil,
         })
         TBMG_TRAFFIC.UpdateVehicleSignals(self, cmd.steer, cmd.isBraking, cmd.isReversing, cmd.forcedSignal or 0)
         TBMG_TRAFFIC.ApplyJeepSuspensionPhysics(self, phys, dt, cmd.steer, cmd.targetSpeed, cmd.isReversing)
@@ -372,6 +373,10 @@ function ENT:TowJob(now, phys, dt)
             self:Leave()
         end
     else
+        if self.Drag and self.Drag.wild and TBMG_CLEAN then        -- a long ride through the city first
+            TBMG_CLEAN.Roam(self)
+            self.StageStart = now
+        end
         self:DriveGoal(phys, dt)
         local t = now - self.StageStart
         if now >= (self.NextSeenCheck or 0) then

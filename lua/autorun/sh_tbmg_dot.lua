@@ -12,6 +12,12 @@ CreateConVar("tbmg_dot_litter", "1", bit.bor(FCVAR_ARCHIVE, FCVAR_REPLICATED),
     "DOT crews clear away props players leave on the road (1 = on [default], 0 = off).", 0, 1)
 CreateConVar("tbmg_dot_litter_wait", "12", bit.bor(FCVAR_ARCHIVE, FCVAR_REPLICATED),
     "Seconds a prop lies on the road before DOT is called (5-120).", 5, 120)
+CreateConVar("tbmg_dot_drag_big", "1", bit.bor(FCVAR_ARCHIVE, FCVAR_REPLICATED),
+    "The DOT heavy wrecker drags away big road props (1 = on [default], 0 = off).", 0, 1)
+CreateConVar("tbmg_dot_drag_size", "90", bit.bor(FCVAR_ARCHIVE, FCVAR_REPLICATED),
+    "A prop longer than this counts as big (60-400, 90 is about person height).", 60, 400)
+CreateConVar("tbmg_dot_drag_wild", "0", bit.bor(FCVAR_ARCHIVE, FCVAR_REPLICATED),
+    "Wild mode: the wrecker drags EVERY road prop through the city, glitching, then it vanishes (0 = off [default]).", 0, 1)
 
 local CATEGORY = "TbMg's Country Collection"
 local SECTION = "7. DOT"

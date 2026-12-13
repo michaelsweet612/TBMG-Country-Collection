@@ -80,22 +80,25 @@ end
 
 local Rope = Material("cable/cable2")
 
---- The tow rope on anything this truck is dragging off
+--- The tow ropes on everything this truck is dragging off
 function ENT:DrawRopes()
     if CurTime() > (self.NextRopeScan or 0) then
         self.NextRopeScan = CurTime() + 0.3
-        self.Roped = nil
-        for _, ent in ipairs(ents.FindByClass("prop_physics")) do
-            if ent:GetNWEntity("TBMG_RopeTo") == self then self.Roped = ent break end
+        self.Roped = {}
+        for _, ent in ipairs(ents.FindByClass("prop_*")) do
+            if ent:GetNWEntity("TBMG_RopeTo") == self then self.Roped[#self.Roped + 1] = ent end
         end
     end
-    local prop = self.Roped
-    if not IsValid(prop) then return end
-    local a, b = self:LocalToWorld(Vector(0, -184, 62)), prop:WorldSpaceCenter()
-    render.SetMaterial(Rope)
-    render.DrawBeam(a, b, 2.6, 0, (b - a):Length() / 24, Color(190, 196, 204))
-    render.SetColorMaterial()
-    render.DrawSphere(b, 3, 8, 8, Color(40, 42, 48))
+    local a = self:LocalToWorld(Vector(0, -184, 62))
+    for _, prop in ipairs(self.Roped or {}) do
+        if IsValid(prop) then
+            local b = prop:WorldSpaceCenter()
+            render.SetMaterial(Rope)
+            render.DrawBeam(a, b, 2.6, 0, (b - a):Length() / 24, Color(190, 196, 204))
+            render.SetColorMaterial()
+            render.DrawSphere(b, 3, 8, 8, Color(40, 42, 48))
+        end
+    end
 end
 
 function ENT:DrawTranslucent()
