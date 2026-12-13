@@ -552,6 +552,100 @@ local function RotVec2D(nose, carRight, deg)
 end
 
 -- ============================================================================
+-- 4B. GETTING ROUND THINGS: nose-to-nose stand-offs and early swerves
+-- ============================================================================
+
+local STANDOFF_WAIT = 2.2      -- two drivers honk at each other this long before backing up
+local PARKED_WAIT   = 1.4      -- sat behind a car nobody is driving
+
+local function NoseOf(obj)
+    local ours = string.sub(obj:GetClass(), 1, 4) == "ent_"
+    local cab = obj.IsTBMGTruckCab or obj:GetClass() == "ent_mcpd_semi"
+    local v = (cab or not ours) and obj:GetForward() or -obj:GetRight()
+    v.z = 0
+    v:Normalize()
+    return v
+end
+
+--- Half the size of something measured along `axis`
+local function Extent(obj, axis)
+    local size = obj:OBBMaxs() - obj:OBBMins()
+    return math.abs(axis:Dot(obj:GetForward())) * size.x / 2 + math.abs(axis:Dot(obj:GetRight())) * size.y / 2
+end
+
+local function SpeedOf(obj)                -- script-moved semis report no engine velocity
+    return obj.CurSpeed and math.abs(obj.CurSpeed) or obj:GetVelocity():Length2D()
+end
+
+--- A vehicle that isn't going anywhere: nobody in it, wrecked, or stood with its hazards on
+local function IsParkedVehicle(obj)
+    if obj.IsTBMGTruckPart or IsValid(obj.PlayerDriver) or SpeedOf(obj) > 20 then return false end
+    if obj:IsVehicle() then return not IsValid(obj:GetDriver()) end
+    if obj.IsDestroyed or obj.BailedOut or obj.Dismounted or obj.AP_InitTime == nil then return true end
+    return obj:GetNWInt("TBMG_TurnSignal", 0) == 3 and not obj:GetNWBool("TBMG_Reversing", false)
+end
+
+--- Is this worth steering round?  Returns yes, and whether only the right-hand side will do.
+local function Dodgeable(obj, nose, goalPos)
+    if not IsValid(obj) or obj:IsWorld() then return false end
+    local cls = obj:GetClass()
+    if string.sub(cls, 1, 5) == "func_" or string.sub(cls, 1, 9) == "prop_door" then return false end     -- gates
+    if TBMG_DOT and TBMG_DOT.Cones and TBMG_DOT.Cones[obj] then return false end                          -- cones have their own rules
+    if goalPos and obj:WorldSpaceCenter():DistToSqr(goalPos) < 220 * 220 then return false end           -- that's who we're after
+    if obj:IsPlayer() or obj:IsNPC() then return true, false end
+    if IsMovingTrafficEnt(obj) then
+        if IsParkedVehicle(obj) then return true, false end
+        -- coming the other way: both keep right.  Same way as us is a queue, so wait in it.
+        return NoseOf(obj):Dot(nose) < -0.5, true
+    end
+    return true, false
+end
+
+--- Which side to go round `obj` (1 = right, -1 = left), or nil if neither is open
+local function PassSide(pos, nose, carRight, obj, rightOnly, prof, filterTbl, mask)
+    local rel = obj:WorldSpaceCenter() - pos
+    local lat, dist = rel:Dot(carRight), math.max(60, rel:Dot(nose))
+    local off = prof.halfW + Extent(obj, carRight) + 26
+    local fallback
+    for _, side in ipairs(rightOnly and { 1 } or { 1, -1 }) do
+        local shift = lat + side * off
+        local dir = carRight * (shift >= 0 and 1 or -1)
+        local lane = pos + carRight * shift
+        if SweepBumperClearance(pos, dir, math.abs(shift), prof, filterTbl, MASK_SOLID_BRUSHONLY, 0.6) >= math.abs(shift) - 1
+            and SweepBumperClearance(lane, nose, dist, prof, filterTbl, mask, 0.8) >= dist - 1 then
+            local road = true
+            if TBMG_TRAFFIC and TBMG_TRAFFIC.EnsureMapRoadAnalysis and TBMG_TRAFFIC.EnsureMapRoadAnalysis(false) then
+                local _, onRoad = TBMG_TRAFFIC.ProbeRoadSurface(lane + nose * math.min(dist, 300), filterTbl)
+                road = onRoad
+            end
+            if road then return side end
+            fallback = fallback or side
+        end
+    end
+    return fallback
+end
+
+--- Steering that takes us round whatever we're passing; nil once we're past it
+local function AvoidSteer(ent, pos, nose, prof, now)
+    local a = ent.AP_Avoid
+    if not a then return end
+    if now > a.deadline or not IsValid(a.obj) then ent.AP_Avoid = nil return end
+    local c = a.obj:WorldSpaceCenter()
+    local along = (c - pos):Dot(a.fwd)
+    if along < -(prof.halfL * 0.7 + Extent(a.obj, a.fwd)) then ent.AP_Avoid = nil return end
+    local wide = (pos - c):Dot(a.rt) * a.side >= prof.halfW + Extent(a.obj, a.rt) + 8
+    if along < 0 and wide then
+        return math.Clamp(math.AngleDifference(a.fwd:Angle().y, nose:Angle().y) / 30, -1, 1), along
+    end
+    local aim = c + a.rt * (a.side * (prof.halfW + Extent(a.obj, a.rt) + 26))
+        - a.fwd * (Extent(a.obj, a.fwd) + prof.halfL * 0.6)       -- be out there before we reach its near end
+    local ahead = (aim - pos):Dot(a.fwd)
+    if ahead < 150 then aim = aim + a.fwd * (150 - ahead) end
+    local to = aim - pos
+    return math.Clamp(math.AngleDifference(to:Angle().y, nose:Angle().y) / 30, -1, 1), along
+end
+
+-- ============================================================================
 -- 5. MAIN UNIVERSAL AUTOPILOT CONTROLLER
 --    opts = {
 --        profile            = "sedan" | "cruiser" | "van" | "swat_van" |
@@ -635,7 +729,7 @@ function TBMG_AUTOPILOT.ComputeDriveCommand(ent, pos, nose, carRight, curFwdSpee
         local backClear, _, backHit = SweepBumperClearance(pos, -nose, 150, prof, filterTbl, solidMask, 0.84)
         local exitArcVec = RotVec2D(nose, carRight, (ent.AP_GoAroundSteer or 0) < 0 and 28 or -28)
         local exitClear  = SweepBumperClearance(pos, exitArcVec, 240, prof, filterTbl, solidMask, 0.88)
-        local minRevElapsed = (now - (ent.AP_ReverseStart or now)) >= 0.75
+        local minRevElapsed = (now - (ent.AP_ReverseStart or now)) >= (ent.AP_MinRev or 0.75)
 
         local trailerJackknife = false
         if prof.isArticulated and IsValid(ent.Trailer) then
@@ -645,6 +739,7 @@ function TBMG_AUTOPILOT.ComputeDriveCommand(ent, pos, nose, carRight, curFwdSpee
 
         if (backHit and backClear < 42) or trailerJackknife or (minRevElapsed and exitClear >= 165 and immClear >= 95) then
             ent.AP_ReverseUntil     = 0
+            ent.AP_MinRev           = nil
             ent.AP_CommitForwardEnd = now + 1.85
             ent.AP_LastProgressPos  = pos
             ent.AP_LastProgressTime = now
@@ -947,6 +1042,19 @@ function TBMG_AUTOPILOT.ComputeDriveCommand(ent, pos, nose, carRight, curFwdSpee
             end
         end
 
+        -- Something in the way well ahead: start easing round it now rather than at the last moment
+        if not ent.AP_Avoid and not brushOnly and absSpd > 60 and not ent.AP_StopAtRed and not ent.AP_RoadShut then
+            local look = math.Clamp(420 + absSpd * 1.2, 480, 900)
+            local clear, obj = SweepBumperClearance(pos, nose, look, prof, filterTbl, MASK_SOLID, 0.8)
+            if obj and clear > 70 and clear < look then
+                local yes, rightOnly = Dodgeable(obj, nose, goalPos)
+                local side = yes and PassSide(pos, nose, carRight, obj, rightOnly, prof, filterTbl, MASK_SOLID)
+                if side then
+                    ent.AP_Avoid = { obj = obj, side = side, fwd = nose, rt = carRight, deadline = now + 8 }
+                end
+            end
+        end
+
         ent.AP_CachedPlan = {
             steer           = math.Clamp(bestSteer, -1, 1),
             bestClearFrac   = bestClearFrac,
@@ -984,8 +1092,56 @@ function TBMG_AUTOPILOT.ComputeDriveCommand(ent, pos, nose, carRight, curFwdSpee
         end
     end
 
+    -- Stand-off: nose to nose with another driver, or stuck behind a car nobody is driving
+    local stuckOn, facing
+    if (not brushOnly) and (not redLightStop) and absSpd < 45 and immHit and immClear < 150 and IsValid(immEnt)
+        and IsMovingTrafficEnt(immEnt) and not immEnt:IsPlayer() and not immEnt:IsNPC() and not ent.AP_RoadShut
+        and not (goalPos and immEnt:WorldSpaceCenter():DistToSqr(goalPos) < 220 * 220) then
+        local parked = IsParkedVehicle(immEnt)
+        facing = (not parked) and NoseOf(immEnt):Dot(nose) < -0.5 and SpeedOf(immEnt) < 45
+        if parked or facing then
+            if ent.AP_StandObj ~= immEnt then ent.AP_StandObj, ent.AP_StandSince = immEnt, now end
+            if now - ent.AP_StandSince >= (parked and PARKED_WAIT or STANDOFF_WAIT) then stuckOn = immEnt end
+        else
+            ent.AP_StandObj = nil
+        end
+    else
+        ent.AP_StandObj = nil
+    end
+    local told = ent.AP_StandTold                -- the other one has started backing: so do we
+    if told and (now - told.t > 3 or not IsValid(told.obj)) then told, ent.AP_StandTold = nil, nil end
+    if told then stuckOn, facing = told.obj, false end
+
+    if stuckOn and now >= (ent.AP_StandCooldown or 0) then
+        local side = told and told.side
+            or PassSide(pos, nose, carRight, stuckOn, false, prof, filterTbl, MASK_SOLID_BRUSHONLY) or 1
+        ent.AP_StandTold, ent.AP_StandObj = nil, nil
+        ent.AP_StandCooldown = now + 5
+        if facing then stuckOn.AP_StandTold = { obj = ent, side = side, t = now } end   -- both keep to the same hand
+        ent.AP_Avoid = { obj = stuckOn, side = side, fwd = nose, rt = carRight, deadline = now + 9 }
+
+        if SweepBumperClearance(pos, -nose, 180, prof, filterTbl, solidMask, 0.84) >= 58 then
+            ent.AP_RevSteer         = side == 1 and prof.maxRevSteer or -prof.maxRevSteer
+            ent.AP_GoAroundSteer    = side == 1 and -0.85 or 0.85
+            ent.AP_MinRev           = 1.3
+            ent.AP_ReverseStart     = now
+            ent.AP_ReverseUntil     = now + (prof.isArticulated and 2.4 or 1.9)
+            ent.AP_RevCooldownUntil = now + 4.0
+            ent.AP_LastProgressPos, ent.AP_LastProgressTime = pos, now
+            return { steer = ent.AP_RevSteer, targetSpeed = -prof.revSpeed, isReversing = true, isBraking = false,
+                     forcedSignal = 3, redLightStop = false, clearFrac = immFrac, shouldHonk = false }
+        end
+    end
+
+    -- Passing something: steer for the gap beside it, and don't stop for the very thing we're going round
+    local passSteer, passAlong
+    if not redLightStop then passSteer, passAlong = AvoidSteer(ent, pos, nose, prof, now) end
+    local passingIt = passSteer ~= nil and (not immHit or (immEnt == ent.AP_Avoid.obj and immClear > 25))
+    if passingIt then followCap, followBraking, stoppedClose = nil, false, false end
+    if passSteer then targetSpd = math.min(targetSpd, passAlong < 320 and 190 or 320) end
+
     -- ONLY brake when an obstacle is ACTUALLY detected in front of the front bumper!
-    if immHit and (not immIsTraffic) then
+    if immHit and (not immIsTraffic) and not passingIt then
         -- Brake at an even rate (about 6.5 m/s^2) so the car comes to rest right at the obstacle instead of
         -- hammering the brakes at the last moment: the speed that can still be stopped in the room left.
         local vSafe = math.sqrt(2 * 260 * math.max(0, immClear - 28))
@@ -1092,14 +1248,14 @@ function TBMG_AUTOPILOT.ComputeDriveCommand(ent, pos, nose, carRight, curFwdSpee
     end
 
     return {
-        steer        = plan.steer,
+        steer        = passSteer or plan.steer,
         targetSpeed  = math.max(0, targetSpd),
         isReversing  = false,
         isBraking    = isBraking,
         forcedSignal = 0,
         redLightStop = redLightStop,
         clearFrac    = math.min(immFrac, plan.bestClearFrac),
-        shouldHonk   = stoppedClose and not redLightStop,
+        shouldHonk   = (stoppedClose or ent.AP_StandObj ~= nil) and not redLightStop,
     }
 end
 
@@ -1118,6 +1274,8 @@ function TBMG_AUTOPILOT.ComputeDriveCommand(ent, pos, nose, carRight, curFwdSpee
         return { steer = 0, targetSpeed = 0, isReversing = false, isBraking = true, forcedSignal = 0,
                  redLightStop = false, clearFrac = 0, shouldHonk = false }
     end
+    ent.AP_RoadShut = shut ~= nil
+    if shut then ent.AP_Avoid, ent.AP_StandTold = nil, nil end
     local cmd = Plan(ent, pos, nose, carRight, curFwdSpeed, opts)
     if shut and cmd and not cmd.isReversing then
         cmd.targetSpeed = math.min(cmd.targetSpeed, (shut - 190) * 1.2)
