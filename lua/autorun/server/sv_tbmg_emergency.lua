@@ -505,6 +505,23 @@ function TBMG_EMERGENCY.SpawnParamedic(pos, ang, homeAmbulance, bodyRec, isLead)
     return npc
 end
 
+--- A black body bag lying where this body lies, head the same way
+local function BagBody(rag)
+    local bag = ents.Create("ent_tbmg_bodybag")
+    if not IsValid(bag) then return nil end
+    local head, pelvis = rag:LookupBone("ValveBiped.Bip01_Head1"), rag:LookupBone("ValveBiped.Bip01_Pelvis")
+    local at, yaw = rag:WorldSpaceCenter(), rag:GetAngles().y
+    if head and pelvis then
+        local h, p = rag:GetBonePosition(head), rag:GetBonePosition(pelvis)
+        at, yaw = (h + p) * 0.5, (h - p):Angle().y - 90
+    end
+    local tr = util.TraceLine({ start = at + Vector(0, 0, 24), endpos = at - Vector(0, 0, 200), mask = MASK_SOLID_BRUSHONLY })
+    bag:SetPos(tr.Hit and tr.HitPos or at)
+    bag:SetAngles(Angle(0, yaw, 0))
+    bag:Spawn()
+    return bag
+end
+
 function TBMG_EMERGENCY.SpawnCoronerOfficer(pos, ang, homeVan, bodyRec)
     local npc = ents.Create("npc_metropolice")
     if not IsValid(npc) then return NULL end
@@ -525,8 +542,6 @@ function TBMG_EMERGENCY.SpawnCoronerOfficer(pos, ang, homeVan, bodyRec)
     npc.CoronerState     = bodyRec and "goto_body" or "idle"
     npc.StateStart       = CurTime()
     npc.SpawnTime        = CurTime()
-    npc.DragPhysIdx      = 0
-    npc.DragStartPos     = nil
     npc:SetNWString("PrintName", "MCPD Coroner Officer")
     npc:SetNWBool("TBMG_IsCoronerOfficer", true)
 
@@ -717,8 +732,6 @@ function TBMG_EMERGENCY.BindBodyToCoroner(officer, bodyRec)
     officer.AssignedBody = bodyRec
     officer.CoronerState = "goto_body"
     officer.StateStart   = CurTime()
-    officer.DragPhysIdx  = 0
-    officer.DragStartPos = nil
 end
 
 function TBMG_EMERGENCY.ClaimNextBodyForCoroner(officer, excludeRec)
@@ -1265,7 +1278,6 @@ hook.Add("PlayerSpawnedNPC", "TBMG_SpawnEmergencyServices", function(ply, npc)
         npc.CoronerState     = "idle"
         npc.StateStart       = CurTime()
         npc.SpawnTime        = CurTime()
-        npc.DragPhysIdx      = 0
         npc:SetHealth(120)
         npc:SetMaxHealth(120)
         npc:SetNWString("PrintName", "MCPD Coroner Officer")
@@ -1333,76 +1345,9 @@ end
 
 local NextBodyTick = 0
 local NextFireTick = 0
-local NextDragTick = 0
-
-local function FindRagdollHandPhysIndex(rag)
-    if not IsValid(rag) then return 0 end
-    local boneNames = {
-        "ValveBiped.Bip01_R_Hand",
-        "ValveBiped.Bip01_L_Hand",
-        "ValveBiped.Bip01_R_Forearm",
-        "ValveBiped.Bip01_L_Forearm",
-    }
-    for _, bName in ipairs(boneNames) do
-        local bIdx = rag:LookupBone(bName)
-        if bIdx and bIdx >= 0 then
-            local pIdx = rag:TranslateBoneToPhysBone(bIdx)
-            if pIdx and pIdx >= 0 and IsValid(rag:GetPhysicsObjectNum(pIdx)) then
-                return pIdx
-            end
-        end
-    end
-    return 0
-end
-
-local function UpdateCoronerHandDrag(officer, rag, physIdx)
-    if not IsValid(officer) or not IsValid(rag) then return end
-    local pHand = rag:GetPhysicsObjectNum(physIdx or 0)
-    if not IsValid(pHand) then pHand = rag:GetPhysicsObject() end
-    if not IsValid(pHand) then return end
-
-    local attId = officer:LookupAttachment("anim_attachment_RH")
-    local handGoal = nil
-    if attId and attId > 0 then
-        local att = officer:GetAttachment(attId)
-        if att and att.Pos then handGoal = att.Pos end
-    end
-    if not handGoal then
-        handGoal = officer:GetPos() + officer:GetRight() * 14 - officer:GetForward() * 8 + Vector(0, 0, 34)
-    end
-
-    pHand:Wake()
-    local rootPhys = rag:GetPhysicsObjectNum(0)
-    if IsValid(rootPhys) then rootPhys:Wake() end
-
-    local delta = handGoal - pHand:GetPos()
-    local dist  = delta:Length()
-    if dist > 260 then
-        pHand:SetPos(handGoal - officer:GetForward() * 20)
-        pHand:SetVelocity(Vector(0, 0, 0))
-    else
-        local pullVel = delta * 11.0
-        local spd = pullVel:Length()
-        if spd > 380 then pullVel = pullVel * (380 / spd) end
-        pHand:SetVelocity(pullVel)
-        pHand:AddAngleVelocity(-pHand:GetAngleVelocity() * 0.45)
-    end
-end
-
 hook.Add("Think", "TBMG_EmergencyServicesAI", function()
     if TBMG_IsAIDisabled and TBMG_IsAIDisabled() then return end
     local now = CurTime()
-
-    -- Fast 33Hz physics tick ONLY while a Coroner Officer is dragging a body by the hand!
-    if now >= NextDragTick then
-        NextDragTick = now + 0.03
-        for _, c in ipairs(ActiveCoroners) do
-            if IsValid(c) and c:Health() > 0 and c.CoronerState == "dragging_body"
-               and c.AssignedBody and IsValid(c.AssignedBody.ragdoll) then
-                UpdateCoronerHandDrag(c, c.AssignedBody.ragdoll, c.DragPhysIdx)
-            end
-        end
-    end
 
     -- ------------------------------------------------------------------------
     -- A. WITNESS -> MCPD -> EMS -> CORONER BODY DISPATCH CHAIN (every 0.60s)
@@ -2135,70 +2080,42 @@ hook.Add("Think", "TBMG_EmergencyServicesAI", function()
                         FacePosition(c, rec.ragdoll:GetPos())
                         c:SetSchedule(SCHED_IDLE_STAND)
                         if (now - (c.StateStart or now)) >= 1.9 then
-                            c.CoronerState = "dragging_body"
-                            c.StateStart   = now
-                            c.DragPhysIdx  = FindRagdollHandPhysIndex(rec.ragdoll)
-                            c.DragStartPos = rec.ragdoll:GetPos()
-                            rec.ragdoll:SetCollisionGroup(COLLISION_GROUP_WEAPON)
+                            -- into the black bag, which then takes itself to the van
+                            local bag = BagBody(rec.ragdoll)
+                            if vanOk then
+                                van.BodyLoaded  = true
+                                van.LoadedCount = (van.LoadedCount or 0) + 1
+                            end
+                            if IsValid(bag) then bag:Launch(vanOk and van or nil) end
+                            c.Bag = bag
+                            rec.ragdoll:Remove()
+                            rec.state            = "resolved"
+                            rec.claimedByCoroner = nil
+                            c.AssignedBody       = nil
+                            c.CoronerState       = "bagged"
+                            c.StateStart         = now
                             c:EmitSound("physics/body/body_medium_impact_soft5.wav", 68, 95, 0.55)
-                            NotifyNearbyPlayers(rec.ragdoll:GetPos(), 1200, "[The Coroner] MCPD Coroner Officer is dragging the body to the van...")
+                            NotifyNearbyPlayers(c:GetPos(), 1200, "[The Coroner] Body zipped into a bag.")
                         end
                     end
 
-                elseif c.CoronerState == "dragging_body" then
-                    if not rec or not IsValid(rec.ragdoll) or rec.state == "resolved" then
-                        if rec and rec.claimedByCoroner == c then rec.claimedByCoroner = nil end
-                        c.AssignedBody = nil
-                        if not TBMG_EMERGENCY.ClaimNextBodyForCoroner(c) then
+                elseif c.CoronerState == "bagged" then
+                    -- watch it go, then the next one
+                    c:SetSchedule(SCHED_IDLE_STAND)
+                    if IsValid(c.Bag) and (now - (c.StateStart or now)) < 8 then
+                        FacePosition(c, c.Bag:GetPos())
+                    else
+                        local more = TBMG_EMERGENCY.ClaimNextBodyForCoroner(c) ~= nil
+                        local count = vanOk and (van.LoadedCount or 0) or 0
+                        if more then
+                            NotifyNearbyPlayers(c:GetPos(), 1400, "[The Coroner] Body #" .. count .. " loaded — on to the next one.")
+                        else
+                            NotifyNearbyPlayers(c:GetPos(), 1400, count > 1
+                                and ("[The Coroner] All " .. count .. " bodies loaded into Coroner Van — scene cleaned up for MCPD.")
+                                or (vanOk and "[The Coroner] Body loaded into Coroner Van — scene cleaned up for MCPD."
+                                    or "[The Coroner] Body bagged and cleared from the scene."))
                             c.CoronerState = vanOk and "return_van" or "idle"
                             c.StateStart   = now
-                        end
-                    elseif vanOk then
-                        local nose = TBMG_TRAFFIC and TBMG_TRAFFIC.GetJeepAxes(van) or -van:GetRight()
-                        local rearDoorPos = van:GetPos() - nose * 132
-                        local d = c:GetPos():Distance(rearDoorPos)
-                        if d <= 135 or c:GetPos():Distance(van:GetPos()) <= 180 or (now - (c.StateStart or now)) >= 22 then
-                            -- Load body into the back of The Coroner van!
-                            rec.ragdoll:Remove()
-                            rec.state            = "resolved"
-                            rec.claimedByCoroner = nil
-                            van.BodyLoaded       = true
-                            van.LoadedCount      = (van.LoadedCount or 0) + 1
-                            van:EmitSound("doors/door_metal_medium_close1.wav", 80, 92, 0.9)
-                            c.AssignedBody = nil
-
-                            -- Check if more unrevived bodies are still waiting at this exact scene!
-                            if TBMG_EMERGENCY.ClaimNextBodyForCoroner(c) then
-                                NotifyNearbyPlayers(van:GetPos(), 1400, "[The Coroner] Body #" .. van.LoadedCount .. " loaded — heading back out for the next body on scene.")
-                            else
-                                local doneMsg = (van.LoadedCount > 1)
-                                    and ("[The Coroner] All " .. van.LoadedCount .. " bodies loaded into Coroner Van — scene cleaned up for MCPD.")
-                                    or "[The Coroner] Body loaded into Coroner Van — scene cleaned up for MCPD."
-                                NotifyNearbyPlayers(van:GetPos(), 1400, doneMsg)
-                                c.CoronerState = "return_van"
-                                c.StateStart   = now
-                            end
-                        else
-                            c:SetLastPosition(rearDoorPos)
-                            c:SetSchedule(SCHED_FORCED_GO)
-                        end
-                    else
-                        -- Standalone Coroner Officer without a van: drags body briefly then clears it
-                        if (now - (c.StateStart or now)) >= 4.0 then
-                            rec.ragdoll:Remove()
-                            rec.state            = "resolved"
-                            rec.claimedByCoroner = nil
-                            c:EmitSound("items/ammocrate_close.wav", 74, 96)
-                            NotifyNearbyPlayers(c:GetPos(), 1200, "[The Coroner] Body bagged and cleared from the scene.")
-                            c.AssignedBody = nil
-                            if not TBMG_EMERGENCY.ClaimNextBodyForCoroner(c) then
-                                c.CoronerState = "idle"
-                                c.StateStart   = now
-                            end
-                        else
-                            local dragDest = (c.DragStartPos or c:GetPos()) + c:GetForward() * 140
-                            c:SetLastPosition(dragDest)
-                            c:SetSchedule(SCHED_FORCED_GO)
                         end
                     end
 

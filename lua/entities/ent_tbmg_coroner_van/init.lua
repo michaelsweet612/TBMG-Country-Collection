@@ -4,9 +4,9 @@
     ---------------------------------------------------------------------------
     • Uses TBMG_AUTOPILOT (profile = "van") to drive cleanly along roads.
     • Arrives at unrevived bodies, stops with amber flashers + hazards, deploys
-      an MCPD Coroner Officer who inspects the body, drags it BY THE HAND back
-      to the rear doors, loads it inside, re-boards, and drives off around the
-      corner before disappearing cleanly.
+      an MCPD Coroner Officer who inspects each body and zips it into a black
+      body bag that lifts itself into the back of the van (all of them in one
+      visit), re-boards, and drives off around the corner before disappearing.
     • Stealable/drivable by the player via [E] ([R] toggles amber flashers).
 ===========================================================================--]]
 

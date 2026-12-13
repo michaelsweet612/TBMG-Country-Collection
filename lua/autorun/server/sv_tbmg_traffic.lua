@@ -824,6 +824,33 @@ hook.Add("PhysgunDrop", "TBMG_ParkedSprings_Dropped", function(ply, ent)
     if IsValid(phys) then phys:Wake() end
 end)
 
+-- The parking brake: nobody is driving, so it stays where it stopped and does not turn.
+-- A hard shove still slides it; it then holds wherever it ends up.
+local function HoldParked(ent, phys, dt)
+    local vel  = phys:GetVelocity()
+    local flat = Vector(vel.x, vel.y, 0)
+    local speed = flat:Length()
+    local want = Vector(0, 0, 0)
+    if speed < 90 then
+        -- lean back to the exact spot, so it can't creep away down a slope
+        local pos = ent:GetPos()
+        local back = ent.ParkAnchor and Vector(ent.ParkAnchor.x - pos.x, ent.ParkAnchor.y - pos.y, 0)
+        if not back or back:Length() > 24 then ent.ParkAnchor, back = pos, Vector(0, 0, 0) end
+        want = back * 3
+    else
+        ent.ParkAnchor = nil
+        want = flat * (math.max(0, speed - 500 * dt) / speed)
+    end
+    phys:ApplyForceCenter((want - flat) * phys:GetMass())
+
+    -- stop it spinning on the spot (the tyres have to take the turn out, they don't get it for free)
+    local turn = phys:GetAngleVelocity()
+    local yaw = turn.z
+    if math.abs(yaw) < 120 then yaw = 0 else yaw = yaw - (yaw > 0 and 1 or -1) * 540 * dt end
+    phys:SetAngleVelocity(Vector(turn.x, turn.y, yaw))
+    return speed < 90 and yaw == 0
+end
+
 hook.Add("Tick", "TBMG_ParkedSprings", function()
     local now = CurTime()
     local dt  = engine.TickInterval()
@@ -835,15 +862,13 @@ hook.Add("Tick", "TBMG_ParkedSprings", function()
             local phys = ent:GetPhysicsObject()
             if IsValid(phys) and phys:IsMotionEnabled() and not phys:IsAsleep() and ent:GetUp().z > 0.6 then
                 local before = phys:GetVelocity()
-                if ApplyWheelSprings(ent, phys, dt) >= 3 then
-                    -- handbrake on: a shove makes it slide to a stop, otherwise it holds, even on a hill
-                    local vel  = phys:GetVelocity()
-                    local flat = Vector(vel.x, vel.y, 0)
-                    local speed = flat:Length()
-                    local keep = (speed < 90) and 0 or math.max(0, speed - 500 * dt) / speed
-                    phys:ApplyForceCenter(flat * ((keep - 1) * phys:GetMass()))
+                local wheels = ApplyWheelSprings(ent, phys, dt)
+                -- two wheels on a kerb, or resting on something: the brake is on all the same
+                if wheels >= 2 or math.abs(before.z) < 8 then
+                    local held = HoldParked(ent, phys, dt)
                     -- once it has settled, let the engine put it to sleep so it costs nothing
-                    local still = keep == 0 and math.abs(before.z) < 3 and phys:GetAngleVelocity():LengthSqr() < 9
+                    local turn = phys:GetAngleVelocity()
+                    local still = held and math.abs(before.z) < 3 and turn:LengthSqr() < 9
                     ent.SettledTicks = still and (ent.SettledTicks or 0) + 1 or 0
                     if ent.SettledTicks > 60 then
                         ent.SettledTicks = 0
@@ -851,6 +876,8 @@ hook.Add("Tick", "TBMG_ParkedSprings", function()
                     end
                 end
             end
+        else
+            ent.ParkAnchor = nil                          -- driven or carried: park afresh next time
         end
     end
 end)

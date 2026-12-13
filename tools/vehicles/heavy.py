@@ -343,6 +343,41 @@ def heart_monitor():
     return v
 
 
+# ---------------------------------------------------------------- the coroner's body bag
+def body_bag():
+    """A full black bag lying on the ground, origin under the middle, head at +Y. Only colours
+    already in the palette, so no other model's colours move."""
+    v = Vehicle("body_bag", [(18, 19, 22)])
+    m = v.m
+    black, fold, zip_ = C((18, 19, 22)), C((48, 50, 58)), C(SILVER)
+    #          y,  half width, height  (feet, legs, hips, chest, shoulders, neck, head)
+    shape = [(-37, 3.0, 2.0), (-35, 7.0, 8.0), (-31, 7.4, 8.4), (-23, 7.6, 6.4), (-12, 9.4, 7.8), (-2, 11.0, 9.0),
+             (9, 11.6, 10.6), (19, 12.6, 9.2), (24, 7.8, 6.8), (29, 8.6, 10.0), (34, 7.6, 8.6), (37, 3.0, 2.6)]
+    n = 12
+    rings = []
+    for y, w, h in shape:
+        rings.append([(w * math.cos(math.pi * i / n), y, 0.3 + h * abs(math.sin(math.pi * i / n)) ** 0.75)
+                      for i in range(n + 1)])
+    m.new_group()
+    for a, b in zip(rings, rings[1:]):
+        for i in range(n):
+            m.quad(a[i], b[i], b[i + 1], a[i + 1], black)
+        m.quad(a[n], b[n], b[0], a[0], black)                     # underneath
+    for ring, out in ((rings[0], 1), (rings[-1], -1)):            # both ends closed
+        m.new_group()
+        mid = (0, ring[0][1], 1.2)
+        for i in range(n):
+            if out > 0: m.tri(mid, ring[i], ring[i + 1], black)
+            else: m.tri(mid, ring[i + 1], ring[i], black)
+    m.tube([(0, y, h + 0.45) for y, w, h in shape[1:-1]], 0.45, zip_, 6)          # zip, head to foot
+    m.box((0, 34.2, 9.6), (0.9, 1.3, 0.5), zip_, bevel=0.2)                       # zip pull
+    for y, w, h in (shape[2], shape[4], shape[6]):                                # carrying straps
+        for s in (1, -1):
+            m.tube([(s*w*0.93, y - 4, 2.6), (s*(w + 2.2), y - 2, 1.0), (s*(w + 2.2), y + 2, 1.0), (s*w*0.93, y + 4, 2.6)],
+                   0.6, fold, 6)
+    return v
+
+
 # ---------------------------------------------------------------- rescue engine
 def big_cab(v):
     """Tall heavy-truck cab (fire engine, DOT heavy wrecker)."""
