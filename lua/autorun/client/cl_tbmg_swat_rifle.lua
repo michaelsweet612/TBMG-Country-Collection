@@ -7,7 +7,7 @@
 
 if not CLIENT then return end
 
-TBMG_SWATGUN = {}
+TBMG_SWATGUN = TBMG_SWATGUN or {}
 
 -- name        r    g    b   shine
 local ANOD   = { 50,  53,  60, 0.24 }
@@ -466,10 +466,19 @@ local function Sights()
     Stencil("OFF", -9.25, 1.085, 3.0, 0.26, 1)
     Stencil("ON", -10.15, 1.085, 3.0, 0.26, 1)
 
-    -- 3x magnifier behind the sight, flipped out to the right so the window stays clear
+    -- the magnifier's foot on the rail (the magnifier itself swings on it, see Magnifier)
     Box(-13.3, -12.2, -0.66, 0.66, 2.24, 2.72, ANOD, 0.1)
     Box(-13.05, -12.45, -1.05, -0.5, 2.5, 3.35, ANOD, 0.14)
     Cyl(1, -13.5, -12.0, -0.9, 3.06, 0.2, 0.2, 10, STEEL)
+    -- folded rear sight
+    Box(-15.6, -14.4, -0.66, 0.66, 2.24, 2.56, ANOD, 0.08)
+    Prism({ -15.45, 2.56, -14.5, 2.56, -14.75, 2.86, -15.3, 2.86 }, -0.40, 0.40, ANOD, 0.08)
+    Cyl(2, 0.64, 0.84, -14.7, 2.40, 0.22, 0.22, 8, STEEL)
+end
+
+--- 3x magnifier, flipped out to the right so the window stays clear. It turns about the hinge to sit
+--- behind the sight (see TBMG_SWATGUN.FlipMatrix).
+local function Magnifier()
     Box(-13.0, -12.5, -1.5, -0.9, 3.0, 3.6, ANOD, 0.1)
     local my, mz = -2.1, 3.7
     Cyl(1, -13.1, -12.4, my, mz, 0.92, 0.92, 8, ANOD, pi / 8)
@@ -479,11 +488,6 @@ local function Sights()
     Cyl(1, -12.4, -11.55, my, mz, 0.86, 0.94, 16, ANOD)
     Cyl(1, -11.55, -11.45, my, mz, 0.94, 0.94, 16, DARK)
     Cyl(1, -11.45, -11.43, my, mz, 0.66, 0.66, 16, BORE)
-
-    -- folded rear sight
-    Box(-15.6, -14.4, -0.66, 0.66, 2.24, 2.56, ANOD, 0.08)
-    Prism({ -15.45, 2.56, -14.5, 2.56, -14.75, 2.86, -15.3, 2.86 }, -0.40, 0.40, ANOD, 0.08)
-    Cyl(2, 0.64, 0.84, -14.7, 2.40, 0.22, 0.22, 8, STEEL)
 end
 
 --- what SWAT hang on the front end besides the light and laser
@@ -518,10 +522,13 @@ local function Reticle()
 end
 
 --- Solid triangles, then the see-through ones (sight glass), as flat number lists.
---- The third result is where the magazine starts in the solid list (it is drawn on its own).
+--- The third and fourth results are where the magazine and the magnifier start in the solid list
+--- (each is drawn on its own; the magazine comes last).
 function TBMG_SWATGUN.Triangles()
     tris = {}
     Receivers() Controls() Stock() Front() Sights() Extras() Reticle()
+    local scopeFirst = #tris + 1
+    Magnifier()
     local magFirst = #tris + 1
     Magazine()
     local solid = tris
@@ -530,7 +537,7 @@ function TBMG_SWATGUN.Triangles()
          { 120, 170, 210, 0, glow = true })
     local glass = tris
     tris = nil
-    return solid, glass, magFirst
+    return solid, glass, magFirst, scopeFirst
 end
 
 -- ---------------------------------------------------------------- drawing
@@ -547,13 +554,13 @@ local GlassMat = CreateMaterial("tbmg_swat_rifle_glass_v2", "UnlitGeneric", {
     ["$nocull"]      = "1",
 })
 
-local solidMesh, magMesh, glassMesh
+local solidMesh, magMesh, glassMesh, scopeMesh
 
 -- where the rifle sits on the two hands that can carry it
 TBMG_SWATGUN.WM_SCALE = 0.92
 function TBMG_SWATGUN.HandMatrix()                     -- on the right hand bone, seen from outside
     local m = Matrix()
-    m:Translate(Vector(12.2, -1.35, -3.15))
+    m:Translate(Vector(15.41, -1.12, -1.89))    -- the pistol grip sits in the palm, not out past the fingers
     m:Rotate(Angle(-11, 2, 180))
     m:Scale(Vector(0.92, 0.92, 0.92))
     return m
@@ -561,6 +568,20 @@ end
 function TBMG_SWATGUN.ViewMatrix()                     -- on the gun bone of the first-person model
     return Matrix({ { 0, 1, 0, 0 }, { 0, 0, 1, 0 }, { 1, 0, 0, 0 }, { 0, 0, 0, 1 } })
 end
+
+--- the magnifier's swing: 0 = out to the right, 1 = behind the sight
+TBMG_SWATGUN.HINGE, TBMG_SWATGUN.SWING = { 0, -0.9, 3.06 }, -102
+function TBMG_SWATGUN.FlipMatrix(flip)
+    local h = TBMG_SWATGUN.HINGE
+    local m = Matrix()
+    m:Translate(Vector(h[1], h[2], h[3]))
+    m:Rotate(Angle(0, 0, TBMG_SWATGUN.SWING * flip))
+    m:Translate(Vector(-h[1], -h[2], -h[3]))
+    return m
+end
+
+--- where the eye looks down the sight, in the rifle's own space, and how far behind it
+TBMG_SWATGUN.SIGHT, TBMG_SWATGUN.EYE = { -10.0, 0, 4.125 }, 11
 
 --- the small jump back after a shot
 function TBMG_SWATGUN.Kick(wep, matrix)
@@ -589,14 +610,17 @@ end
 
 --- Draw the rifle with its grip space placed by `matrix`.
 --- mag: nil = magazine in place, false = none, or { x, y, z } it has moved by.
-function TBMG_SWATGUN.Draw(matrix, mag)
+function TBMG_SWATGUN.Draw(matrix, mag, flip)
     if not solidMesh then
-        local solid, glass, magFirst = TBMG_SWATGUN.Triangles()
-        local body, clip = {}, {}
+        local solid, glass, magFirst, scopeFirst = TBMG_SWATGUN.Triangles()
+        local body, clip, scope = {}, {}, {}
         for i = 1, #solid do
-            if i < magFirst then body[#body + 1] = solid[i] else clip[#clip + 1] = solid[i] end
+            if i < scopeFirst then body[#body + 1] = solid[i]
+            elseif i < magFirst then scope[#scope + 1] = solid[i]
+            else clip[#clip + 1] = solid[i] end
         end
         solidMesh = Upload(body, GunMat, 255)
+        scopeMesh = Upload(scope, GunMat, 255)
         magMesh = Upload(clip, GunMat, 255)
         glassMesh = Upload(glass, GlassMat, 34)
     end
@@ -606,9 +630,16 @@ function TBMG_SWATGUN.Draw(matrix, mag)
         render.SetMaterial(GunMat)
         solidMesh:Draw()
         if mag == nil then magMesh:Draw() end
+        if not flip or flip <= 0 then scopeMesh:Draw() end
         render.SetMaterial(GlassMat)
         glassMesh:Draw()
     cam.PopModelMatrix()
+    if flip and flip > 0 then
+        cam.PushModelMatrix(matrix * TBMG_SWATGUN.FlipMatrix(flip))
+            render.SetMaterial(GunMat)
+            scopeMesh:Draw()
+        cam.PopModelMatrix()
+    end
     if mag then
         local moved = Matrix()
         moved:SetTranslation(Vector(mag[1], mag[2], mag[3]))

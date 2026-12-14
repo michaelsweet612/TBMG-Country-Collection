@@ -2018,7 +2018,7 @@ local function AlertEntireMCPDForce(suspect)
 
     if MCPD_POLICE.ShouldUseNonLethalOn and MCPD_POLICE.ShouldUseNonLethalOn(suspect) then return end
     for npc, state in pairs(ActiveMCPD) do
-        if IsValid(npc) and npc:Health() > 0 and not state.isParking and not state.standoffLocked and not state.nonLethalLocked then
+        if IsValid(npc) and npc:Health() > 0 and not state.isParking and not state.standoffLocked and not state.nonLethalLocked and not state.tactical then
             npc:AddEntityRelationship(combatTarget, D_HT, 99)
             npc:UpdateEnemyMemory(combatTarget, pos)
 
@@ -2054,7 +2054,7 @@ local function AlertNearbyMCPD(suspect, radius)
 
     if MCPD_POLICE.ShouldUseNonLethalOn and MCPD_POLICE.ShouldUseNonLethalOn(suspect) then return end
     for npc, state in pairs(ActiveMCPD) do
-        if IsValid(npc) and npc:Health() > 0 and not state.isParking and not state.standoffLocked and not state.nonLethalLocked then
+        if IsValid(npc) and npc:Health() > 0 and not state.isParking and not state.standoffLocked and not state.nonLethalLocked and not state.tactical then
             npc:AddEntityRelationship(combatTarget, D_HT, 99)
             if npc:GetPos():DistToSqr(pos) <= r2 then
                 local wep = npc:GetActiveWeapon()
@@ -4005,7 +4005,7 @@ local function AlertMilitaryOmniscient(suspect)
     -- WITHOUT cancelling active shooting, cover-taking, or target commitment!
     if MCPD_POLICE.ShouldUseNonLethalOn and MCPD_POLICE.ShouldUseNonLethalOn(suspect) then return end
     for npc, state in pairs(ActiveMCPD) do
-        if IsValid(npc) and npc:Health() > 0 and not state.isParking and not state.standoffLocked and not state.nonLethalLocked then
+        if IsValid(npc) and npc:Health() > 0 and not state.isParking and not state.standoffLocked and not state.nonLethalLocked and not state.tactical then
             local wep = npc:GetActiveWeapon()
             if not IsValid(wep) or wep:GetClass() == "weapon_stunstick" then
                 SetMCPDWeapon(npc, state, state.info.combatWep or "weapon_mcpd_glock", false)
@@ -4313,7 +4313,7 @@ SetWantedLevel = function(ent, newStars, isFlashing, customCaption, skipOverwatc
         AlertEntireMCPDForce(ent)
         -- Immediately deploy an MCPD SWAT Arrest Squad upon reaching 4* or 5* (NEVER during Civil War — lethal force only!)
         if not civilWar and ent:IsPlayer() and (newStars == 4 or newStars == 5) and prevStars < 4 then
-            DeploySwatArrestSquad(ent, 2)
+            DeploySwatArrestSquad(ent, 5)          -- a full team: breacher, two left, two right
             if TBMG_NotifyEvent then TBMG_NotifyEvent(ent, "[MCPD] 4-STAR SWAT DEPLOYED! MCPD SWAT Team is moving in — this will be your LAST chance to surrender!") end
         end
     elseif newStars >= 6 then
@@ -6034,8 +6034,8 @@ local function UpdateWantedAndPrison(now)
                         if now >= (w.afterSearchNextSweep or 0) then
                             w.afterSearchNextSweep = now + 3.5
                             local searchOrigin = w.afterSearchLastPos or pos
-                            for npc, _ in pairs(ActiveMCPD) do
-                                if IsValid(npc) and npc:Health() > 0 and not IsValid(npc:GetEnemy()) then
+                            for npc, st in pairs(ActiveMCPD) do
+                                if IsValid(npc) and npc:Health() > 0 and not st.tactical and not IsValid(npc:GetEnemy()) then
                                     if npc:GetPos():DistToSqr(searchOrigin) <= (2400 * 2400) then
                                         local ang = math.Rand(0, math.pi * 2)
                                         local rad = math.Rand(140, 620)
@@ -6520,7 +6520,7 @@ local function UpdateMCPDOfficerCombatAI(now)
     if not anyCombatWanted then return end
 
     for npc, state in pairs(ActiveMCPD) do
-        if IsValid(npc) and npc:Health() > 0 and not state.isParking and not state.standoffLocked and not state.nonLethalLocked and not state.batonBeatdown then
+        if IsValid(npc) and npc:Health() > 0 and not state.isParking and not state.standoffLocked and not state.nonLethalLocked and not state.tactical and not state.batonBeatdown then
             local curEnemy = npc:GetEnemy()
             local chosen, chosenStars = PickBestTargetForOfficer(npc, state)
 
@@ -6572,7 +6572,7 @@ local function UpdateSwatWeaponSwitching(now)
     local combatWanted = HasAnyCombatWanted()
 
     for npc, state in pairs(ActiveMCPD) do
-        if IsValid(npc) and npc:Health() > 0 and not state.isParking and not state.isJuggernaut and not state.standoffLocked and not state.nonLethalLocked and not state.playingAnim and not state.batonBeatdown then
+        if IsValid(npc) and npc:Health() > 0 and not state.isParking and not state.isJuggernaut and not state.standoffLocked and not state.nonLethalLocked and not state.tactical and not state.playingAnim and not state.batonBeatdown then
             local enemy = npc:GetEnemy()
             local hasLiveEnemy = IsValid(enemy) and ((enemy:IsPlayer() and enemy:Alive()) or (enemy:IsNPC() and enemy:Health() > 0))
 
@@ -6790,7 +6790,7 @@ end
 --- and moves on, instead of HL2's native look-target behavior leaving him staring at them forever.
 function MCPD_POLICE.UpdateOfficerPersonalSpace(npc, state, now, npcPos)
     if state.isAreaGuard or state.isParking or state.playingAnim or state.batonBeatdown
-       or state.standoffLocked or state.nonLethalLocked then return end
+       or state.standoffLocked or state.nonLethalLocked or state.tactical then return end
     if npc.TBMG_InvestigatingBody or npc.IsCoronerOfficer or npc.IsDetective then return end
     if state.creatureSearchPos and now < (state.creatureSearchUntil or 0) then return end
     if IsValid(npc:GetEnemy()) or (npc.IsMoving and npc:IsMoving()) then
@@ -6895,7 +6895,7 @@ local function UpdateSmartOfficerBehaviors(now)
     end
 
     for npc, state in pairs(ActiveMCPD) do
-        if not IsValid(npc) or npc:Health() <= 0 or state.standoffLocked or state.nonLethalLocked then continue end
+        if not IsValid(npc) or npc:Health() <= 0 or state.standoffLocked or state.nonLethalLocked or state.tactical then continue end
         local npcPos = npc:GetPos()
 
         -- 0. Unarmed MCPD Parking Enforcement Officer (Rank 8): inspects stopped/parked cars & writes $150 tickets!
@@ -7755,6 +7755,8 @@ end
 function MCPD_POLICE.GetBountyPayoffCost(ply)
     return CONFIG.BribeCost or 5000
 end
+
+MCPD_POLICE.PlayOneShot = function(...) return PlayMCPDOneShot(...) end
 
 function MCPD_POLICE.SetMCPDWeapon(npc, state, wepClass, playDrawAnim)
     return SetMCPDWeapon(npc, state, wepClass, playDrawAnim)

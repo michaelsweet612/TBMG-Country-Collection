@@ -1135,6 +1135,7 @@ if CLIENT then
         local gunMat = nil
 
         if IsValid(owner) then
+            if TBMG_SWATGRIP then TBMG_SWATGRIP.Watch(owner) end      -- officers shoulder it when aiming
             local handBone = owner:LookupBone("ValveBiped.Bip01_R_Hand")
             if handBone then
                 local handMat = owner:GetBoneMatrix(handBone)
