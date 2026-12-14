@@ -2,7 +2,7 @@
     Gangs: three crews, each in its own color: clothes, backward cap, bandana.
 
       red    hostile. Armed, and now and then picks a shootout with the MCPD
-             for no reason at all.
+             or the Green Gang for no reason at all.
       green  chill. Armed, but only shoots back.
       blue   peaceful. No guns at all; they run.
 
@@ -12,7 +12,7 @@
 TBMG_GANGS = TBMG_GANGS or {}
 local G = TBMG_GANGS
 
-local CV = CreateConVar("tbmg_gang_red_shootouts", "1", bit.bor(FCVAR_ARCHIVE, FCVAR_REPLICATED), "The Red Gang sometimes starts shootouts with the MCPD for no reason (1 = on [default], 0 = off).", 0, 1)
+local CV = CreateConVar("tbmg_gang_red_shootouts", "1", bit.bor(FCVAR_ARCHIVE, FCVAR_REPLICATED), "The Red Gang sometimes starts shootouts with the MCPD or the Green Gang for no reason (1 = on [default], 0 = off).", 0, 1)
 
 G.CREWS = {
     red   = { health = 120, guns = { "weapon_pistol", "weapon_pistol", "weapon_smg1", "weapon_smg1", "weapon_shotgun" } },
@@ -21,7 +21,7 @@ G.CREWS = {
 }
 
 local BACKUP = 700                                  -- crew mates this close join in
-local SIGHT = 1100                                  -- how close an officer has to be for Red to start something
+local SIGHT = 1600                                  -- how close somebody has to be for Red to start something
 
 local members = {}                                  -- npc -> state
 G.Members = members
@@ -81,7 +81,7 @@ function G.Init(npc, colour, gun)
     end
 
     members[npc] = { colour = colour, home = npc:GetPos(), angry = {}, nextWalk = CurTime() + math.Rand(3, 8),
-                     nextTry = CurTime() + math.Rand(20, 45) }
+                     nextTry = CurTime() + math.Rand(6, 14) }
 end
 
 --- One member turns on somebody (never the blue crew, who have nothing to do it with).
@@ -123,25 +123,31 @@ function G.Provoke(npc, foe)
     end
 end
 
---- Red decides it doesn't like the look of an officer.
+--- Red decides it doesn't like the look of an officer, or of somebody in green.
 function G.PickFight(npc)
     local state = members[npc]
     if not state or state.colour ~= "red" or Truce() then return false end
     local mark, best = nil, SIGHT * SIGHT
-    for cop in pairs(Police()) do
-        if Alive(cop) then
-            local d = cop:GetPos():DistToSqr(npc:GetPos())
-            if d < best and npc:Visible(cop) then mark, best = cop, d end
-        end
+    local function Consider(e)
+        if not Alive(e) then return end
+        local d = e:GetPos():DistToSqr(npc:GetPos())
+        if d < best and npc:Visible(e) then mark, best = e, d end
+    end
+    for cop in pairs(Police()) do Consider(cop) end
+    for other, ostate in pairs(members) do
+        if ostate.colour == "green" then Consider(other) end
     end
     if not mark then return false end
+    local rival = members[mark] ~= nil
     G.Provoke(npc, mark)
+    if rival then G.Provoke(mark, npc) end                              -- green fire back
     npc:SetEnemy(mark)
     npc:EmitSound("vo/npc/male01/gethellout.wav", 85, 100)
     if TBMG_NotifyEvent then
+        local who = rival and "the Green Gang" or "the MCPD"
         for _, ply in ipairs(player.GetAll()) do
             if ply:GetPos():DistToSqr(npc:GetPos()) <= 1500 * 1500 then
-                TBMG_NotifyEvent(ply, "[Gangs] The Red Gang just opened fire on the MCPD!")
+                TBMG_NotifyEvent(ply, "[Gangs] The Red Gang just opened fire on " .. who .. "!")
             end
         end
     end
@@ -173,9 +179,9 @@ hook.Add("Think", "TBMG_Gangs", function()
             Calm(npc, state)
             local fighting = next(state.angry) ~= nil or Alive(npc:GetEnemy())
             if state.colour == "red" and not fighting and now >= state.nextTry then
-                state.nextTry = now + math.Rand(20, 40)
-                if CV:GetBool() and now >= nextShootout and math.random() < 0.35 and G.PickFight(npc) then
-                    nextShootout = now + math.Rand(60, 120)
+                state.nextTry = now + math.Rand(10, 20)
+                if CV:GetBool() and now >= nextShootout and math.random() < 0.6 and G.PickFight(npc) then
+                    nextShootout = now + math.Rand(30, 60)
                     fighting = true
                 end
             end
@@ -195,9 +201,11 @@ hook.Add("EntityTakeDamage", "TBMG_Gangs_Provoked", function(target, dmg)
     if IsValid(att) and (att:IsPlayer() or att:IsNPC()) then G.Provoke(target, att) end
 end)
 
--- spawned from the menu (or pasted from a dupe)
+-- spawned from the menu (or pasted from a dupe). Go by the menu entry's name, as
+-- the other TbMg NPCs do: the key value tag does not always reach the entity.
 hook.Add("PlayerSpawnedNPC", "TBMG_Gangs_Spawned", function(_, ent)
     if not IsValid(ent) then return end
-    local colour = string.match(ent.TBMGCivType or "", "^gang_(%a+)$")
+    local info = ent.NPCName and TBMG_CIVILIANS and TBMG_CIVILIANS.EntryByKey and TBMG_CIVILIANS.EntryByKey[ent.NPCName]
+    local colour = string.match((info and info.typeId) or ent.TBMGCivType or "", "^gang_(%a+)$")
     if colour then G.Init(ent, colour) end
 end)

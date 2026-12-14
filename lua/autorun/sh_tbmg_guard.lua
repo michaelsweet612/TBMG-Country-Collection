@@ -62,7 +62,9 @@ function TBMG_GUARD.Spawn(pos, yaw, company, name)
     npc.PrintName = (info and info.firm or "Bank") .. " Security Guard"
     npc:SetNWString("PrintName", npc.PrintName)
     for _, class in ipairs(COPS) do npc:AddRelationship(class .. " D_LI 99") end     -- on the same side as the law
-    for _, cop in ipairs(ents.FindByClass("npc_metropolice")) do cop:AddEntityRelationship(npc, D_LI, 99) end
+    for _, cop in ipairs(ents.FindByClass("npc_metropolice")) do
+        if not TBMG_IsStockCop(cop) then cop:AddEntityRelationship(npc, D_LI, 99) end
+    end
     return npc
 end
 

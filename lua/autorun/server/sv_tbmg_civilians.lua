@@ -521,7 +521,7 @@ hook.Add("PlayerSpawnedNPC", "TBMGCiv_PlayerSpawnedNPC", function(ply, ent)
         end
         return
     end
-    if ent.TBMG_Gang then return end                    -- gangs are not civilians
+    if ent.TBMG_Gang or (info and string.sub(info.typeId, 1, 5) == "gang_") then return end    -- gangs are not civilians
     if info then
         InitTBMGCivilian(ent, info.typeId, nil, info.name, info.key)
         if SHOPKEEPER_BUILDING_TYPES[info.typeId] then

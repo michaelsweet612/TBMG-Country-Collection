@@ -441,6 +441,7 @@ hook.Add("CreateEntityRagdoll", "TBMG_EMS_TrackDeadBody", function(owner, ragdol
     if not IsEMSEnabled() then return end
     if not IsValid(owner) or not IsValid(ragdoll) then return end
     if not HUMANOID_CLASSES[owner:GetClass()] then return end
+    if TBMG_IsStockCop(owner) then return end            -- no ambulance, coroner or revival for HL2 metrocops
     if owner.IsEMSParamedic or owner.IsFirefighter or owner.IsCoronerOfficer then return end
 
     local name = owner.PrintName or owner:GetNWString("PrintName", "Citizen")

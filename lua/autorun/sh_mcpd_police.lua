@@ -48,6 +48,13 @@ CreateConVar("tbmg_mcpd_radio_codes",      "0",      bit.bor(FCVAR_ARCHIVE, FCVA
 CreateConVar("tbmg_mcpd_auto_backup",      "0",      bit.bor(FCVAR_ARCHIVE, FCVAR_REPLICATED), "Player Police (Default OFF): Automatically radio for MCPD backup when you get shot at while on duty.", 0, 1)
 CreateConVar("tbmg_mcpd_auto_report_bodies", "0",    bit.bor(FCVAR_ARCHIVE, FCVAR_REPLICATED), "Player Police (Default OFF): Automatically report dead bodies you walk near while on duty as an MCPD officer.", 0, 1)
 CreateConVar("tbmg_mcpd_civ_ask_player",   "1",      bit.bor(FCVAR_ARCHIVE, FCVAR_REPLICATED), "Player Police (Default ON): Civilians run up to on-duty players asking for assistance with a Yes/No popup.", 0, 1)
+
+--- A plain Half-Life 2 Metro Police officer, not one of the addon's police. The mod keeps its hands off them.
+function TBMG_IsStockCop(ent)
+    return IsValid(ent) and ent:GetClass() == "npc_metropolice"
+        and not (ent.IsMCPDUnit or ent.IsMCPDMilitary or ent.MCPD_IsPrisonGuard or ent.IsCoronerOfficer
+                 or ent.IsDetective or ent:GetNWBool("IsMCPDUnit", false))
+end
 CreateConVar("tbmg_mcpd_civ_traps",           "1", bit.bor(FCVAR_ARCHIVE, FCVAR_REPLICATED), "Player Police (Default ON): Civilians can randomly ambush on-duty officers, lure them with fake reports to rob/shoot them, or offer bribes (Lethal Force Authorized).", 0, 1)
 CreateConVar("tbmg_auto_give_surrender",      "1", bit.bor(FCVAR_ARCHIVE, FCVAR_REPLICATED), "Auto-give the Surrender weapon to all players on spawn so they can raise their hands to make MCPD cease fire (1 = on [default], 0 = off).", 0, 1)
 CreateConVar("tbmg_mcpd_suspect_surrender",   "1", bit.bor(FCVAR_ARCHIVE, FCVAR_REPLICATED), "Wanted criminals & suspects have a chance to raise their hands and surrender ([E] to arrest, lethal force still authorized).", 0, 1)

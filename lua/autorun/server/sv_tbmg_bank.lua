@@ -1442,6 +1442,7 @@ end
 
 hook.Add("OnNPCKilled", "TBMG_GTACashDropOnKill", function(npc, attacker, inflictor)
     if not IsValid(npc) then return end
+    if TBMG_IsStockCop(npc) then return end              -- HL2 metrocops drop what they always did
     local cv = GetConVar("tbmg_npc_cash_drops")
     if cv and not cv:GetBool() then return end
 

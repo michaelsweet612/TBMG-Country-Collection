@@ -1065,9 +1065,10 @@ hook.Add("Think", "BarnacleGiant_SwallowThink", function()
                     BARNACLE_GIANT.ReleaseVictim(ply, false, true)
 
                     local dmg = DamageInfo()
+                    ply:SetArmor(0)          -- armor would leave them alive and the death read as a suicide
                     dmg:SetDamage(chewDmg + 50)
                     dmg:SetAttacker(IsValid(captor) and captor or game.GetWorld())
-                    dmg:SetInflictor(IsValid(captor) and captor or game.GetWorld())
+                    dmg:SetInflictor(TBMG_DigestMark(IsValid(captor) and captor or game.GetWorld()))
                     dmg:SetDamageType(DMG_ACID)
                     ply:TakeDamageInfo(dmg)
                     if ply:Alive() then ply:Kill() end
