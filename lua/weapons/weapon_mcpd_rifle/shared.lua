@@ -3,8 +3,8 @@
     ---------------------------------------------------------------------------
     Part of "TbMg's Country Collection" (Q -> Weapons).
     The blacked-out assault rifle MCPD SWAT carry. 30 rounds, full auto, uses
-    SMG ammo. The gun is built in code and drawn over the hidden stock shotgun
-    model, the same way the MCPD Beanbag Shotgun is.
+    SMG ammo. The gun model is in cl_tbmg_swat_rifle.lua and is drawn over the
+    hidden stock shotgun model.
 ===========================================================================--]]
 
 AddCSLuaFile()
@@ -128,75 +128,11 @@ function SWEP:Reload()
 end
 
 if CLIENT then
-    local GunMat = CreateMaterial("tbmg_swat_rifle_v1", "UnlitGeneric", {
-        ["$basetexture"] = "color/white",
-        ["$vertexcolor"] = "1",
-        ["$nocull"]      = "1",
-    })
     local InvisMat = CreateMaterial("tbmg_swat_rifle_invis_v1", "UnlitGeneric", {
         ["$basetexture"] = "color/white",
         ["$alpha"]       = "0",
         ["$translucent"] = "1",
     })
-
-    local BLACK, DARK, STEEL, TAN, GLASS = { 34, 36, 40 }, { 24, 25, 28 }, { 70, 74, 82 }, { 58, 54, 46 }, { 90, 200, 255 }
-
-    -- +X muzzle, +Z up; the pistol grip sits where the right hand is
-    local PARTS = {
-        { -16.0,  -1.0, -1.0, 1.0, -1.4,  1.6, BLACK },  -- receiver
-        {  -1.0,   8.0, -1.2, 1.2, -0.9,  1.4, TAN },    -- handguard
-        {   8.0,  15.0, -0.4, 0.4,  0.0,  0.8, STEEL },  -- barrel
-        {  14.0,  17.0, -0.65, 0.65, -0.25, 1.05, DARK },-- muzzle brake
-        { -21.0, -16.0, -0.5, 0.5,  0.0,  1.1, STEEL },  -- stock tube
-        { -23.5, -19.5, -0.9, 0.9, -2.6,  1.4, BLACK },  -- butt
-        { -14.0, -11.8, -0.75, 0.75, -5.4, -1.4, DARK }, -- pistol grip
-        {  -7.6,  -4.6, -0.6, 0.6, -4.6, -1.4, DARK },   -- magazine
-        {  -6.8,  -3.8, -0.6, 0.6, -7.4, -4.6, DARK },
-        { -15.0,   6.0, -0.55, 0.55, 1.6,  2.0, STEEL }, -- top rail
-        {  -9.0,  -6.0, -0.75, 0.75, 2.0,  2.5, DARK },  -- sight mount
-        {  -8.6,  -6.4, -0.75, -0.55, 2.5, 4.1, DARK },  -- sight sides and top
-        {  -8.6,  -6.4,  0.55, 0.75, 2.5,  4.1, DARK },
-        {  -8.6,  -6.4, -0.75, 0.75, 4.1,  4.4, DARK },
-        {  -7.6,  -7.4, -0.12, 0.12, 3.1,  3.35, GLASS },-- aiming dot
-        {   5.0,   5.8, -0.25, 0.25, 2.0,  3.8, BLACK }, -- front sight
-        {   1.5,   5.5, -0.5, 0.5, -2.2, -0.9, BLACK },  -- hand stop
-    }
-
-    local FACES = {
-        { Vector(0, 0, 1),  { 1, 0, 1 }, { 2, 0, 1 }, { 2, 1, 1 }, { 1, 1, 1 }, 1.15 },
-        { Vector(0, 0, -1), { 1, 1, 0 }, { 2, 1, 0 }, { 2, 0, 0 }, { 1, 0, 0 }, 0.55 },
-        { Vector(1, 0, 0),  { 2, 0, 0 }, { 2, 1, 0 }, { 2, 1, 1 }, { 2, 0, 1 }, 0.95 },
-        { Vector(-1, 0, 0), { 1, 1, 0 }, { 1, 0, 0 }, { 1, 0, 1 }, { 1, 1, 1 }, 0.75 },
-        { Vector(0, 1, 0),  { 1, 1, 0 }, { 1, 1, 1 }, { 2, 1, 1 }, { 2, 1, 0 }, 0.9 },
-        { Vector(0, -1, 0), { 2, 0, 0 }, { 2, 0, 1 }, { 1, 0, 1 }, { 1, 0, 0 }, 0.82 },
-    }
-
-    local gunMesh
-    local function EnsureMesh()
-        if gunMesh then return gunMesh end
-        gunMesh = Mesh()
-        mesh.Begin(gunMesh, MATERIAL_TRIANGLES, #PARTS * 12)
-        for _, p in ipairs(PARTS) do
-            local col = p[7]
-            for _, face in ipairs(FACES) do
-                local shade = face[6]
-                local corner = {}
-                for i = 1, 4 do
-                    local c = face[i + 1]
-                    corner[i] = Vector(p[c[1]], p[3 + c[2]], p[5 + c[3]])
-                end
-                for _, i in ipairs({ 1, 2, 3, 1, 3, 4 }) do
-                    mesh.Position(corner[i])
-                    mesh.Normal(face[1])
-                    mesh.TexCoord(0, 0, 0)
-                    mesh.Color(math.min(255, col[1] * shade), math.min(255, col[2] * shade), math.min(255, col[3] * shade), 255)
-                    mesh.AdvanceVertex()
-                end
-            end
-        end
-        mesh.End()
-        return gunMesh
-    end
 
     local VM_GUN = Matrix({
         { 0, 1, 0, 0 },
@@ -216,13 +152,7 @@ if CLIENT then
             back:SetTranslation(Vector(-kick, 0, 0))
             matrix = matrix * back
         end
-        local light = render.GetLightColor(matrix:GetTranslation())
-        render.SetMaterial(GunMat)
-        render.SetColorModulation(math.Clamp(0.45 + light.x, 0.45, 1.3), math.Clamp(0.45 + light.y, 0.45, 1.3), math.Clamp(0.47 + light.z, 0.47, 1.3))
-        cam.PushModelMatrix(matrix)
-            EnsureMesh():Draw()
-        cam.PopModelMatrix()
-        render.SetColorModulation(1, 1, 1)
+        TBMG_SWATGUN.Draw(matrix)
     end
 
     local function RestoreRender()

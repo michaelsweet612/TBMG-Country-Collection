@@ -666,7 +666,6 @@ end)
 local WhiteMat       = Material("models/debug/debugwhite")
 local StripeCube     = nil
 local HolsterSMG     = nil
-local HolsterRifle   = nil
 local HolsterPistol  = nil
 local HolsterManhack = nil
 local HolsterBattery = nil
@@ -682,10 +681,6 @@ local function EnsureGearModels()
     if not IsValid(HolsterSMG) then
         HolsterSMG = ClientsideModel("models/weapons/w_smg1.mdl", RENDERGROUP_OPAQUE)
         if IsValid(HolsterSMG) then HolsterSMG:SetNoDraw(true) end
-    end
-    if not IsValid(HolsterRifle) then
-        HolsterRifle = ClientsideModel("models/weapons/w_irifle.mdl", RENDERGROUP_OPAQUE)
-        if IsValid(HolsterRifle) then HolsterRifle:SetNoDraw(true) end
     end
     if not IsValid(HolsterPistol) then
         HolsterPistol = ClientsideModel("models/weapons/w_pistol.mdl", RENDERGROUP_OPAQUE)
@@ -723,6 +718,17 @@ local function DrawModelOnBone(mdl, bonePos, boneAng, localPos, localAng, scaleV
     mdl:EnableMatrix("RenderMultiply", mat)
     render.SetColorModulation(r, g, b)
     mdl:DrawModel()
+end
+
+-- the SWAT rifle lying flat across the back, magazine down
+local function DrawSlungRifle(bonePos, boneAng)
+    local wPos, wAng = LocalToWorld(Vector(1.5, -6.5, 0.8), Angle(-40, 0, 180), bonePos, boneAng)
+    local mat = Matrix()
+    mat:Translate(wPos)
+    mat:Rotate(wAng)
+    mat:Scale(Vector(0.82, 0.82, 0.82))
+    mat:Translate(Vector(4, 0, 0.8))    -- the gun's middle
+    TBMG_SWATGUN.Draw(mat)
 end
 
 local CachedMCPD = {}
@@ -802,7 +808,7 @@ hook.Add("PostDrawOpaqueRenderables", "MCPD_DrawRankStripesAndHolsters", functio
                     if spine2 then
                         local sm = ent:GetBoneMatrix(spine2)
                         if sm and sm:GetTranslation():LengthSqr() > 1 then
-                            DrawModelOnBone(HolsterRifle, sm:GetTranslation(), sm:GetAngles(), Vector(1.8, -7.2, 0.8), Angle(-40, 0, 90), Vector(0.86, 0.86, 0.86), 0.72, 0.76, 0.84)
+                            DrawSlungRifle(sm:GetTranslation(), sm:GetAngles())
                         end
                     end
                 else
