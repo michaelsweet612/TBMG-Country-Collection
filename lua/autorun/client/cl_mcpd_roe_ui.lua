@@ -4,8 +4,8 @@
     Part of "TbMg's Country Collection".
       • Renders vivid RED chat warnings (Officer friendly-fire, Dispatcher ROE
         crash-outs, and non-MCPD command rejections).
-      • Displays the urgent Dispatcher ROE Justification Modal when an on-duty
-        officer shoots an innocent civilian.
+      • Shows the ROE excuse pop-up when an on-duty officer shoots an innocent
+        civilian (excuses in sh_tbmg_roe_config.lua; click or press its key).
       • Clicking the [X] button immediately OR letting the timer expire reports
         `dismissed = true` to the server -> instant Warning #5 & 5 Stars Wanted!
 ===========================================================================--]]
@@ -103,6 +103,17 @@ net.Receive("MCPD_ROE_ForceClose", function()
     end
 end)
 
+-- number keys for the first excuses; they are slot binds, so the gun doesn't switch
+local SLOT_KEYS = { slot1 = 1, slot2 = 2, slot3 = 3, slot4 = 4, slot5 = 5, slot6 = 6, slot7 = 7, slot8 = 8, slot9 = 9, slot0 = 10 }
+local KEY_NAMES = { "1", "2", "3", "4", "5", "6", "7", "8", "9", "0", "-", "=" }
+
+hook.Add("PlayerBindPress", "MCPD_ROE_ExcuseKeys", function(_, bind, pressed)
+    local index = SLOT_KEYS[string.lower(bind)]
+    if not index or not IsValid(ActiveROEFrame) or not ActiveROEFrame.Choose then return end
+    if pressed then ActiveROEFrame.Choose(index) end
+    return true
+end)
+
 net.Receive("MCPD_ROE_OpenPopup", function()
     local popupId  = net.ReadUInt(16)
     local vicName  = net.ReadString()
@@ -118,44 +129,52 @@ net.Receive("MCPD_ROE_OpenPopup", function()
     local openTime  = CurTime()
     local deadline  = openTime + duration
     local submitted = false
+    local excuses   = TBMG_ROE.Excuses
 
-    local function SendDecision(dismissed, reasonText)
+    local function SendDecision(dismissed, index)
         if submitted then return end
         submitted = true
         net.Start("MCPD_ROE_SubmitReason")
             net.WriteUInt(popupId, 16)
             net.WriteBool(dismissed == true)
-            net.WriteString(tostring(reasonText or ""))
+            net.WriteUInt(index or 0, 8)
         net.SendToServer()
     end
 
+    local rows = math.ceil(#excuses / 2)
+    local wide, tall = 640, 104 + rows * 38 + 28
+
     local frame = vgui.Create("DFrame")
     ActiveROEFrame = frame
-    frame:SetSize(510, 290)
-    frame:Center()
+    frame:SetSize(wide, tall)
+    frame:SetPos((ScrW() - wide) * 0.5, math.max(20, ScrH() - tall - 140))     -- low, so you can still see
     frame:SetTitle("")
     frame:SetDraggable(true)
     frame:ShowCloseButton(true)
     frame:MakePopup()
-    frame:SetKeyboardInputEnabled(true)
+    frame:SetKeyboardInputEnabled(false)    -- you can keep walking
     frame:SetMouseInputEnabled(true)
+
+    frame.Choose = function(index)
+        if submitted or not excuses[index] then return end
+        surface.PlaySound("buttons/button14.wav")
+        SendDecision(false, index)
+        frame._SilentClose = true
+        frame:Close()
+    end
 
     frame.Paint = function(self, w, h)
         local pulse = 0.5 + 0.5 * math.sin(CurTime() * 8)
-        draw.RoundedBox(8, 0, 0, w, h, Color(18, 20, 28, 248))
+        draw.RoundedBox(8, 0, 0, w, h, Color(18, 20, 28, 244))
         draw.RoundedBoxEx(8, 0, 0, w, 40, Color(165 + math.floor(pulse * 55), 24, 28, 255), true, true, false, false)
 
         surface.SetDrawColor(255, 72, 72, 160 + math.floor(pulse * 80))
         surface.DrawOutlinedRect(0, 0, w, h, 2)
 
-        draw.SimpleText(
-            "MCPD DISPATCH — ROE VIOLATION INQUIRY (" .. curWarns .. "/5 WARNINGS)",
-            "MCPD_ROE_Title",
-            14, 20,
-            Color(255, 245, 245),
-            TEXT_ALIGN_LEFT,
-            TEXT_ALIGN_CENTER
-        )
+        draw.SimpleText("ROE VIOLATION WARNING — EXPLAIN REASON", "MCPD_ROE_Title", 14, 20,
+            Color(255, 245, 245), TEXT_ALIGN_LEFT, TEXT_ALIGN_CENTER)
+        draw.SimpleText(curWarns .. "/" .. TBMG_ROE.MaxWarnings .. " WARNINGS", "MCPD_ROE_Title", w - 110, 20,
+            Color(255, 225, 140), TEXT_ALIGN_RIGHT, TEXT_ALIGN_CENTER)
 
         -- Countdown progress bar
         local rem = math.max(0, deadline - CurTime())
@@ -164,86 +183,57 @@ net.Receive("MCPD_ROE_OpenPopup", function()
         draw.RoundedBox(4, barX, barY, barW, barH, Color(34, 38, 48))
         local barCol = (frac < 0.35) and Color(255, 58, 58) or Color(245, 165, 45)
         draw.RoundedBox(4, barX, barY, math.floor(barW * frac), barH, barCol)
-        draw.SimpleText(
-            string.format("DISPATCH RESPONSE TIMER: %.1fs REMAINING", rem),
-            "MCPD_ROE_Small",
-            barX + barW * 0.5,
-            barY + barH * 0.5,
-            Color(16, 18, 24),
-            TEXT_ALIGN_CENTER,
-            TEXT_ALIGN_CENTER
-        )
+        draw.SimpleText(string.format("ANSWER IN %.1fs", rem), "MCPD_ROE_Small", barX + barW * 0.5, barY + barH * 0.5,
+            Color(16, 18, 24), TEXT_ALIGN_CENTER, TEXT_ALIGN_CENTER)
+
+        draw.SimpleText("You shot an innocent civilian (" .. vicName .. "). Why?", "MCPD_ROE_Body", 16, 84,
+            Color(238, 242, 250), TEXT_ALIGN_LEFT, TEXT_ALIGN_CENTER)
+        draw.SimpleText("Click or press the key. Closing this or running out of time gets you FIRED.", "MCPD_ROE_Small",
+            16, h - 16, Color(255, 130, 130), TEXT_ALIGN_LEFT, TEXT_ALIGN_CENTER)
     end
 
-    local infoLbl = vgui.Create("DLabel", frame)
-    infoLbl:SetPos(18, 76)
-    infoLbl:SetSize(474, 72)
-    infoLbl:SetWrap(true)
-    infoLbl:SetFont("MCPD_ROE_Body")
-    infoLbl:SetTextColor(Color(238, 242, 250))
-    infoLbl:SetText(
-        "Dispatch detected lethal force against an innocent civilian (" .. vicName .. ")!\n" ..
-        "Type a legitimate law-enforcement justification below immediately.\n" ..
-        "WARNING: Ignoring this inquiry or clicking [X] immediately issues Warning #5 and 5 Stars Wanted!"
-    )
-
-    local entry = vgui.Create("DTextEntry", frame)
-    entry:SetPos(18, 162)
-    entry:SetSize(474, 34)
-    entry:SetFont("MCPD_ROE_Body")
-    entry:SetPlaceholderText("Explain why you fired (e.g. 'Suspect reached for a weapon' or 'Civilian stepped into crossfire')...")
-    entry:RequestFocus()
-
-    local function DoSubmit()
-        local txt = string.Trim(entry:GetValue() or "")
-        if txt == "" then
-            surface.PlaySound("buttons/button10.wav")
-            return
+    local colW = (wide - 40) * 0.5
+    for i, excuse in ipairs(excuses) do
+        local col, row = math.floor((i - 1) / rows), (i - 1) % rows
+        local btn = vgui.Create("DButton", frame)
+        btn:SetPos(16 + col * (colW + 8), 100 + row * 38)
+        btn:SetSize(colW, 34)
+        btn:SetText("")
+        btn.Paint = function(self, w, h)
+            draw.RoundedBox(6, 0, 0, w, h, self:IsHovered() and Color(46, 128, 224) or Color(40, 48, 66))
+            draw.SimpleText(KEY_NAMES[i] and ("[" .. KEY_NAMES[i] .. "]") or "", "MCPD_ROE_Body", 10, h * 0.5,
+                Color(255, 200, 90), TEXT_ALIGN_LEFT, TEXT_ALIGN_CENTER)
+            draw.SimpleText(excuse.text, "MCPD_ROE_Body", 40, h * 0.5,
+                Color(255, 255, 255), TEXT_ALIGN_LEFT, TEXT_ALIGN_CENTER)
         end
-        surface.PlaySound("buttons/button14.wav")
-        SendDecision(false, txt)
-        frame._SilentClose = true
-        frame:Close()
+        btn.DoClick = function()
+            if CurTime() - openTime < 0.4 then return end      -- you were still firing when it popped up
+            frame.Choose(i)
+        end
     end
-
-    entry.OnEnter = DoSubmit
-
-    local submitBtn = vgui.Create("DButton", frame)
-    submitBtn:SetPos(18, 208)
-    submitBtn:SetSize(474, 40)
-    submitBtn:SetText("")
-    submitBtn.Paint = function(self, w, h)
-        local col = self:IsHovered() and Color(46, 128, 224) or Color(30, 96, 182)
-        draw.RoundedBox(6, 0, 0, w, h, col)
-        surface.SetDrawColor(160, 210, 255, 90)
-        surface.DrawOutlinedRect(0, 0, w, h, 1)
-        draw.SimpleText("SUBMIT JUSTIFICATION TO MCPD DISPATCH", "MCPD_ROE_Title", w * 0.5, h * 0.5, Color(255, 255, 255), TEXT_ALIGN_CENTER, TEXT_ALIGN_CENTER)
-    end
-    submitBtn.DoClick = DoSubmit
-
-    local hintLbl = vgui.Create("DLabel", frame)
-    hintLbl:SetPos(18, 256)
-    hintLbl:SetSize(474, 20)
-    hintLbl:SetFont("MCPD_ROE_Small")
-    hintLbl:SetTextColor(Color(255, 130, 130))
-    hintLbl:SetText("Press [ENTER] to transmit to Dispatch. Clicking [X] = Instant Warning #5 (5 Stars Wanted).")
 
     -- Auto-timeout if the player leaves it open without answering
+    local held = {}
     frame.Think = function(self)
+        for key, index in pairs({ [KEY_MINUS] = 11, [KEY_EQUAL] = 12 }) do
+            local down = input.IsKeyDown(key)
+            if down and not held[key] and not gui.IsGameUIVisible() then self.Choose(index) end
+            held[key] = down
+        end
         if not submitted and CurTime() >= deadline then
             surface.PlaySound("buttons/button10.wav")
-            SendDecision(true, "")
+            SendDecision(true)
             self._SilentClose = true
             self:Close()
         end
     end
 
-    -- Clicking the [X] button immediately triggers Warning #5!
+    -- Clicking the [X] button immediately fires you
     frame.OnClose = function(self)
         if ActiveROEFrame == self then ActiveROEFrame = nil end
         if not self._SilentClose and not submitted then
             surface.PlaySound("buttons/button10.wav")
-            SendDecision(true, "")
+            SendDecision(true)
         end
     end
 end)

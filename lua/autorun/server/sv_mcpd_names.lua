@@ -1,25 +1,64 @@
 --[[===========================================================================
-    MCPD name tags. Every officer gets one when they report for duty: most are
-    McGees, the rest wear a unit number. Read by cl_tbmg_vest.lua.
+    MCPD name tags. Every officer gets a silly one when they report for duty.
+    cl_tbmg_vest.lua draws it, Dispatch calls them by it. The name lists and
+    odds are in sh_tbmg_roe_config.lua.
 ===========================================================================--]]
 
-local FIRST = {
-    "Magee", "Waffles", "Spaghetti", "Toaster", "Biscuit", "Thunderpants", "Chicken Nugget", "Sir Honks", "Yeetus", "Beans",
-    "Microwave", "Pickles", "Lasagna", "Kevin 2", "Soggy", "Chaos", "Gravy", "Doorknob", "Pancake", "Goblin",
-    "Sprinkles", "Bonkers", "Meatball", "Turbo", "Crouton", "Noodle", "Moist", "Air Fryer", "Wet Sock", "Cheese Wheel",
-    "Mayonnaise", "Trash Panda", "Stapler", "Tax Evasion", "Flip Flop", "Dr. Yeehaw", "Grandma", "Boomstick",
-    "Unsupervised", "Banana Hammer", "Lord Fart", "Sneeze", "Kazoo", "Bucket", "Toenail", "Discount Batman",
-}
+local named = {}    -- officer -> name, so two on the street don't match
 
-local function NameTag()
-    local roll = math.random()
-    if roll < 0.2 then return "UNIT\n" .. math.random(1, 9) .. "-" .. math.random(10, 99) end
-    if roll < 0.35 then return "Magee\nMcGee" end           -- there are a lot of Magee McGees
-    return FIRST[math.random(#FIRST)] .. "\nMcGee"
+local function Surname()
+    local total = 0
+    for _, s in ipairs(TBMG_ROE.Surnames) do total = total + s.weight end
+    local roll = math.random() * total
+    for _, s in ipairs(TBMG_ROE.Surnames) do
+        roll = roll - s.weight
+        if roll <= 0 then return s.name end
+    end
+    return TBMG_ROE.Surnames[1].name
+end
+
+local function Pick(list) return list[math.random(#list)] end
+
+-- returns the name, and the same name on the two lines the vest shows
+local function Roll()
+    if math.random(100) <= TBMG_ROE.RareChance then
+        local name = Pick(TBMG_ROE.RareNames)
+        local first, last = string.match(name, "^(.+) (%(.+%))$")
+        if not first then first, last = string.match(name, "^(%S+) (.+)$") end
+        return name, first and (first .. "\n" .. last) or name
+    end
+    local first, last = Pick(TBMG_ROE.Prefixes), Surname()
+    if math.random(100) <= TBMG_ROE.SuffixChance then last = last .. " " .. Pick(TBMG_ROE.Suffixes) end
+    return first .. " " .. last, first .. "\n" .. last
+end
+
+local function Taken(name)
+    for ent, other in pairs(named) do
+        if not IsValid(ent) then
+            named[ent] = nil
+        elseif other == name then
+            return true
+        end
+    end
+    return false
 end
 
 function TBMG_GiveNameTag(npc)
-    if IsValid(npc) and npc:GetNWString("MCPD_NameTag", "") == "" then
-        npc:SetNWString("MCPD_NameTag", NameTag())
+    if not IsValid(npc) or npc:GetNWString("MCPD_OfficerName", "") ~= "" then return end
+    local name, tag = Roll()
+    for _ = 1, 20 do
+        if not Taken(name) then break end
+        name, tag = Roll()
     end
+    named[npc] = name
+    npc:SetNWString("MCPD_OfficerName", name)
+    npc:SetNWString("MCPD_NameTag", tag)
+end
+
+--- What Dispatch calls this officer. Detectives and coroners get named here the first time.
+function TBMG_OfficerName(ent)
+    if not IsValid(ent) then return "a fellow officer" end
+    if ent:IsPlayer() then return "Officer " .. ent:Nick() end
+    TBMG_GiveNameTag(ent)
+    return ent:GetNWString("MCPD_OfficerName", "a fellow officer")
 end

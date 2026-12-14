@@ -1,20 +1,16 @@
 --[[===========================================================================
-    MCPD Rules of Engagement (ROE) Punishments, AI Reason Analyzer,
+    MCPD Rules of Engagement (ROE) Punishments, Excuse Judging,
     MCPD-Only Duty Commands, & Configurable-ETA Backup Dispatch
     ---------------------------------------------------------------------------
     Part of "TbMg's Country Collection".
       1. ROE Punishments (`tbmg_mcpd_roe_punishments`, default ON):
-         • Friendly fire on any MCPD officer prints exact red warning in chat
-           & adds +1 ROE warning (out of 5).
-         • Shooting an innocent civilian while on duty opens the Dispatcher
-           ROE Justification popup demanding an explanation.
-         • Server-side Text AI Analyzer evaluates the typed explanation and
-           decides (with realistic randomness) whether it sounds reasonable.
-         • Clicking the [X] button immediately or ignoring the popup until
-           timeout IMMEDIATELY issues Warning #5 -> fired from MCPD & given
-           5 Stars Wanted!
-         • Reaching 5 warnings automatically kicks the player off MCPD duty
-           and assigns 5 Stars Wanted!
+         • Hitting an MCPD officer is +1 warning (of 5); Dispatch names them.
+         • Killing one fires you on the spot with 5 Stars Wanted.
+         • Shooting an innocent civilian while on duty opens a pop-up of preset
+           excuses. Dispatch rolls on each; a failed roll is +1 warning.
+         • Closing or ignoring the pop-up, or reaching 5 warnings, fires you
+           from MCPD with 5 Stars Wanted.
+         • Lists, odds and Dispatch lines are in sh_tbmg_roe_config.lua.
       2. MCPD-Only Duty Commands (Chat !cmd / /cmd, Console, Context Menu,
          & Portable MDT iPad):
          • Non-MCPD players receive exact red chat error:
@@ -36,9 +32,8 @@ util.AddNetworkString("MCPD_ROE_OpenPopup")
 util.AddNetworkString("MCPD_ROE_SubmitReason")
 util.AddNetworkString("MCPD_ROE_ForceClose")
 
-local MAX_ROE_WARNINGS     = 5
-local ROE_POPUP_DURATION   = 24
-local RED_MSG_OFFICER_FF   = "Hey, watcher, you are about to lose your job if you shoot an MCPD officer. These actions reflect on your entire history and criminal record. Watch yourself."
+local MAX_ROE_WARNINGS     = TBMG_ROE.MaxWarnings
+local ROE_POPUP_DURATION   = TBMG_ROE.PopupSeconds
 local RED_MSG_NOT_ON_MCPD  = "You are currently not on MCPD. This command is Unavailable unless you join."
 
 -- ============================================================================
@@ -76,13 +71,12 @@ end
 -- 2. ROE WARNING TRACKER & 5-STAR AUTOMATIC TERMINATION
 -- ============================================================================
 
-local CRASHOUT_LINES = {
-    [1] = "[MCPD Dispatch] ARE YOU KIDDING ME?! That was a completely unjustified discharge! Put that on your permanent record — Warning 1/5!",
-    [2] = "[MCPD Dispatch] UNBELIEVABLE! Internal Affairs is ALREADY breathing down my neck because of you! Get your trigger finger under control — Warning 2/5!",
-    [3] = "[MCPD Dispatch] WHAT IS WRONG WITH YOU?! You are supposed to PROTECT citizens, not gun them down in the street! Warning 3/5 — you are on thin ice!",
-    [4] = "[MCPD Dispatch] FINAL WARNING!! ONE MORE ROE VIOLATION AND I AM PERSONALLY REVOKING YOUR BADGE AND PUTTING EVERY SQUAD CAR ON YOUR TAIL!! (Warning 4/5!)",
-    [5] = "[MCPD Dispatch] THAT'S IT!! YOU'RE DONE!! BADGE REVOKED!! ALL UNITS — ROGUE EX-OFFICER ARMED AND DANGEROUS! 5-STAR PRIORITY APPREHENSION!!",
-}
+local function Pick(list) return list[math.random(#list)] end
+
+local function Fill(line, officerName, warnings)
+    line = string.gsub(line, "{officer_name}", function() return officerName or "an officer" end)
+    return (string.gsub(line, "{warnings}", tostring(warnings)))
+end
 
 function MCPD_POLICE.ResetROEWarnings(ply)
     if not IsValid(ply) or not ply:IsPlayer() then return end
@@ -90,10 +84,13 @@ function MCPD_POLICE.ResetROEWarnings(ply)
     ply.MCPD_ROEPopupActive   = false
     ply.MCPD_ROEPopupDeadline = 0
     ply.MCPD_ROEPopupId       = 0
+    ply.MCPD_ROELastExcuse    = nil
+    ply.MCPD_ROERepeats       = 0
     ply:SetNWInt("MCPD_ROEWarnings", 0)
 end
 
-function MCPD_POLICE.IssueROEWarning(ply, forceToFive, customMsg)
+--- +1 warning (or straight to the last one). `line` is what Dispatch says; it may use {officer_name} and {warnings}.
+function MCPD_POLICE.IssueROEWarning(ply, forceToFive, line, officerName)
     if not IsValid(ply) or not ply:IsPlayer() then return end
 
     local cur = tonumber(ply.MCPD_ROEWarnings) or 0
@@ -101,12 +98,9 @@ function MCPD_POLICE.IssueROEWarning(ply, forceToFive, customMsg)
     ply.MCPD_ROEWarnings = nextW
     ply:SetNWInt("MCPD_ROEWarnings", nextW)
 
-    if customMsg and customMsg ~= "" then
-        MCPD_POLICE.SendRedChat(ply, customMsg)
+    if line and line ~= "" then
+        MCPD_POLICE.SendRedChat(ply, "[MCPD Dispatch] " .. Fill(line, officerName, nextW))
     end
-
-    local line = CRASHOUT_LINES[nextW] or CRASHOUT_LINES[MAX_ROE_WARNINGS]
-    MCPD_POLICE.SendRedChat(ply, line)
 
     if nextW < MAX_ROE_WARNINGS then
         ply:EmitSound("npc/metropolice/vo/off2.wav", 80, 96, 0.9, CHAN_AUTO)
@@ -118,9 +112,12 @@ function MCPD_POLICE.IssueROEWarning(ply, forceToFive, customMsg)
         return
     end
 
-    -- WARNING #5 REACHED: Immediately revoke MCPD badge & assign 5 STARS WANTED!
+    -- LAST WARNING REACHED: Immediately revoke MCPD badge & assign 5 STARS WANTED!
     ply.MCPD_ROEPopupActive   = false
     ply.MCPD_ROEPopupDeadline = 0
+    net.Start("MCPD_ROE_ForceClose")
+    net.Send(ply)
+    MCPD_POLICE.SendRedChat(ply, "[MCPD Dispatch] " .. TBMG_ROE.Fired)
 
     ply:EmitSound("npc/overwatch/cityvoice/f_capitalmalcompliance_spkr.wav", 85, 100, 0.95, CHAN_AUTO)
 
@@ -148,168 +145,34 @@ function MCPD_POLICE.IssueROEWarning(ply, forceToFive, customMsg)
         MCPD_POLICE.AlertEntireForce(ply)
     end
 
-    -- Reset counter after firing so if they ever rejoin later they start fresh
-    ply.MCPD_ROEWarnings = 0
-    ply:SetNWInt("MCPD_ROEWarnings", 0)
 end
 
 -- ============================================================================
--- 3. SERVER-SIDE TEXT AI JUSTIFICATION ANALYZER
+-- 3. EXCUSE JUDGING (a dice roll, weighted by how believable the excuse is)
 -- ============================================================================
 
-local BAD_ADMISSION_PATTERNS = {
-    "for fun", "was bored", "im bored", "i'm bored", "bored",
-    "felt like it", "just because", "no reason", "none", "nothing",
-    "idk", "i dont know", "i don't know", "dunno", "whatever",
-    "shut up", "stfu", "fuck", "shit", "bitch", "lmao", "lol", "haha",
-    "test", "testing", "wanted to", "kill them", "hate them", "annoying",
-    "ugly", "funny", "meme", "jk", "nah", "nope", "bruh", "asdf", "qwerty",
-}
+--- % chance Dispatch buys excuse number `index`, and how many times in a row it was already used
+function MCPD_POLICE.ExcuseChance(ply, index)
+    local excuse = TBMG_ROE.Excuses[index]
+    if not excuse then return 0, 0 end
+    local repeats = (ply.MCPD_ROELastExcuse == index) and (ply.MCPD_ROERepeats or 0) or 0
+    return math.max(TBMG_ROE.MinChance, excuse.chance - repeats * TBMG_ROE.RepeatPenalty), repeats
+end
 
-local GOOD_ROE_KEYWORDS = {
-    -- Threat / weapon / self-defense
-    { pat = "weapon",       w = 22 },
-    { pat = "gun",          w = 22 },
-    { pat = "pistol",       w = 22 },
-    { pat = "rifle",        w = 22 },
-    { pat = "knife",        w = 22 },
-    { pat = "crowbar",      w = 22 },
-    { pat = "armed",        w = 22 },
-    { pat = "shot",         w = 18 },
-    { pat = "shoot",        w = 18 },
-    { pat = "fired",        w = 18 },
-    { pat = "aimed",        w = 20 },
-    { pat = "pointed",      w = 18 },
-    { pat = "threat",       w = 22 },
-    { pat = "attack",       w = 22 },
-    { pat = "assault",      w = 22 },
-    { pat = "self defense", w = 28 },
-    { pat = "self-defense", w = 28 },
-    { pat = "defend",       w = 20 },
-    { pat = "hostile",      w = 22 },
-    { pat = "aggressive",   w = 18 },
-    { pat = "punch",        w = 16 },
-    { pat = "hit me",       w = 22 },
-    { pat = "charged",      w = 18 },
-    { pat = "bomb",         w = 24 },
-    { pat = "explosive",    w = 22 },
-    { pat = "c4",           w = 22 },
-    { pat = "hostage",      w = 24 },
-    { pat = "danger",       w = 18 },
-    -- Suspect / criminal activity
-    { pat = "suspect",      w = 20 },
-    { pat = "criminal",     w = 22 },
-    { pat = "rob",          w = 22 },
-    { pat = "steal",        w = 20 },
-    { pat = "stole",        w = 20 },
-    { pat = "flee",         w = 18 },
-    { pat = "running",      w = 14 },
-    { pat = "resisting",    w = 20 },
-    { pat = "warrant",      w = 20 },
-    { pat = "wanted",       w = 20 },
-    { pat = "reached",      w = 18 },
-    { pat = "pocket",       w = 16 },
-    { pat = "waistband",    w = 22 },
-    { pat = "ram",          w = 18 },
-    { pat = "ran over",     w = 22 },
-    { pat = "orders",       w = 16 },
-    { pat = "warning",      w = 16 },
-    -- Accidents / crossfire
-    { pat = "crossfire",    w = 26 },
-    { pat = "accident",     w = 22 },
-    { pat = "accidental",   w = 22 },
-    { pat = "mistake",      w = 18 },
-    { pat = "walked in",    w = 22 },
-    { pat = "stepped in",   w = 22 },
-    { pat = "line of fire", w = 26 },
-    { pat = "missclick",    w = 14 },
-    { pat = "misclick",     w = 14 },
-    { pat = "slipped",      w = 14 },
-    { pat = "sorry",        w = 10 },
-}
+--- Roll on an excuse. Returns passed, the line Dispatch answers with.
+function MCPD_POLICE.JudgeExcuse(ply, index)
+    local chance, repeats = MCPD_POLICE.ExcuseChance(ply, index)
+    local excuse = TBMG_ROE.Excuses[index]
+    ply.MCPD_ROELastExcuse = index
+    ply.MCPD_ROERepeats = repeats + 1
 
-local function EvaluateROEJustification(rawText)
-    local text = string.Trim(tostring(rawText or ""))
-    local low  = string.lower(text)
-
-    -- 1. Empty or way too short
-    if #low < 4 then
-        return false, "You didn't even give me a real report!"
-    end
-
-    -- 2. Check for gibberish / keyboard mashing (e.g. "aaaaaa", "jjjjj", no vowels)
-    if string.match(low, "(.)%1%1%1") then
-        return false, "Are you just mashing your radio mic?! That's gibberish!"
-    end
-    local letters = string.gsub(low, "[^a-z]", "")
-    if #letters < 4 then
-        return false, "Numbers and symbols aren't a justification, officer!"
-    end
-    local vowels = string.gsub(letters, "[^aeiouy]", "")
-    if #vowels == 0 or (#letters >= 8 and (#vowels / #letters) < 0.14) then
-        return false, "That sounds like complete nonsense — speak English on the dispatch channel!"
-    end
-
-    -- 3. Check for blatant admissions / disrespectful replies
-    for _, bad in ipairs(BAD_ADMISSION_PATTERNS) do
-        if string.find(low, bad, 1, true) then
-            return false, "Did you seriously just tell Dispatch '" .. string.sub(text, 1, 56) .. "'?! UNACCEPTABLE!"
+    if math.random(100) <= chance then
+        if MCPD_POLICE.UseRadioCodes and MCPD_POLICE.UseRadioCodes() then
+            return true, Pick(TBMG_ROE.ClearedRadioCodes)
         end
+        return true, excuse.clear or Pick(TBMG_ROE.Cleared)
     end
-
-    -- 4. Count distinct words & score law-enforcement plausibility
-    local wordCount = 0
-    for _ in string.gmatch(low, "[a-z']+") do
-        wordCount = wordCount + 1
-    end
-
-    local score = 0
-    if wordCount >= 3 then score = score + 14 end
-    if wordCount >= 6 then score = score + 12 end
-    if wordCount >= 10 then score = score + 6 end
-
-    local matchedKw = 0
-    for _, kw in ipairs(GOOD_ROE_KEYWORDS) do
-        if string.find(low, kw.pat, 1, true) then
-            score = score + kw.w
-            matchedKw = matchedKw + 1
-        end
-    end
-
-    -- 5. Probabilistic AI judgment ("analyzes the text and randomly decides if it sounds reasonable")
-    local acceptChance
-    if matchedKw >= 2 and score >= 45 then
-        acceptChance = 0.78
-    elseif matchedKw >= 1 and score >= 28 then
-        acceptChance = 0.65
-    elseif wordCount >= 3 then
-        acceptChance = 0.36
-    else
-        acceptChance = 0.15
-    end
-
-    local roll = math.Rand(0, 1)
-    if roll <= acceptChance then
-        local okNormal = {
-            "Got it, officer... that sounds reasonable enough. I'll log it in the report — just watch your fire next time.",
-            "Okay, I'm buying that explanation for now. Keep your weapon holstered around civilians unless you really need it.",
-            "Understood. Dispatch will clear this shooting, but Internal Affairs is keeping an eye on your bodycam.",
-        }
-        local okCodes = {
-            "10-4 officer, 10-22 on the ROE write-up. Logging as justified use of force — watch your fire.",
-            "10-4, copying your report. Clearing this incident, resume 10-8 patrol and keep your weapon secured.",
-            "10-4, 10-20 cleared with Internal Affairs. Maintain proper ROE while 10-8.",
-        }
-        local pool = (MCPD_POLICE.UseRadioCodes and MCPD_POLICE.UseRadioCodes()) and okCodes or okNormal
-        return true, pool[math.random(#pool)]
-    else
-        local failReplies = {
-            "I don't buy that story for a SECOND! Witnesses say that civilian wasn't doing anything!",
-            "That excuse does NOT hold up under MCPD Rules of Engagement! You're getting written up!",
-            "Seriously?! That's the best justification you could come up with?! Dispatcher DENIED!",
-        }
-        return false, failReplies[math.random(#failReplies)]
-    end
+    return false, Pick(repeats > 0 and TBMG_ROE.FailedRepeat or TBMG_ROE.Failed)
 end
 
 -- ============================================================================
@@ -470,10 +333,7 @@ local function FireOfficerImmediatelyForCopKill(attacker, victimLabel)
     net.Send(attacker)
 
     attacker:EmitSound("npc/overwatch/cityvoice/f_capitalmalcompliance_spkr.wav", 88, 100, 0.95, CHAN_AUTO)
-    MCPD_POLICE.SendRedChat(
-        attacker,
-        "[MCPD Dispatch] OFFICER DOWN — YOU KILLED " .. string.upper(tostring(victimLabel or "AN MCPD OFFICER")) .. "!! YOU ARE FIRED ON THE SPOT! ALL UNITS — ROGUE EX-OFFICER WANTED IMMEDIATELY (5★)!"
-    )
+    MCPD_POLICE.SendRedChat(attacker, "[MCPD Dispatch] " .. Fill(Pick(TBMG_ROE.OfficerKilled), victimLabel, MAX_ROE_WARNINGS))
 
     -- Revoke MCPD duty FIRST so wanted stars apply cleanly (on-duty players are otherwise immune)
     if MCPD_POLICE.SetPlayerOfficerDuty then
@@ -495,8 +355,9 @@ local function FireOfficerImmediatelyForCopKill(attacker, victimLabel)
         MCPD_POLICE.AlertEntireForce(attacker)
     end
 
-    attacker.MCPD_ROEWarnings = 0
-    attacker:SetNWInt("MCPD_ROEWarnings", 0)
+    -- every warning used up; joining MCPD again starts fresh
+    attacker.MCPD_ROEWarnings = MAX_ROE_WARNINGS
+    attacker:SetNWInt("MCPD_ROEWarnings", MAX_ROE_WARNINGS)
 end
 
 local function ResolveTruePlayerKiller(attacker, inflictor)
@@ -529,9 +390,7 @@ hook.Add("OnNPCKilled", "MCPD_ROE_InstantFireOnOfficerKill", function(victim, at
     end
 
     if IsMCPDOfficerVictim(victim) then
-        local vName = (MCPD_POLICE.GetCleanEntityName and MCPD_POLICE.GetCleanEntityName(victim))
-            or victim.PrintName or victim:GetNWString("PrintName", "an MCPD Officer")
-        FireOfficerImmediatelyForCopKill(ply, vName)
+        FireOfficerImmediatelyForCopKill(ply, TBMG_OfficerName(victim))
     end
 end)
 
@@ -542,7 +401,7 @@ hook.Add("PlayerDeath", "MCPD_ROE_InstantFireOnOfficerKill", function(victim, in
     if not (MCPD_POLICE.IsPlayerOnDuty and MCPD_POLICE.IsPlayerOnDuty(ply)) then return end
 
     if IsMCPDOfficerVictim(victim) then
-        FireOfficerImmediatelyForCopKill(ply, "Officer " .. victim:Nick())
+        FireOfficerImmediatelyForCopKill(ply, TBMG_OfficerName(victim))
     end
 end)
 
@@ -572,9 +431,9 @@ hook.Add("EntityTakeDamage", "MCPD_ROE_CheckOnDutyFire", function(target, dmginf
     if IsMCPDOfficerVictim(target) then
         if target:Health() - dmginfo:GetDamage() <= 0 then return end
         if now < (attacker.MCPD_NextOfficerFFWarn or 0) then return end
-        attacker.MCPD_NextOfficerFFWarn = now + 2.6
+        attacker.MCPD_NextOfficerFFWarn = now + TBMG_ROE.OfficerHitCooldown
 
-        MCPD_POLICE.IssueROEWarning(attacker, false, RED_MSG_OFFICER_FF)
+        MCPD_POLICE.IssueROEWarning(attacker, false, Pick(TBMG_ROE.OfficerHit), TBMG_OfficerName(target))
         return
     end
 
@@ -604,9 +463,10 @@ net.Receive("MCPD_ROE_SubmitReason", function(_, ply)
 
     local popupId   = net.ReadUInt(16)
     local dismissed = net.ReadBool()
-    local reason    = net.ReadString()
+    local index     = net.ReadUInt(8)
 
     if popupId ~= (ply.MCPD_ROEPopupId or 0) then return end
+    if not dismissed and not TBMG_ROE.Excuses[index] then return end
 
     ply.MCPD_ROEPopupActive   = false
     ply.MCPD_ROEPopupDeadline = 0
@@ -615,20 +475,16 @@ net.Receive("MCPD_ROE_SubmitReason", function(_, ply)
 
     if dismissed then
         -- Player clicked [X] immediately or let the timer run out -> INSTANT 5th warning & 5 Stars!
-        MCPD_POLICE.IssueROEWarning(
-            ply,
-            true,
-            "[MCPD Dispatch] DID YOU JUST HANG UP ON DISPATCH / REFUSE TO ANSWER AN ROE INQUIRY?! AUTOMATIC 5TH WARNING!"
-        )
+        MCPD_POLICE.IssueROEWarning(ply, true, TBMG_ROE.IgnoredPopup)
         return
     end
 
-    local ok, verdict = EvaluateROEJustification(reason)
+    local ok, verdict = MCPD_POLICE.JudgeExcuse(ply, index)
     if ok then
         ply:EmitSound("npc/metropolice/vo/copy.wav", 75, 100, 0.85, CHAN_VOICE)
         MCPD_POLICE.SendDispatchChat(ply, "[MCPD Dispatch] ", verdict, true)
     else
-        MCPD_POLICE.IssueROEWarning(ply, false, "[MCPD Dispatch] " .. verdict)
+        MCPD_POLICE.IssueROEWarning(ply, false, verdict)
     end
 end)
 
@@ -645,11 +501,7 @@ hook.Add("Think", "MCPD_ROE_PopupTimeoutWatch", function()
                 ply.MCPD_ROEPopupActive   = false
                 ply.MCPD_ROEPopupDeadline = 0
                 if MCPD_POLICE.IsPlayerOnDuty and MCPD_POLICE.IsPlayerOnDuty(ply) then
-                    MCPD_POLICE.IssueROEWarning(
-                        ply,
-                        true,
-                        "[MCPD Dispatch] YOU IGNORED A MANDATORY DISPATCH ROE INQUIRY! AUTOMATIC 5TH WARNING!"
-                    )
+                    MCPD_POLICE.IssueROEWarning(ply, true, TBMG_ROE.IgnoredPopup)
                 end
             end
         end
