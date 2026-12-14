@@ -1,5 +1,5 @@
 --[[===========================================================================
-    Gangs: three crews, told apart by the colour of their backward caps.
+    Gangs: three crews, each in its own color: clothes, backward cap, bandana.
 
       red    hostile. Armed, and now and then picks a shootout with the MCPD
              for no reason at all.
@@ -53,6 +53,7 @@ function G.Init(npc, colour, gun)
     npc:SetNWString("TBMG_Gang", colour)
     npc:SetNWString("PrintName", name)
     npc:SetKeyValue("spawnflags", tostring(bit.bor(npc:GetSpawnFlags(), 1048576)))     -- nobody can recruit them with "use"
+    if TBMG_GANG_Dress then TBMG_GANG_Dress(npc, colour) end
     npc:SetMaxHealth(crew.health)
     npc:SetHealth(crew.health)
 

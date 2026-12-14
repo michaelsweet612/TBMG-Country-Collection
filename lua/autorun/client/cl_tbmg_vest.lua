@@ -281,24 +281,32 @@ local function Cap(out, head, col)
     Blob(out, { cx, 0, base + rise }, { 0.42, 0.42, 0.24 }, dark, 1, 6, 8)        -- the button on top
 end
 
--- how far forward the citizens' jacket front is, measured off the models: one row per height,
--- columns 0, 1.2, 2.4 and 3.6 units either side of the middle
+-- how far forward the jacket front is, measured on the posed citizens (they share one body per sex):
+-- rows are z = 4, 4.5 .. 9 up the chest, columns are y = 0, 0.6 .. 3.6 out from the middle
 local CHEST = {
-    male   = { [9] = { 6.73, 6.91, 6.46, 5.96 }, [8] = { 7.31, 7.16, 6.83, 6.46 }, [7] = { 7.56, 7.46, 7.18, 6.82 },
-               [6] = { 7.84, 7.72, 7.50, 7.18 }, [5] = { 8.04, 7.92, 7.72, 7.39 }, [4] = { 8.23, 8.10, 7.89, 7.53 } },
-    female = { [9] = { 4.60, 4.60, 3.70, 2.50 }, [8] = { 4.76, 4.76, 4.08, 3.16 }, [7] = { 5.07, 5.07, 4.70, 3.96 },
-               [6] = { 5.52, 5.45, 5.17, 4.78 }, [5] = { 5.90, 5.87, 5.64, 5.25 }, [4] = { 6.33, 6.31, 6.10, 5.69 } },
+    male = {
+        { 8.17, 8.09, 8.00, 7.90, 7.77, 7.59, 7.38 }, { 8.08, 8.00, 7.91, 7.81, 7.68, 7.52, 7.31 }, { 7.99, 7.91, 7.83, 7.72, 7.59, 7.45, 7.25 },
+        { 7.89, 7.81, 7.73, 7.62, 7.48, 7.33, 7.14 }, { 7.68, 7.69, 7.60, 7.46, 7.32, 7.16, 6.97 }, { 7.47, 7.56, 7.45, 7.30, 7.15, 6.98, 6.80 },
+        { 7.27, 7.43, 7.29, 7.15, 6.98, 6.80, 6.62 }, { 7.06, 7.29, 7.13, 6.97, 6.80, 6.63, 6.45 }, { 6.88, 7.14, 6.98, 6.80, 6.62, 6.41, 6.22 },
+        { 6.72, 7.03, 6.87, 6.62, 6.38, 6.12, 5.94 }, { 6.57, 6.83, 6.75, 6.44, 6.05, 5.84, 5.62 },
+    },
+    female = {
+        { 6.16, 6.20, 6.15, 6.03, 5.88, 5.68, 5.41 }, { 5.93, 6.00, 5.92, 5.79, 5.67, 5.46, 5.20 }, { 5.70, 5.78, 5.69, 5.56, 5.44, 5.25, 4.99 },
+        { 5.46, 5.55, 5.45, 5.32, 5.20, 5.00, 4.74 }, { 5.19, 5.37, 5.19, 5.08, 4.95, 4.72, 4.31 }, { 4.92, 5.17, 4.93, 4.83, 4.70, 4.35, 3.89 },
+        { 4.65, 4.92, 4.70, 4.57, 4.38, 3.93, 3.46 }, { 4.36, 4.53, 4.66, 4.24, 3.97, 3.50, 3.04 }, { 3.85, 4.00, 4.64, 4.12, 3.52, 3.06, 2.59 },
+        { 4.61, 4.61, 4.61, 4.04, 3.08, 2.62, 2.18 }, { 4.49, 4.49, 4.49, 3.92, 2.81, 2.12, 1.70 },
+    },
 }
 
 local function ChestX(chest, z, y)
-    z = math.Clamp(z, 4, 9)
-    local y0 = min(abs(y), 3.6) / 1.2
-    local c = min(floor(y0), 2)
-    local f, lo = y0 - c, min(floor(z), 8)
-    local a, b = chest[lo], chest[lo + 1]
-    local low  = a[c + 1] + (a[c + 2] - a[c + 1]) * f
-    local high = b[c + 1] + (b[c + 2] - b[c + 1]) * f
-    return low + (high - low) * (z - lo)
+    local r = (math.Clamp(z, 4, 9) - 4) * 2
+    local c = min(abs(y), 3.6) / 0.6
+    local lo, k = min(floor(r), 9), min(floor(c), 5)
+    local fz, fy = r - lo, c - k
+    local a, b = chest[lo + 1], chest[lo + 2]
+    local low  = a[k + 1] + (a[k + 2] - a[k + 1]) * fy
+    local high = b[k + 1] + (b[k + 2] - b[k + 1]) * fy
+    return low + (high - low) * fz
 end
 
 -- a kerchief round the neck, its point lying down the front of the jacket

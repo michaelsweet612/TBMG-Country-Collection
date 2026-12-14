@@ -895,35 +895,67 @@ if CLIENT then
         local padShift = (padZb - (-4.55)) * 0.206
         AddSlantedPrism(magExtTris, 0.64 + padShift, 2.98 + padShift, 0.70 + extShift, 2.90 + extShift, -0.58, 0.58, padZb, extZb + 0.08, PAL.magFloor, 0.18)
 
+        -- the raw triangles: they are joined into as few meshes as the moving parts allow
         return {
-            frame        = Compile(frameTris),
-            lensOff      = Compile(lensOffTris),
-            lensOn       = Compile(lensOnTris),
-            slide        = Compile(slideTris),
-            sightGlow    = Compile(sightGlowTris),
-            selectorSemi = Compile(selSemiTris),
-            selectorAuto = Compile(selAutoTris),
-            magStd       = Compile(magStdTris),
-            magExt       = Compile(magExtTris),
-        }
+            frame        = frameTris,
+            lensOff      = lensOffTris,
+            lensOn       = lensOnTris,
+            slide        = slideTris,
+            sightGlow    = sightGlowTris,
+            selectorSemi = selSemiTris,
+            selectorAuto = selAutoTris,
+            magStd       = magStdTris,
+            magExt       = magExtTris,
+        }, Compile
     end
 
-    local function EnsureGlockMeshes()
-        if not GLOCK_MESHES then
-            GLOCK_MESHES = BuildGlockMeshes()
+    local GLOCK_TRIS, GLOCK_COMPILE
+
+    --- One mesh out of several parts ("frame+lensOff"), made the first time it is needed.
+    local function Piece(name)
+        local m = GLOCK_MESHES and GLOCK_MESHES[name]
+        if m then return m end
+        if not GLOCK_TRIS then GLOCK_TRIS, GLOCK_COMPILE = BuildGlockMeshes() end
+        local all = {}
+        for part in string.gmatch(name, "[^+]+") do
+            for _, t in ipairs(GLOCK_TRIS[part]) do all[#all + 1] = t end
         end
-        return GLOCK_MESHES
+        GLOCK_MESHES = GLOCK_MESHES or {}
+        m = GLOCK_COMPILE(all)
+        GLOCK_MESHES[name] = m
+        return m
     end
+
+    -- what moves on its own: the frame (with the lamp lens), the slide (with its selector), the magazine
+    local BODY  = { [false] = "frame+lensOff", [true] = "frame" }                          -- by lamp on
+    local SLIDE = { [false] = "slide+selectorSemi", [true] = "slide+selectorAuto" }        -- by full auto
+    local MAG   = { [false] = "magStd", [true] = "magExt" }                                -- by extended mag
+    local GLOW  = { [false] = "sightGlow", [true] = "sightGlow+lensOn" }                   -- the parts that shine
+
+    -- and all of it as a single piece, for the usual moment when nothing is moving
+    local WHOLE = {}
+    for _, light in ipairs({ false, true }) do
+        WHOLE[light] = {}
+        for _, auto in ipairs({ false, true }) do
+            WHOLE[light][auto] = {}
+            for _, ext in ipairs({ false, true }) do
+                WHOLE[light][auto][ext] = BODY[light] .. "+" .. SLIDE[auto] .. "+" .. MAG[ext]
+            end
+        end
+    end
+
+    -- have the usual one ready, so drawing the gun for the first time doesn't hitch
+    hook.Add("InitPostEntity", "MCPD_Glock_BuildAhead", function()
+        Piece(WHOLE[false][false][false])
+        Piece(GLOW[false])
+    end)
 
     -- Helper: Render complete custom sculpted Glock 18C/17 with dynamic lighting,
     -- slide blowback, animated magazine reload, flipping selector & bolted flashlight!
     local function DrawCustomGlock(wep, gunMatrix, slideShiftX, magMatrix, isViewModel)
-        local meshes = EnsureGlockMeshes()
-        if not meshes then return end
-
-        local isLight = wep:GetFlashlightOn()
-        local isAuto  = wep:GetFullAuto()
-        local isExt   = wep:GetExtendedMag()
+        local isLight = wep:GetFlashlightOn() == true
+        local isAuto  = wep:GetFullAuto() == true
+        local isExt   = wep:GetExtendedMag() == true
 
         -- Sample surrounding world light cleanly so gun matches bright sun & dark alleys
         local gunPos = gunMatrix:GetTranslation()
@@ -933,9 +965,12 @@ if CLIENT then
         local lg = math.Clamp(0.32 + lc.y * 1.15 + boost, 0.32, 1.30)
         local lb = math.Clamp(0.34 + lc.z * 1.15 + boost, 0.34, 1.30)
 
-        -- Compute slide matrix (reciprocates cleanly along Glock -X on fire & locks back on empty!)
+        local sliding = slideShiftX and math.abs(slideShiftX) > 0.001
+        local atRest = not sliding and (not magMatrix or magMatrix == gunMatrix)
+
+        -- the slide reciprocates along Glock -X on fire and locks back on empty
         local slideMatrix = gunMatrix
-        if slideShiftX and math.abs(slideShiftX) > 0.001 then
+        if sliding then
             local sOff = Matrix()
             sOff:SetTranslation(Vector(slideShiftX, 0, 0))
             slideMatrix = gunMatrix * sOff
@@ -944,44 +979,40 @@ if CLIENT then
         render.SetMaterial(GlockMat)
         render.SetColorModulation(lr, lg, lb)
 
-        -- 1. Stationary Frame + Barrel + Chamber + Bolted Under-Barrel Flashlight
-        cam.PushModelMatrix(gunMatrix)
-            meshes.frame:Draw()
-            if not isLight then
-                meshes.lensOff:Draw()
-            end
-        cam.PopModelMatrix()
+        if atRest then
+            cam.PushModelMatrix(gunMatrix)
+                Piece(WHOLE[isLight][isAuto][isExt]):Draw()
+            cam.PopModelMatrix()
+        else
+            cam.PushModelMatrix(gunMatrix)
+                Piece(BODY[isLight]):Draw()
+            cam.PopModelMatrix()
+            cam.PushModelMatrix(magMatrix or gunMatrix)
+                Piece(MAG[isExt]):Draw()
+            cam.PopModelMatrix()
+            cam.PushModelMatrix(slideMatrix)
+                Piece(SLIDE[isAuto]):Draw()
+            cam.PopModelMatrix()
+        end
 
-        -- 2. Animated Magazine (Standard 18-rd vs. Extended 31-rd Stick Mag!)
-        cam.PushModelMatrix(magMatrix or gunMatrix)
-            if isExt then
-                meshes.magExt:Draw()
-            else
-                meshes.magStd:Draw()
-            end
-        cam.PopModelMatrix()
-
-        -- 3. Reciprocating Glock 18C/17 Slide + Animated Fire-Selector Lever
-        cam.PushModelMatrix(slideMatrix)
-            meshes.slide:Draw()
-            if isAuto then
-                meshes.selectorAuto:Draw()
-            else
-                meshes.selectorSemi:Draw()
-            end
-        cam.PopModelMatrix()
-
-        -- 4. Self-luminous 3-dot tritium night sights & ON flashlight LED lens (un-darkened!)
+        -- self-luminous night sights and the lit lamp lens (not darkened)
         render.SetColorModulation(1, 1, 1)
-        cam.PushModelMatrix(slideMatrix)
-            meshes.sightGlow:Draw()
-        cam.PopModelMatrix()
+        if atRest then
+            cam.PushModelMatrix(gunMatrix)
+                Piece(GLOW[isLight]):Draw()
+            cam.PopModelMatrix()
+        else
+            cam.PushModelMatrix(slideMatrix)
+                Piece("sightGlow"):Draw()
+            cam.PopModelMatrix()
+            if isLight then
+                cam.PushModelMatrix(gunMatrix)
+                    Piece("lensOn"):Draw()
+                cam.PopModelMatrix()
+            end
+        end
 
         if isLight then
-            cam.PushModelMatrix(gunMatrix)
-                meshes.lensOn:Draw()
-            cam.PopModelMatrix()
-
             local lensWorldPos = LocalToWorld(Vector(10.96, 0.00, -1.68), angle_zero, gunPos, gunMatrix:GetAngles())
             local glowSize = isViewModel and 3.8 or 9.5
             render.SetMaterial(GlowMat)
@@ -1081,6 +1112,8 @@ if CLIENT then
         )
     end
 
+    local LIT = {}                                  -- guns with a lamp burning
+
     function SWEP:DestroyTacticalLight()
         if IsValid(self._ProjLight) then
             self._ProjLight:Remove()
@@ -1109,6 +1142,7 @@ if CLIENT then
             pt:SetBrightness(2.4)
             pt:SetColor(Color(232, 242, 255))
             self._ProjLight = pt
+            LIT[self] = true
         end
 
         local eyePos = owner:EyePos()
@@ -1267,12 +1301,16 @@ if CLIENT then
 
     -- Clean up ProjectedTexture whenever weapon stops being drawn/equipped
     hook.Add("Think", "MCPD_Glock_LightCleanup", function()
+        if not next(LIT) then return end
         local ply = LocalPlayer()
         if not IsValid(ply) then return end
         local active = ply:GetActiveWeapon()
-        for _, wep in ipairs(ents.FindByClass("weapon_mcpd_glock")) do
-            if IsValid(wep) and wep._ProjLight and (wep ~= active or not wep:GetFlashlightOn()) then
+        for wep in pairs(LIT) do
+            if not IsValid(wep) or not wep._ProjLight then
+                LIT[wep] = nil
+            elseif wep ~= active or not wep:GetFlashlightOn() then
                 wep:DestroyTacticalLight()
+                LIT[wep] = nil
             end
         end
     end)
