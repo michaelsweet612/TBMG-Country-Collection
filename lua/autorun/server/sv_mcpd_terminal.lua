@@ -84,6 +84,7 @@ local OVERWATCH_PA_PRESETS = {
 
 local TBMG_CREATURE_LABELS = {
     ent_tbmg_venus_flytrap     = "Venus Flytrap",
+    ent_tbmg_carnivorous_plant = "Carnivorous Plant",
     ent_zelda_dekulike         = "Deku Like",
     ent_zelda_firebaba         = "Fire Baba",
     ent_zelda_firebaba_head    = "Fire Baba (Detached Head)",
@@ -526,6 +527,7 @@ function MCPD_POLICE.StartCivilWar(reason, initiatorPly, isPermanent)
 
     local CIVIL_WAR_HOSTILE_CREATURES = {
         ent_tbmg_venus_flytrap     = true,
+        ent_tbmg_carnivorous_plant = true,
         ent_zelda_likelike         = true,
         ent_zelda_ceiling_likelike = true,
         ent_zelda_dekulike         = true,

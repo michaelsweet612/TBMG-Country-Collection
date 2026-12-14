@@ -818,6 +818,18 @@ list.Set("NPC", "tbmg_venus_flytrap", {
     IconOverride = "entities/tbmg_venus_flytrap.png",
 })
 
+list.Set("NPC", "tbmg_carnivorous_plant", {
+    Name         = "Carnivorous Plant",
+    Class        = "ent_tbmg_carnivorous_plant",
+    Category     = CONFIG.Category,
+    SubCategory  = "5. Wild Creatures & Anomalies",
+    OnFloor      = true,
+    NoDrop       = true,
+    Offset       = 0,
+    Health       = 360,
+    IconOverride = "entities/tbmg_carnivorous_plant.png",
+})
+
 list.Set("NPC", "tbmg_black_figure", {
     Name         = "The Black Figure",
     Class        = "ent_tbmg_black_figure",
@@ -898,6 +910,8 @@ if CLIENT then
     language.Add("ent_tbmg_suspicious_flower", "Suspicious Flower")
     language.Add("tbmg_venus_flytrap",         "Venus Flytrap")
     language.Add("ent_tbmg_venus_flytrap",     "Venus Flytrap")
+    language.Add("tbmg_carnivorous_plant",     "Carnivorous Plant")
+    language.Add("ent_tbmg_carnivorous_plant", "Carnivorous Plant")
     language.Add("tbmg_black_figure",          "The Black Figure")
     language.Add("ent_tbmg_black_figure",      "The Black Figure")
     language.Add("tbmg_missing_figure",        "The Missing Figure")

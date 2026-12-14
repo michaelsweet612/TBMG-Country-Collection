@@ -7,6 +7,7 @@
 -- Creatures that keep their victim in their own mouth (the rest use stomachs)
 local MOUTH_HOLDERS = {
     "ent_tbmg_venus_flytrap",
+    "ent_tbmg_carnivorous_plant",
     "ent_zelda_dekulike",
     "ent_zelda_firebaba",
     "ent_zelda_firebaba_head",

@@ -32,6 +32,8 @@ local STRUGGLES_NEEDED  = 12
 local MAX_LUNGES        = 2
 local ROLL_DURATION     = 1.12  -- Two crisp 360-degree rolls before chewing!
 local MAX_CHEW_SECONDS  = 16.0  -- Automatically spits the player out after 16 seconds!
+local SPIT_WINDUP       = 0.55  -- swells up, then pops the victim out the top
+local SPIT_TOTAL        = 1.17
 local STEM_LEASH_RADIUS = 216   -- 3 stacked GMod player models (3 x 72u = 216u) from cut stem!
 
 function ENT:SpawnFunction(ply, tr, ClassName)
@@ -390,7 +392,7 @@ function ENT:CaptureVictim(ent)
     return true
 end
 
-function ENT:ReleaseVictim(escapedByStruggle)
+function ENT:ReleaseVictim(escapedByStruggle, keepState)
     local ent = self.TrappedEnt
     self.TrappedEnt = NULL
     self:SetTrappedVictim(NULL)
@@ -427,7 +429,7 @@ function ENT:ReleaseVictim(escapedByStruggle)
             ent:SetNotSolid(false)
             ent:SetMoveType(MOVETYPE_WALK)
             ent:SetPos(exitPos)
-            ent:SetVelocity(fwd * 240 + Vector(0, 0, 460))
+            ent:SetVelocity(fwd * 330 + Vector(0, 0, 420))
             if TBMG_SendNotice then
                 local msg = escapedByStruggle and "[Fire Baba Head] You broke free and got spat skyward!" or "[Fire Baba Head] Spat skyward out of the Fire Baba head!"
                 TBMG_SendNotice(ent, msg, "255,140,185", 2.8)
@@ -439,16 +441,29 @@ function ENT:ReleaseVictim(escapedByStruggle)
             local w = ent:GetActiveWeapon()
             if IsValid(w) then w:SetNoDraw(false) end
             ent:SetPos(exitPos)
-            ent:SetVelocity(fwd * 210 + Vector(0, 0, 380))
+            ent:SetVelocity(fwd * 290 + Vector(0, 0, 350))
         end
     end
 
-    if not self.IsDead then
+    if not self.IsDead and not keepState then
         self:SetHeadState(HSTATE_SPIT_UP)
-        self:SetStateStart(now)
-        self:EmitSound("npc/barnacle/barnacle_bark2.wav", 94, 92, 1.0, CHAN_VOICE)
-        self:EmitSound("ambient/fire/ignite.wav", 86, math.random(98, 114), 0.85, CHAN_AUTO)
+        self:SetStateStart(now - SPIT_WINDUP)
+        self:SpitEffects()
     end
+end
+
+function ENT:SpitEffects()
+    self:EmitSound("npc/barnacle/barnacle_bark2.wav", 94, 92, 1.0, CHAN_VOICE)
+    self:EmitSound("physics/flesh/flesh_squishy_impact_hard" .. math.random(1, 4) .. ".wav", 90, math.random(88, 102), 1.0, CHAN_AUTO)
+end
+
+-- Swell up first; the victim stays inside until the pop.
+function ENT:BeginSpit(escaped)
+    if self.IsDead or self:GetHeadState() ~= HSTATE_UPSIDE_CHEW or not IsValid(self.TrappedEnt) then return end
+    self.SpitEscaped = escaped
+    self:SetHeadState(HSTATE_SPIT_UP)
+    self:SetStateStart(CurTime())
+    self:EmitSound("npc/barnacle/barnacle_gulp2.wav", 92, 94, 1.0, CHAN_VOICE)
 end
 
 function ENT:TriggerStruggleBump(ply)
@@ -472,7 +487,7 @@ function ENT:TriggerStruggleBump(ply)
     local cnt = self:GetStruggleCount() + 1
     self:SetStruggleCount(cnt)
     if cnt >= STRUGGLES_NEEDED then
-        self:ReleaseVictim(true)
+        self:BeginSpit(true)
     end
 end
 
@@ -719,9 +734,14 @@ function ENT:Think()
         dt = 0.03
         local victim = self.TrappedEnt
         local alive = IsValid(victim) and ((victim:IsPlayer() and victim:Alive()) or (TBMG_IsNPC(victim) and victim:Health() > 0))
-        if not alive or elapsed >= MAX_CHEW_SECONDS then
+        if not alive then
             self:ReleaseVictim(false)
             self:NextThink(now + 0.04)
+            return true
+        end
+        if elapsed >= MAX_CHEW_SECONDS then
+            self:BeginSpit(false)
+            self:NextThink(now + 0.03)
             return true
         end
 
@@ -749,7 +769,19 @@ function ENT:Think()
         end
 
     elseif st == HSTATE_SPIT_UP then
-        if elapsed >= 0.62 then
+        dt = 0.03
+        local held = self.TrappedEnt
+        if IsValid(held) then
+            local alive = (held:IsPlayer() and held:Alive()) or (TBMG_IsNPC(held) and held:Health() > 0)
+            if not alive then
+                self:ReleaseVictim(false)
+            elseif elapsed >= SPIT_WINDUP then
+                self:ReleaseVictim(self.SpitEscaped, true)
+                self:SpitEffects()
+            else
+                held:SetPos(self:GetPos() + Vector(0, 0, 4))
+            end
+        elseif elapsed >= SPIT_TOTAL then
             self:BeginHopBackToStem()
         end
 

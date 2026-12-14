@@ -22,6 +22,9 @@ local HSTATE_RECOVER     = 8
 local HSTATE_DEAD        = 9
 
 local ROLL_DURATION = 1.12
+local SPIT_WINDUP   = 0.55
+local CHEW_BEAT     = 0.34  -- one pop up into a tall bud and back down
+local SIT_DEPTH     = 26    -- entity origin sits this far above the floor
 
 local BUMP_DIRS = {
     [1] = { dir = Vector( 0.05,  0.00,  0.99):GetNormalized(), push = 18.0, radius = 0.62 },
@@ -36,7 +39,7 @@ local OPPOSITE_KICK_ZONE = {
     [1] = 4, [2] = 5, [3] = 6, [4] = 1, [5] = 3, [6] = 2,
 }
 
-local SlimeMat  = Material("effects/slime1")
+local BlobMat   = Material("sprites/sent_ball")
 local TMP_VEC   = Vector()
 local TMP_COLOR = Color(255, 145, 35, 235)
 
@@ -95,6 +98,7 @@ function ENT:Draw(flags)
     local mode       = "normal"
     local chewPulse  = 0
     local extraScale = 1.0
+    local lenScale, wideScale
 
     if st == HSTATE_WINDUP then
         -- Mouth facing sky OPENS SUPER WIDE right before launching!
@@ -114,21 +118,31 @@ function ENT:Draw(flags)
         headRoll  = math.sin(rf * math.pi * 4.0) * 16.0
         mode      = "closed"
     elseif st == HSTATE_UPSIDE_CHEW then
-        -- Mouth facing SKY (-88°), VERY FAST & INTENSE chewing squeeze/bounce!
-        local fastPhase = now * 20.5
-        chewPulse = math.sin(fastPhase)
-        headPitch = -88.0 + math.cos(fastPhase) * 14.0
-        headRoll  = math.sin(fastPhase * 0.5) * 16.0
-        drawPos.z = drawPos.z + math.abs(chewPulse) * 8.5
+        -- Sits upright, mouth shut and to the sky: squat dome <-> tall teardrop, quick
+        local s = 0.5 - 0.5 * math.cos(elapsed * math.pi * 2 / CHEW_BEAT)
+        lenScale, wideScale = Lerp(s, 0.62, 1.45), Lerp(s, 1.45, 0.80)
+        drawPos.z = drawPos.z - SIT_DEPTH + 29.5 * lenScale
         if now < (self:GetFlinchEnd() or 0) then
             drawPos.x = drawPos.x + math.Rand(-4.5, 4.5)
             drawPos.y = drawPos.y + math.Rand(-4.5, 4.5)
         end
         mode = "closed"
     elseif st == HSTATE_SPIT_UP then
-        -- Opens wide facing straight UP toward the sky!
+        -- swells flat and wide, squeezes up tall, pops the victim out the top
+        if elapsed < 0.45 then
+            local t = math.Clamp(elapsed / 0.45, 0, 1)
+            t = t * t * (3 - 2 * t)
+            lenScale, wideScale = Lerp(t, 1.0, 0.55), Lerp(t, 1.1, 1.68)
+            mode = "closed"
+        elseif elapsed < SPIT_WINDUP then
+            local t = (elapsed - 0.45) / (SPIT_WINDUP - 0.45)
+            lenScale, wideScale = Lerp(t, 0.55, 1.55), Lerp(t, 1.68, 0.72)
+            mode = "closed"
+        else
+            mode = "spit"
+        end
+        if lenScale then drawPos.z = drawPos.z - SIT_DEPTH + 29.5 * lenScale end
         headPitch = -86.0
-        mode      = "spit"
     elseif st == HSTATE_HOP_BACK or st == HSTATE_HOP_CHASE then
         -- Bounces on its rear bump with MOUTH ALWAYS FACING THE SKY (-88°)!
         headPitch = -88.0 + math.sin(now * 14.0) * 10.0
@@ -155,47 +169,45 @@ function ENT:Draw(flags)
         mode      = "closed"
     end
 
-    self.LastHeadPos = drawPos
+    -- the trapped player's camera stays put while the pod pumps up and down
+    self.LastHeadPos = lenScale and pos or drawPos
     self.LastAimYaw  = yaw
 
     local headAng = Angle(headPitch, yaw, headRoll)
-    TBMG_FIREBABA_RENDER.DrawHead(drawPos, headAng, mode, chewPulse, self.CachedAmbLum, self.ActiveBumps, now, false, extraScale)
+    TBMG_FIREBABA_RENDER.DrawHead(drawPos, headAng, mode, chewPulse, self.CachedAmbLum, self.ActiveBumps, now, false, extraScale, lenScale, wideScale)
 end
 
 function ENT:DrawTranslucent()
     local st = self:GetHeadState()
     local spray = self.EmberSpray
-    if st ~= HSTATE_SPIT_UP and #spray == 0 then
+    local now = CurTime()
+    local popped = st == HSTATE_SPIT_UP and (now - (self:GetStateStart() or now)) >= SPIT_WINDUP
+    if not popped and #spray == 0 then
         self.WasSpitting = false
         return
     end
     local hp = self.LastHeadPos or self:GetPos()
-    local now = CurTime()
 
-    if st == HSTATE_SPIT_UP then
-        local burst = (not self.WasSpitting) and 24 or 2
-        self.WasSpitting = true
-        for _ = 1, burst do
-            if #spray >= 38 then break end
+    if popped and not self.WasSpitting then
+        for _ = 1, 24 do
             spray[#spray + 1] = {
                 px = hp.x + math.Rand(-12, 12),
                 py = hp.y + math.Rand(-12, 12),
                 pz = hp.z + 24,
-                vx = math.Rand(-140, 140),
-                vy = math.Rand(-140, 140),
-                vz = math.Rand(260, 460),
+                vx = math.Rand(-150, 150),
+                vy = math.Rand(-150, 150),
+                vz = math.Rand(180, 400),
                 born = now,
                 life = math.Rand(0.55, 1.05),
-                size = math.Rand(6.0, 12.5),
-                hot  = math.random() < 0.65,
+                size = math.Rand(5.0, 12.5),
+                light = math.random() < 0.35,
             }
         end
-    else
-        self.WasSpitting = false
     end
+    self.WasSpitting = popped
 
     if #spray == 0 then return end
-    render.SetMaterial(SlimeMat)
+    render.SetMaterial(BlobMat)
     for i = #spray, 1, -1 do
         local s = spray[i]
         local age = now - s.born
@@ -203,13 +215,13 @@ function ENT:DrawTranslucent()
             table.remove(spray, i)
         else
             TMP_VEC:SetUnpacked(s.px + s.vx * age, s.py + s.vy * age, s.pz + s.vz * age - 240 * age * age)
-            local alpha = math.Clamp((1 - age / s.life) * 235, 0, 235)
-            if s.hot then
-                TMP_COLOR.r, TMP_COLOR.g, TMP_COLOR.b, TMP_COLOR.a = 255, 145, 35, alpha
+            if s.light then
+                TMP_COLOR.r, TMP_COLOR.g, TMP_COLOR.b = 196, 255, 110
             else
-                TMP_COLOR.r, TMP_COLOR.g, TMP_COLOR.b, TMP_COLOR.a = 255, 100, 165, alpha
+                TMP_COLOR.r, TMP_COLOR.g, TMP_COLOR.b = 110, 214, 48
             end
-            render.DrawSprite(TMP_VEC, s.size, s.size * 1.25, TMP_COLOR)
+            TMP_COLOR.a = math.Clamp((1 - age / s.life) * 400, 0, 245)
+            render.DrawSprite(TMP_VEC, s.size, s.size, TMP_COLOR)
         end
     end
 end

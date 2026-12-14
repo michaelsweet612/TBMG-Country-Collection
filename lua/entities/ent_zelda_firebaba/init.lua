@@ -33,6 +33,10 @@ local CD_DIST_CLOSE    = 95
 local CD_DIST_FAR      = 192
 local FIRE_MIN_RANGE   = 205
 local FIRE_MAX_RANGE   = 640
+local SPIT_WINDUP      = 0.55  -- swells up, then pops the victim out the top
+local SPIT_TOTAL       = 1.10
+local FIRE_LAUNCH      = 0.56  -- rears back, snaps forward, fireball leaves
+local FIRE_TOTAL       = 0.80
 
 function ENT:GetDynamicLungeCooldown(dist)
     local frac = math.Clamp((dist - CD_DIST_CLOSE) / (CD_DIST_FAR - CD_DIST_CLOSE), 0, 1)
@@ -161,7 +165,8 @@ end
 function ENT:GetHeadWorldPos()
     local yawRad = math.rad(self:GetAimYaw())
     local fwd = Vector(math.cos(yawRad), math.sin(yawRad), 0)
-    if self:GetBabaState() == FSTATE_CHOMPING then
+    local st = self:GetBabaState()
+    if st == FSTATE_CHOMPING or (st == FSTATE_SPITOUT and IsValid(self.TrappedEnt)) then
         return self:GetPos() + fwd * 8 + Vector(0, 0, 82)
     end
     return self:GetPos() + fwd * 52 + Vector(0, 0, 88)
@@ -177,65 +182,13 @@ function ENT:LaunchFireballAt(target)
     if dist < 10 then return end
     dir = dir / dist
 
-    local orb = ents.Create("prop_physics")
+    local orb = ents.Create("ent_tbmg_fireball")
     if not IsValid(orb) then return end
-    orb:SetModel("models/hunter/misc/sphere025x025.mdl")
     orb:SetPos(headPos + dir * 24)
     orb:SetAngles(dir:Angle())
-    orb:SetMaterial("models/debug/debugwhite")
-    orb:SetColor(Color(255, 135, 25))
-    orb:SetRenderMode(RENDERMODE_NORMAL)
-    orb:SetModelScale(0.72, 0)
-    orb:SetCollisionGroup(COLLISION_GROUP_PROJECTILE)
-    orb:Spawn()
-    orb:Activate()
     orb:SetOwner(self)
-    orb:Ignite(4.0, 24)
-
-    util.SpriteTrail(orb, 0, Color(255, 145, 30, 235), true, 16, 2, 0.35, 1 / 18, "trails/smoke.vmt")
-
-    local phys = orb:GetPhysicsObject()
-    if IsValid(phys) then
-        phys:EnableGravity(false)
-        phys:SetMass(2)
-        phys:SetVelocity(dir * 680)
-    end
-
-    local ownerBaba = self
-    orb:AddCallback("PhysicsCollide", function(ent, data)
-        if not IsValid(ent) or ent.TBMG_HitDone then return end
-        local hitEnt = data.HitEntity
-        if hitEnt == ownerBaba or hitEnt == ownerBaba.Bullseye then return end
-        ent.TBMG_HitDone = true
-        local hitPos = data.HitPos or ent:GetPos()
-
-        local ed = EffectData()
-        ed:SetOrigin(hitPos)
-        ed:SetScale(1.1)
-        util.Effect("ManhackSparks", ed, true, true)
-        ent:EmitSound("ambient/fire/ignite.wav", 85, math.random(96, 112), 0.9, CHAN_AUTO)
-
-        for _, vic in ipairs(ents.FindInSphere(hitPos, 68)) do
-            if IsValid(vic) and vic ~= ownerBaba and vic ~= ownerBaba.Bullseye and vic ~= ent then
-                if (vic:IsPlayer() and vic:Alive()) or (TBMG_IsNPC(vic) and vic:Health() > 0) then
-                    local dmg = DamageInfo()
-                    dmg:SetDamage(22)
-                    dmg:SetDamageType(DMG_BURN)
-                    dmg:SetAttacker(IsValid(ownerBaba) and ownerBaba or ent)
-                    dmg:SetInflictor(ent)
-                    dmg:SetDamagePosition(hitPos)
-                    vic:TakeDamageInfo(dmg)
-                    if not vic:IsPlayer() or vic:Alive() then
-                        vic:Ignite(2.2)
-                    end
-                end
-            end
-        end
-
-        timer.Simple(0, function() if IsValid(ent) then ent:Remove() end end)
-    end)
-
-    timer.Simple(2.6, function() if IsValid(orb) then orb:Remove() end end)
+    orb:Spawn()
+    orb:Launch(self, dir)
 
     self:EmitSound("ambient/fire/mtov_flame2.wav", 92, math.random(96, 110), 1.0, CHAN_WEAPON)
     if BARNACLE_GIANT and BARNACLE_GIANT.EmitCaption then
@@ -265,7 +218,8 @@ function ENT:CaptureVictim(ent)
     self:SetMouthOpen(0.0) -- Mouth stays SEALED CLOSED while chewing (Spirit Tracks style!)
     self:SetStruggleCount(0)
     self:SetStruggleNeeded(STRUGGLES_NEEDED)
-    self.NextChewDmg = now + 1.45
+    self.NextChewDmg = now + 1.4
+    self.NextChewSound = now + 0.7
 
     self:EmitSound("npc/barnacle/barnacle_crunch2.wav", 95, 96, 1.0, CHAN_WEAPON)
     self:EmitSound("npc/barnacle/barnacle_gulp1.wav", 92, 102, 1.0, CHAN_VOICE)
@@ -342,7 +296,7 @@ function ENT:ReleaseVictim(escapedByStruggle, suppressSpitState)
             ent:SetMoveType(MOVETYPE_WALK)
             ent:SetPos(exitPos)
             -- Launch outward & upward right back toward where they were eaten!
-            ent:SetVelocity(fwd * 340 + Vector(0, 0, 290))
+            ent:SetVelocity(fwd * 420 + Vector(0, 0, 320))
             ent.TBMG_BabaSelfImmuneTrap  = self
             ent.TBMG_BabaSelfImmuneUntil = now + 1.15
             ent.TBMG_VenusLastSpitTime   = now
@@ -357,7 +311,7 @@ function ENT:ReleaseVictim(escapedByStruggle, suppressSpitState)
             local w = ent:GetActiveWeapon()
             if IsValid(w) then w:SetNoDraw(false) end
             ent:SetPos(exitPos)
-            ent:SetVelocity(fwd * 290 + Vector(0, 0, 250))
+            ent:SetVelocity(fwd * 360 + Vector(0, 0, 280))
             ent.TBMG_BabaSelfImmuneTrap  = self
             ent.TBMG_BabaSelfImmuneUntil = now + 1.15
             ent.TBMG_VenusLastSpitTime   = now
@@ -379,14 +333,27 @@ function ENT:ReleaseVictim(escapedByStruggle, suppressSpitState)
     if not self.IsDead and not suppressSpitState then
         self.LastLungeEndTime = now
         self:SetBabaState(FSTATE_SPITOUT)
-        self:SetStateStart(now)
+        self:SetStateStart(now - SPIT_WINDUP)
         self:SetMouthOpen(1.0)
-        self:EmitSound("npc/barnacle/barnacle_bark2.wav", 94, 86, 1.0, CHAN_VOICE)
-        self:EmitSound("ambient/fire/ignite.wav", 86, math.random(98, 114), 0.85, CHAN_AUTO)
-        if BARNACLE_GIANT and BARNACLE_GIANT.EmitCaption then
-            BARNACLE_GIANT.EmitCaption(self, "[Fire Baba spits victim skyward]", 2.2, 1100, "255,135,55", "fb_spit", 0.5)
-        end
+        self:SpitEffects()
     end
+end
+
+function ENT:SpitEffects()
+    self:EmitSound("npc/barnacle/barnacle_bark2.wav", 94, 86, 1.0, CHAN_VOICE)
+    self:EmitSound("physics/flesh/flesh_squishy_impact_hard" .. math.random(1, 4) .. ".wav", 90, math.random(84, 98), 1.0, CHAN_AUTO)
+    if BARNACLE_GIANT and BARNACLE_GIANT.EmitCaption then
+        BARNACLE_GIANT.EmitCaption(self, "[Fire Baba spits victim out]", 2.2, 1100, "150,235,90", "fb_spit", 0.5)
+    end
+end
+
+-- Swell up first; the victim stays inside until the pop.
+function ENT:BeginSpit(escaped)
+    if self.IsDead or self:GetBabaState() ~= FSTATE_CHOMPING or not IsValid(self.TrappedEnt) then return end
+    self.SpitEscaped = escaped
+    self:SetBabaState(FSTATE_SPITOUT)
+    self:SetStateStart(CurTime())
+    self:EmitSound("npc/barnacle/barnacle_gulp2.wav", 92, 88, 1.0, CHAN_VOICE)
 end
 
 function ENT:TriggerStruggleBump(ply)
@@ -411,7 +378,7 @@ function ENT:TriggerStruggleBump(ply)
     local cnt = self:GetStruggleCount() + 1
     self:SetStruggleCount(cnt)
     if cnt >= STRUGGLES_NEEDED then
-        self:ReleaseVictim(true)
+        self:BeginSpit(true)
     end
 end
 
@@ -967,16 +934,19 @@ function ENT:Think()
         end
 
     elseif st == FSTATE_FIRE_CHARGE then
-        dt = 0.04
-        if IsValid(self.LungeTarget) then
+        dt = 0.03
+        if elapsed < FIRE_LAUNCH - 0.12 and IsValid(self.LungeTarget) then
             self:SetAimYaw(math.ApproachAngle(self:GetAimYaw(), (self.LungeTarget:GetPos() - self:GetPos()):Angle().y, 18))
         end
-        self:SetMouthOpen(Lerp(math.Clamp(elapsed / 0.50, 0, 1), 0.45, 0.95))
-        if elapsed >= 0.55 then
+        self:SetMouthOpen(Lerp(math.Clamp(elapsed / FIRE_LAUNCH, 0, 1), 0.45, 0.95))
+        if elapsed >= FIRE_LAUNCH and self.FireLaunched ~= self:GetStateStart() then
+            self.FireLaunched = self:GetStateStart()
             if IsValid(self.LungeTarget) then
                 self:LaunchFireballAt(self.LungeTarget)
             end
             self.NextFireSpit = now + math.Rand(4.6, 6.4)
+        end
+        if elapsed >= FIRE_TOTAL then
             self:SetBabaState(FSTATE_IDLE)
             self:SetStateStart(now)
             self:SetMouthOpen(0.40)
@@ -1066,8 +1036,13 @@ function ENT:Think()
             self:TriggerStruggleBump(nil)
         end
 
+        if now >= (self.NextChewSound or 0) then
+            self.NextChewSound = now + 0.7
+            self:EmitSound("physics/flesh/flesh_squishy_impact_hard" .. math.random(1, 4) .. ".wav", 80, math.random(78, 92), 0.7, CHAN_BODY)
+        end
+
         if now >= (self.NextChewDmg or 0) then
-            self.NextChewDmg = now + 1.35
+            self.NextChewDmg = now + 1.4
             self:EmitSound("npc/barnacle/barnacle_crunch2.wav", 86, math.random(96, 110), 0.9, CHAN_AUTO)
             local dmg = DamageInfo()
             dmg:SetDamage(victim:IsPlayer() and 6 or 18)
@@ -1078,12 +1053,40 @@ function ENT:Think()
         end
 
     elseif st == FSTATE_SPITOUT then
-        self:SetMouthOpen(Lerp(math.Clamp(elapsed / 0.65, 0, 1), 1.0, 0.35))
-        if elapsed >= 0.65 then
-            self.LastLungeEndTime = now - COOLDOWN_FAR
-            self:SetMouthOpen(0.35)
-            self:SetBabaState(FSTATE_IDLE)
-            self:SetStateStart(now)
+        dt = 0.03
+        local held = self.TrappedEnt
+        if IsValid(held) then
+            local alive = (held:IsPlayer() and held:Alive()) or (TBMG_IsNPC(held) and held:Health() > 0)
+            if not alive then
+                self:ReleaseVictim(false)
+            elseif elapsed >= SPIT_WINDUP then
+                self.SpitTarget = held
+                self:ReleaseVictim(self.SpitEscaped, true)
+                self:SetMouthOpen(1.0)
+                self:SpitEffects()
+            else
+                self:SetMouthOpen(0.0)
+                held:SetPos(self:GetHeadWorldPos() - Vector(0, 0, 32))
+            end
+        else
+            self:SetMouthOpen(Lerp(math.Clamp((elapsed - SPIT_WINDUP) / 0.55, 0, 1), 1.0, 0.35))
+            if elapsed >= SPIT_TOTAL then
+                self.LastLungeEndTime = now - COOLDOWN_FAR
+                self:SetMouthOpen(0.35)
+                self:SetStateStart(now)
+                local tgt = self.SpitTarget
+                self.SpitTarget = nil
+                local alive = IsValid(tgt) and ((tgt:IsPlayer() and tgt:Alive()) or (TBMG_IsNPC(tgt) and tgt:Health() > 0))
+                if alive and self:GetPos():Distance(tgt:GetPos()) <= FIRE_MAX_RANGE then
+                    -- sit back for a moment after the fireball instead of grabbing again at once
+                    self.SpawnGraceUntil = now + 3.0
+                    self.LungeTarget = tgt
+                    self:SetBabaState(FSTATE_FIRE_CHARGE)
+                    self:EmitSound("ambient/fire/ignite.wav", 84, 118, 0.85, CHAN_VOICE)
+                else
+                    self:SetBabaState(FSTATE_IDLE)
+                end
+            end
         end
 
     elseif st == FSTATE_STEM_CUT then

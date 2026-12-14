@@ -22,7 +22,7 @@ local BabaMeshMat = CreateMaterial("tbmg_firebaba_mesh_v2", "UnlitGeneric", {
     ["$color"]       = "[1 1 1]",
 })
 
-local SlimeMat = Material("effects/slime1")
+local BlobMat = Material("sprites/sent_ball")
 
 local FSTATE_IDLE        = 0
 local FSTATE_COIL        = 1
@@ -164,7 +164,6 @@ local MESH_HEAD_BLANKET = nil
 local MESH_MOUTH_RING   = nil
 local MESH_MOUTH_CHEW   = nil
 local MESH_THROAT_DARK  = nil
-local MESH_THROAT_CHEW  = nil
 local MESH_THROAT_FIRE  = nil
 local MESH_CUT_STEM_CAP = nil
 
@@ -566,89 +565,51 @@ local function BuildBabaBlanketMesh()
     return im
 end
 
--- MEDIUM-SMALL CONE / WINEGLASS CHEWING MOUTH (Pinches inward to narrow waist, then flares gently out like a small wineglass!)
+-- SEALED CHEWING PUCKER: the neck pinches in, flares into a tiny magenta crown and stays shut.
 local function BuildBabaChewMouthMesh()
     local uSides = 16
-    local toothCount = 16
     local im = Mesh(BabaMeshMat)
-    mesh.Begin(im, MATERIAL_TRIANGLES, uSides * 6 + toothCount * 4)
+    mesh.Begin(im, MATERIAL_TRIANGLES, uSides * 7 + 8)
+
+    local RINGS = { { 21.4, 13.0, 0.78 }, { 24.8, 6.6, 0.70 }, { 31.0, 10.6, 0.92 }, { 30.2, 5.0, 0.50 } }
+    local function Shaded(k, c0, s0)
+        local t = RINGS[k][3]
+        return ShadeBaba(0.45, c0, s0, 0.90 * t, 0.07 * t, 0.43 * t, 0.16)
+    end
 
     for iu = 0, uSides - 1 do
         local a0 = (iu / uSides) * math_pi * 2
         local a1 = ((iu + 1) / uSides) * math_pi * 2
         local c0, s0 = math_cos(a0), math_sin(a0)
         local c1, s1 = math_cos(a1), math_sin(a1)
-
-        -- Wineglass pinch & flare: seamlessly meets bell waist (rBack=12.8 at x=21.4) -> dips IN to rWaist=10.2 -> flares OUT into compact cone rim (rOut=14.6, rIn=9.2)!
-        local rBack, rWaist, rOut, rIn = 12.8, 10.2, 14.6, 9.2
-        local pB0 = Vector(21.4, c0 * rBack,  s0 * rBack)
-        local pB1 = Vector(21.4, c1 * rBack,  s1 * rBack)
-        local pW0 = Vector(24.6, c0 * rWaist, s0 * rWaist)
-        local pW1 = Vector(24.6, c1 * rWaist, s1 * rWaist)
-        local pO0 = Vector(29.4, c0 * rOut,   s0 * rOut)
-        local pO1 = Vector(29.4, c1 * rOut,   s1 * rOut)
-        local pI0 = Vector(30.2, c0 * rIn,    s0 * rIn)
-        local pI1 = Vector(30.2, c1 * rIn,    s1 * rIn)
-
-        local rW0, gW0, bW0 = ShadeBaba(0.25, c0, s0, 0.78, 0.04, 0.34, 0.14)
-        local rW1, gW1, bW1 = ShadeBaba(0.25, c1, s1, 0.78, 0.04, 0.34, 0.14)
-        local rM0, gM0, bM0 = ShadeBaba(0.45, c0, s0, 0.86, 0.06, 0.40, 0.18)
-        local rM1, gM1, bM1 = ShadeBaba(0.45, c1, s1, 0.86, 0.06, 0.40, 0.18)
-        local rF0, gF0, bF0 = ShadeBaba(0.95, c0 * 0.2, s0 * 0.2, 0.94, 0.10, 0.46, 0.20)
-        local rF1, gF1, bF1 = ShadeBaba(0.95, c1 * 0.2, s1 * 0.2, 0.94, 0.10, 0.46, 0.20)
-
-        -- Pinch-in collar (goes down a bit)
-        mesh.Position(pB0) mesh.Color(rW0, gW0, bW0, 255) mesh.AdvanceVertex()
-        mesh.Position(pB1) mesh.Color(rW1, gW1, bW1, 255) mesh.AdvanceVertex()
-        mesh.Position(pW1) mesh.Color(rW1, gW1, bW1, 255) mesh.AdvanceVertex()
-        mesh.Position(pB0) mesh.Color(rW0, gW0, bW0, 255) mesh.AdvanceVertex()
-        mesh.Position(pW1) mesh.Color(rW1, gW1, bW1, 255) mesh.AdvanceVertex()
-        mesh.Position(pW0) mesh.Color(rW0, gW0, bW0, 255) mesh.AdvanceVertex()
-
-        -- Wineglass flare-out cone (goes back up/out!)
-        mesh.Position(pW0) mesh.Color(rW0, gW0, bW0, 255) mesh.AdvanceVertex()
-        mesh.Position(pW1) mesh.Color(rW1, gW1, bW1, 255) mesh.AdvanceVertex()
-        mesh.Position(pO1) mesh.Color(rM1, gM1, bM1, 255) mesh.AdvanceVertex()
-        mesh.Position(pW0) mesh.Color(rW0, gW0, bW0, 255) mesh.AdvanceVertex()
-        mesh.Position(pO1) mesh.Color(rM1, gM1, bM1, 255) mesh.AdvanceVertex()
-        mesh.Position(pO0) mesh.Color(rM0, gM0, bM0, 255) mesh.AdvanceVertex()
-
-        -- Lip rim face
-        mesh.Position(pO0) mesh.Color(rF0, gF0, bF0, 255) mesh.AdvanceVertex()
-        mesh.Position(pO1) mesh.Color(rF1, gF1, bF1, 255) mesh.AdvanceVertex()
-        mesh.Position(pI1) mesh.Color(rF1, gF1, bF1, 255) mesh.AdvanceVertex()
-        mesh.Position(pO0) mesh.Color(rF0, gF0, bF0, 255) mesh.AdvanceVertex()
-        mesh.Position(pI1) mesh.Color(rF1, gF1, bF1, 255) mesh.AdvanceVertex()
-        mesh.Position(pI0) mesh.Color(rF0, gF0, bF0, 255) mesh.AdvanceVertex()
+        for k = 1, #RINGS - 1 do
+            local x0, r0 = RINGS[k][1], RINGS[k][2]
+            local x1, r1 = RINGS[k + 1][1], RINGS[k + 1][2]
+            local ar, ag, ab = Shaded(k, c0, s0)
+            local br, bg, bb = Shaded(k, c1, s1)
+            local cr, cg, cb = Shaded(k + 1, c1, s1)
+            local dr, dg, db = Shaded(k + 1, c0, s0)
+            local A, B = Vector(x0, c0 * r0, s0 * r0), Vector(x0, c1 * r0, s1 * r0)
+            local C, D = Vector(x1, c1 * r1, s1 * r1), Vector(x1, c0 * r1, s0 * r1)
+            mesh.Position(A) mesh.Color(ar, ag, ab, 255) mesh.AdvanceVertex()
+            mesh.Position(B) mesh.Color(br, bg, bb, 255) mesh.AdvanceVertex()
+            mesh.Position(C) mesh.Color(cr, cg, cb, 255) mesh.AdvanceVertex()
+            mesh.Position(A) mesh.Color(ar, ag, ab, 255) mesh.AdvanceVertex()
+            mesh.Position(C) mesh.Color(cr, cg, cb, 255) mesh.AdvanceVertex()
+            mesh.Position(D) mesh.Color(dr, dg, db, 255) mesh.AdvanceVertex()
+        end
+        -- dark closed centre
+        mesh.Position(Vector(30.2, c0 * 5.0, s0 * 5.0)) mesh.Color(92, 6, 38, 255) mesh.AdvanceVertex()
+        mesh.Position(Vector(30.2, c1 * 5.0, s1 * 5.0)) mesh.Color(92, 6, 38, 255) mesh.AdvanceVertex()
+        mesh.Position(Vector(30.6, 0, 0))               mesh.Color(40, 2, 16, 255) mesh.AdvanceVertex()
     end
 
-    -- 16 clean white fangs scaled to the compact wineglass chewing opening!
-    local step = (math_pi * 2) / toothCount
-    local aHalf = step * 0.36
-    for i = 0, toothCount - 1 do
-        local aMid = i * step
-        local aL, aR = aMid - aHalf, aMid + aHalf
-        local rBase, rTip = 9.6, 5.6
-        local pL   = Vector(29.8, math_cos(aL)   * rBase, math_sin(aL)   * rBase)
-        local pR   = Vector(29.8, math_cos(aR)   * rBase, math_sin(aR)   * rBase)
-        local pIn  = Vector(27.0, math_cos(aMid) * rBase, math_sin(aMid) * rBase)
-        local pTip = Vector(29.4, math_cos(aMid) * rTip,  math_sin(aMid) * rTip)
-
-        mesh.Position(pL)   mesh.Color(235, 232, 226, 255) mesh.AdvanceVertex()
-        mesh.Position(pR)   mesh.Color(235, 232, 226, 255) mesh.AdvanceVertex()
-        mesh.Position(pTip) mesh.Color(255, 252, 248, 255) mesh.AdvanceVertex()
-
-        mesh.Position(pL)   mesh.Color(185, 178, 174, 255) mesh.AdvanceVertex()
-        mesh.Position(pTip) mesh.Color(255, 252, 248, 255) mesh.AdvanceVertex()
-        mesh.Position(pIn)  mesh.Color(170, 160, 158, 255) mesh.AdvanceVertex()
-
-        mesh.Position(pR)   mesh.Color(185, 178, 174, 255) mesh.AdvanceVertex()
-        mesh.Position(pIn)  mesh.Color(170, 160, 158, 255) mesh.AdvanceVertex()
-        mesh.Position(pTip) mesh.Color(255, 252, 248, 255) mesh.AdvanceVertex()
-
-        mesh.Position(pR)   mesh.Color(168, 158, 154, 255) mesh.AdvanceVertex()
-        mesh.Position(pL)   mesh.Color(168, 158, 154, 255) mesh.AdvanceVertex()
-        mesh.Position(pIn)  mesh.Color(156, 146, 142, 255) mesh.AdvanceVertex()
+    -- 8 little white tooth tips peeking over the shut lips
+    for i = 0, 7 do
+        local am = (i / 8) * math_pi * 2 + 0.2
+        mesh.Position(Vector(31.2, math_cos(am - 0.2) * 7.6, math_sin(am - 0.2) * 7.6)) mesh.Color(232, 228, 222, 255) mesh.AdvanceVertex()
+        mesh.Position(Vector(31.2, math_cos(am + 0.2) * 7.6, math_sin(am + 0.2) * 7.6)) mesh.Color(232, 228, 222, 255) mesh.AdvanceVertex()
+        mesh.Position(Vector(31.4, math_cos(am) * 3.2, math_sin(am) * 3.2))             mesh.Color(255, 252, 248, 255) mesh.AdvanceVertex()
     end
 
     mesh.End()
@@ -690,7 +651,6 @@ local function EnsureBabaMeshes()
     MESH_MOUTH_RING   = BuildBabaMouthRingMesh()
     MESH_MOUTH_CHEW   = BuildBabaChewMouthMesh()
     MESH_THROAT_DARK  = BuildBabaThroatFunnelMesh(false, 15.8)
-    MESH_THROAT_CHEW  = BuildBabaThroatFunnelMesh(false, 10.4)
     MESH_THROAT_FIRE  = BuildBabaThroatFunnelMesh(true, 15.8)
     MESH_CUT_STEM_CAP = BuildCutStemCapMesh()
 end
@@ -909,7 +869,7 @@ end
 
 -- Shared Fire Baba head renderer exported for `ent_zelda_firebaba_head` (100% identical art, ZERO ragdoll!)
 TBMG_FIREBABA_RENDER = TBMG_FIREBABA_RENDER or {}
-function TBMG_FIREBABA_RENDER.DrawHead(headPos, headAng, mode, chewPulse, ambLum, activeBumps, now, fireMode, extraScale)
+function TBMG_FIREBABA_RENDER.DrawHead(headPos, headAng, mode, chewPulse, ambLum, activeBumps, now, fireMode, extraScale, lenScale, wideScale)
     EnsureBabaMeshes()
     ambLum = ambLum or 0.92
     extraScale = extraScale or 1.0
@@ -928,9 +888,13 @@ function TBMG_FIREBABA_RENDER.DrawHead(headPos, headAng, mode, chewPulse, ambLum
     chewPulse = chewPulse or 0
     local isClosed = (mode == "closed")
     local isSpit   = (mode == "spit")
-    -- Intense Spirit Tracks chewing: heavy squash & stretch backward/forward while keeping mouth 100% welded!
+    -- Chewing: rubbery squash & stretch while the mouth stays shut
     local headSX, headSY, headSZ
-    if isClosed then
+    if isClosed and lenScale then
+        headSX = lenScale * extraScale
+        headSY = wideScale * extraScale
+        headSZ = wideScale * extraScale
+    elseif isClosed then
         headSX = (1.16 + chewPulse * 0.28) * extraScale
         headSY = (1.16 - chewPulse * 0.20) * extraScale
         headSZ = (1.16 - chewPulse * 0.20) * extraScale
@@ -955,8 +919,6 @@ function TBMG_FIREBABA_RENDER.DrawHead(headPos, headAng, mode, chewPulse, ambLum
     end
 
     if isClosed then
-        -- Clean medium-small open mouth + dark sealed throat funnel (NO stem bleed-through & NO ragdoll!)
-        DrawBabaIMesh(MESH_THROAT_CHEW, headPos, headAng, headSX, headSY, headSZ)
         DrawBabaIMesh(MESH_MOUTH_CHEW, headPos, headAng, headSX, headSY, headSZ)
     else
         if fireMode then
@@ -970,6 +932,34 @@ function TBMG_FIREBABA_RENDER.DrawHead(headPos, headAng, mode, chewPulse, ambLum
         end
         DrawBabaIMesh(MESH_MOUTH_RING, headPos, headAng, headSX, headSY, headSZ)
     end
+end
+
+-- One chew cycle: tall shut bud <-> wide flat saucer.
+-- { time, length, width, pitch (negative = mouth up), forward, height }
+local CHEW_PERIOD = 1.40
+local CHEW_KEYS = {
+    { 0.00, 1.38, 0.80, -78, 20, 112 },
+    { 0.27, 0.40, 1.52, -60, 30,  88 },
+    { 0.55, 1.08, 0.90, -68, 22, 100 },
+    { 0.78, 0.42, 1.50,   8, 38,  92 },
+    { 0.98, 0.72, 1.08,   6, 30,  90 },
+    { 1.17, 0.42, 1.50, -26, 34,  92 },
+    { 1.40, 1.38, 0.80, -78, 20, 112 },
+}
+local SPIT_WINDUP = 0.55
+
+local function ChewPose(t)
+    t = t % CHEW_PERIOD
+    for i = 2, #CHEW_KEYS do
+        local b = CHEW_KEYS[i]
+        if t <= b[1] then
+            local a = CHEW_KEYS[i - 1]
+            local k = (t - a[1]) / (b[1] - a[1])
+            k = k * k * (3 - 2 * k)
+            return Lerp(k, a[2], b[2]), Lerp(k, a[3], b[3]), Lerp(k, a[4], b[4]), Lerp(k, a[5], b[5]), Lerp(k, a[6], b[6])
+        end
+    end
+    return 1.38, 0.80, -78, 20, 112
 end
 
 function ENT:Draw(flags)
@@ -987,8 +977,9 @@ function ENT:Draw(flags)
     local fwdY     = math_sin(yawRad)
     local rightX   = -fwdY
     local rightY   =  fwdX
+    local windup   = (st == FSTATE_SPITOUT and elapsed < SPIT_WINDUP)
     local chomping = (st == FSTATE_CHOMPING)
-    local fireMode = (st == FSTATE_FIRE_CHARGE)
+    local fireMode = false
 
     -- Lighting update
     if now >= (self.NextLightCheck or 0) then
@@ -1064,6 +1055,8 @@ function ENT:Draw(flags)
     local headMode  = "normal"
     local chewPulse = 0
     local deathScale = 1.0
+    local lenScale, wideScale
+    local stemFollows = false  -- stalk runs straight into the back of the head
 
     if st == FSTATE_REGROW then
         local rf = math_Clamp(self:GetRegrowFrac() or (elapsed / 1.15), 0, 1)
@@ -1113,54 +1106,62 @@ function ENT:Draw(flags)
         headPitch = Lerp(t, 52.0, 74.0)
         headMode  = "blanket"
     elseif chomping then
-        -- INTENSE SPIRIT TRACKS CHEWING: lifts quickly from scoop, then SWINGS VIOLENTLY back & forth with ferocious chomp squash/stretch!
         local liftT = math_Clamp(elapsed / 0.32, 0, 1)
         liftT = liftT * (2.0 - liftT)
-        local chewPhase = now * 12.2
-        local swing     = math_sin(chewPhase)
-        chewPulse       = math_cos(chewPhase)
-        local fbShift   = swing * 34.0 * liftT
-        local sideShift = math_sin(chewPhase * 0.5) * 10.0 * liftT
+        local len, wide, pitch, fwdOff, height = ChewPose(elapsed)
         local shkX, shkY, shkZ = 0, 0, 0
         if now < (self:GetFlinchEnd() or 0) then
             shkX, shkY, shkZ = math.Rand(-4.5, 4.5), math.Rand(-4.5, 4.5), math.Rand(-3.5, 3.5)
         end
         local strike = self:GetStrikePos()
-        local upX = bx + fwdX * (24 + fbShift) + rightX * sideShift
-        local upY = by + fwdY * (24 + fbShift) + rightY * sideShift
-        local upZ = bz + 94 + math_abs(swing) * 14.0 - chewPulse * 8.0
-        hpx = Lerp(liftT, strike.x, upX) + shkX
-        hpy = Lerp(liftT, strike.y, upY) + shkY
-        hpz = Lerp(liftT, bz + 18,  upZ) + shkZ
-        b1x = bx - fwdX * Lerp(liftT, 8, 24 - fbShift * 0.55) + rightX * (sideShift * 0.35)
-        b1y = by - fwdY * Lerp(liftT, 8, 24 - fbShift * 0.55) + rightY * (sideShift * 0.35)
-        b1z = bz + Lerp(liftT, 34, 58 + swing * 8.0)
-        b2x = bx - fwdX * Lerp(liftT, 4, 18 - fbShift * 0.80) + rightX * (sideShift * 0.70)
-        b2y = by - fwdY * Lerp(liftT, 4, 18 - fbShift * 0.80) + rightY * (sideShift * 0.70)
-        b2z = bz + Lerp(liftT, 46, 102 + math_abs(swing) * 10.0)
-        headPitch = Lerp(liftT, 66.0, 6.0 + swing * 32.0)
-        headRoll  = math_sin(chewPhase * 0.5) * 14.0 * liftT
+        hpx = Lerp(liftT, strike.x, bx + fwdX * fwdOff) + shkX
+        hpy = Lerp(liftT, strike.y, by + fwdY * fwdOff) + shkY
+        hpz = Lerp(liftT, bz + 18, bz + height) + shkZ
+        lenScale, wideScale = Lerp(liftT, 1.0, len), Lerp(liftT, 1.3, wide)
+        headPitch = Lerp(liftT, 66.0, pitch)
+        headRoll  = math_sin(elapsed * math_pi * 2 / CHEW_PERIOD) * 7.0 * liftT
         headMode  = "closed"
-    elseif fireMode then
-        local ft  = math_Clamp(elapsed / 0.55, 0, 1)
-        local shk = ft * 2.4
-        hpx = bx + fwdX * Lerp(ft, 34, 22) + math.Rand(-shk, shk)
-        hpy = by + fwdY * Lerp(ft, 34, 22) + math.Rand(-shk, shk)
-        hpz = bz + Lerp(ft, 92, 100)
-        b1x, b1y, b1z = bx - fwdX * Lerp(ft, 14, 24), by - fwdY * Lerp(ft, 14, 24), bz + 60
-        b2x, b2y, b2z = bx - fwdX * Lerp(ft, 10, 20), by - fwdY * Lerp(ft, 10, 20), bz + 108
-        headPitch = Lerp(ft, 14.0, -4.0)
+        stemFollows = true
+    elseif st == FSTATE_FIRE_CHARGE then
+        -- rears back, snaps forward and spits, then settles
+        local fwdOff, height
+        if elapsed < 0.45 then
+            local k = math_Clamp(elapsed / 0.45, 0, 1)
+            k = k * k * (3 - 2 * k)
+            fwdOff, height, headPitch = Lerp(k, 34, 2), Lerp(k, 92, 108), Lerp(k, 14, -32)
+        elseif elapsed < 0.56 then
+            local k = (elapsed - 0.45) / 0.11
+            fwdOff, height, headPitch = Lerp(k, 2, 52), Lerp(k, 108, 96), Lerp(k, -32, 4)
+            fireMode = true
+        else
+            local k = math_Clamp((elapsed - 0.56) / 0.24, 0, 1)
+            local kick = math_sin(k * math_pi)
+            fwdOff, height, headPitch = Lerp(k, 52, 34) - kick * 14, Lerp(k, 96, 92) + kick * 6, Lerp(k, 4, 14) - kick * 16
+            fireMode = k < 0.5
+        end
+        hpx, hpy, hpz = bx + fwdX * fwdOff, by + fwdY * fwdOff, bz + height
+        stemFollows = true
     elseif st == FSTATE_SPITOUT then
-        -- SPIT OUT BACK TOWARD WHERE THE VICTIM WAS EATEN (forward-and-up launch thrust!)
-        local spT = math_Clamp(elapsed / 0.65, 0, 1)
-        local aimOut = (spT < 0.62) and 1.0 or (1.0 - (spT - 0.62) / 0.38)
-        hpx = bx + fwdX * Lerp(aimOut, 34, 62)
-        hpy = by + fwdY * Lerp(aimOut, 34, 62)
-        hpz = bz + Lerp(aimOut, 92, 100)
-        b1x, b1y, b1z = bx - fwdX * Lerp(aimOut, 14, 4), by - fwdY * Lerp(aimOut, 14, 4), bz + 64
-        b2x, b2y, b2z = bx - fwdX * Lerp(aimOut, 10, -20), by - fwdY * Lerp(aimOut, 10, -20), bz + 104
-        headPitch = Lerp(aimOut, 14.0, -28.0)
-        headMode  = (aimOut > 0.35) and "spit" or "normal"
+        -- swells flat and wide, squeezes up tall, pops the victim out the top
+        local fwdOff, height
+        if elapsed < 0.45 then
+            local k = math_Clamp(elapsed / 0.45, 0, 1)
+            k = k * k * (3 - 2 * k)
+            lenScale, wideScale = Lerp(k, 1.0, 0.46), Lerp(k, 1.1, 1.70)
+            fwdOff, height, headPitch = Lerp(k, 30, 26), Lerp(k, 94, 100), Lerp(k, -30, -66)
+            headMode = "closed"
+        elseif windup then
+            local k = (elapsed - 0.45) / (SPIT_WINDUP - 0.45)
+            lenScale, wideScale = Lerp(k, 0.46, 1.50), Lerp(k, 1.70, 0.74)
+            fwdOff, height, headPitch = Lerp(k, 26, 36), Lerp(k, 100, 114), Lerp(k, -66, -54)
+            headMode = "closed"
+        else
+            local k = math_Clamp((elapsed - SPIT_WINDUP) / 0.55, 0, 1)
+            fwdOff, height, headPitch = Lerp(k, 46, 34), Lerp(k, 112, 92), Lerp(k, -50, 14)
+            headMode = (k < 0.55) and "spit" or "normal"
+        end
+        hpx, hpy, hpz = bx + fwdX * fwdOff, by + fwdY * fwdOff, bz + height
+        stemFollows = true
     elseif st == FSTATE_DEAD then
         local t2 = math_Clamp(elapsed / 0.85, 0, 1)
         t2 = t2 * t2
@@ -1184,14 +1185,23 @@ function ENT:Draw(flags)
     TMP_ANG:SetUnpacked(0, yaw, 0)
     DrawBabaIMesh(MESH_BASE_MOUND, basePos, TMP_ANG, deathScale, deathScale, deathScale)
     if deathScale > 0.12 then
-        local stemBack = (headMode == "blanket") and 10.0 or ((headMode == "closed") and (24.0 * (1.16 + chewPulse * 0.28) * deathScale) or (24.5 * deathScale))
+        local stemBack = (headMode == "blanket") and 10.0 or ((headMode == "closed") and (24.0 * (lenScale or 1.16) * deathScale) or (24.5 * deathScale))
         local stemTopX = hpx - hFwd.x * stemBack - hUp.x * 2.0
         local stemTopY = hpy - hFwd.y * stemBack - hUp.y * 2.0
         local stemTopZ = hpz - hFwd.z * stemBack - hUp.z * 2.0
+        if stemFollows then
+            b1x, b1y, b1z = bx - fwdX * 16, by - fwdY * 16, bz + 56
+            b2x, b2y, b2z = stemTopX - hFwd.x * 22, stemTopY - hFwd.y * 22, stemTopZ - hFwd.z * 22
+        end
         DrawFireBabaStem(bx, by, bz + 5, b1x, b1y, b1z, b2x, b2y, b2z, stemTopX, stemTopY, stemTopZ, rightX, rightY)
 
         -- 3. HEAD RENDERER (Blanket-Flat Grab / Medium-Small Chew / Upward Sky Spit — ZERO Ragdoll!)
-        TBMG_FIREBABA_RENDER.DrawHead(self.LastHeadPos, headAng, headMode, chewPulse, ambLum, activeBumps, now, fireMode, deathScale)
+        TBMG_FIREBABA_RENDER.DrawHead(self.LastHeadPos, headAng, headMode, chewPulse, ambLum, activeBumps, now, fireMode, deathScale, lenScale, wideScale)
+    end
+
+    -- keep the trapped player's camera steady while the head squashes about
+    if chomping or windup then
+        self.LastHeadPos:SetUnpacked(bx + fwdX * 28, by + fwdY * 28, bz + 98)
     end
 end
 
@@ -1199,60 +1209,41 @@ function ENT:DrawTranslucent()
     local st = self:GetBabaState()
     if st == FSTATE_DEAD then return end
     local spray = self.EmberSpray
-    if st ~= FSTATE_SPITOUT and st ~= FSTATE_FIRE_CHARGE and #spray == 0 then
+    local now = CurTime()
+    local popped = st == FSTATE_SPITOUT and (now - (self:GetStateStart() or now)) >= SPIT_WINDUP
+    if not popped and #spray == 0 then
         self.WasSpitting = false
         return
     end
 
     local hp = self.LastHeadPos
     if not hp then return end
-    local now = CurTime()
     local yawRad = math.rad(self.LastAimYaw or 0)
     local fwdX, fwdY = math_cos(yawRad), math_sin(yawRad)
     local rightX, rightY = -fwdY, fwdX
 
-    if st == FSTATE_SPITOUT then
-        local burst = (not self.WasSpitting) and 28 or 3
-        self.WasSpitting = true
-        for _ = 1, burst do
-            if #spray >= 46 then break end
-            local fSpd = math.Rand(90, 240)
-            local rSpd = math.Rand(-160, 160)
+    if popped and not self.WasSpitting then
+        for _ = 1, 26 do
+            local fSpd = math.Rand(60, 260)
+            local rSpd = math.Rand(-110, 110)
             spray[#spray + 1] = {
-                px = hp.x + fwdX * 10 + rightX * math.Rand(-12, 12),
-                py = hp.y + fwdY * 10 + rightY * math.Rand(-12, 12),
-                pz = hp.z + 24 + math.Rand(-4, 10),
+                px = hp.x + fwdX * 14 + rightX * math.Rand(-10, 10),
+                py = hp.y + fwdY * 14 + rightY * math.Rand(-10, 10),
+                pz = hp.z + 12 + math.Rand(-4, 10),
                 vx = fwdX * fSpd + rightX * rSpd,
                 vy = fwdY * fSpd + rightY * rSpd,
-                vz = math.Rand(260, 480),
+                vz = math.Rand(120, 330),
                 born = now,
-                life = math.Rand(0.65, 1.25),
-                size = math.Rand(6.5, 14.0),
-                hot  = math.random() < 0.65,
+                life = math.Rand(0.55, 1.10),
+                size = math.Rand(5.0, 13.0),
+                light = math.random() < 0.35,
             }
         end
-    elseif st == FSTATE_FIRE_CHARGE then
-        self.WasSpitting = false
-        if #spray < 24 and math.random() < 0.55 then
-            spray[#spray + 1] = {
-                px = hp.x + fwdX * 28 + rightX * math.Rand(-10, 10),
-                py = hp.y + fwdY * 28 + rightY * math.Rand(-10, 10),
-                pz = hp.z + math.Rand(-8, 8),
-                vx = fwdX * math.Rand(30, 90) + rightX * math.Rand(-40, 40),
-                vy = fwdY * math.Rand(30, 90) + rightY * math.Rand(-40, 40),
-                vz = math.Rand(40, 110),
-                born = now,
-                life = math.Rand(0.30, 0.55),
-                size = math.Rand(5.0, 10.5),
-                hot  = true,
-            }
-        end
-    else
-        self.WasSpitting = false
     end
+    self.WasSpitting = popped
 
     if #spray == 0 then return end
-    render.SetMaterial(SlimeMat)
+    render.SetMaterial(BlobMat)
     for i = #spray, 1, -1 do
         local s = spray[i]
         local age = now - s.born
@@ -1260,13 +1251,13 @@ function ENT:DrawTranslucent()
             table.remove(spray, i)
         else
             TMP_VEC:SetUnpacked(s.px + s.vx * age, s.py + s.vy * age, s.pz + s.vz * age - 240 * age * age)
-            local alpha = math_Clamp((1 - age / s.life) * 235, 0, 235)
-            if s.hot then
-                TMP_COLOR.r, TMP_COLOR.g, TMP_COLOR.b, TMP_COLOR.a = 255, 145, 35, alpha
+            if s.light then
+                TMP_COLOR.r, TMP_COLOR.g, TMP_COLOR.b = 196, 255, 110
             else
-                TMP_COLOR.r, TMP_COLOR.g, TMP_COLOR.b, TMP_COLOR.a = 255, 100, 165, alpha
+                TMP_COLOR.r, TMP_COLOR.g, TMP_COLOR.b = 110, 214, 48
             end
-            render.DrawSprite(TMP_VEC, s.size, s.size * 1.25, TMP_COLOR)
+            TMP_COLOR.a = math_Clamp((1 - age / s.life) * 400, 0, 245)
+            render.DrawSprite(TMP_VEC, s.size, s.size, TMP_COLOR)
         end
     end
 end
