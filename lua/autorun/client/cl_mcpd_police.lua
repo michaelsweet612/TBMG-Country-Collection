@@ -763,7 +763,15 @@ end
 hook.Add("PostDrawOpaqueRenderables", "MCPD_DrawRankStripesAndHolsters", function(bDepth, bSkybox)
     if bSkybox then return end
 
-    local units = GetVisibleMCPD()
+    -- only officers you can actually see get their little extras (stripes, holsters, slung rifle)
+    local units, eye, look = {}, EyePos(), EyeAngles():Forward()
+    for _, ent in ipairs(GetVisibleMCPD()) do
+        if IsValid(ent) then
+            local to = ent:GetPos() - eye
+            local d2 = to:LengthSqr()
+            if d2 < 2500 * 2500 and (d2 < 250 * 250 or to:Dot(look) > 0) then units[#units + 1] = ent end
+        end
+    end
     if #units == 0 then return end
 
     EnsureGearModels()
@@ -2292,6 +2300,21 @@ local function DrawFloatingStarsOverEntity(ent, stars, isFlashing, now, eyeAng)
     cam.End3D2D()
 end
 
+-- who is wanted, looked up a few times a second (walking every entity each frame was a lag source)
+local wantedList, nextWantedScan = {}, 0
+local function WantedEntities(now)
+    if now >= nextWantedScan then
+        nextWantedScan = now + 0.25
+        wantedList = {}
+        for _, ent in ipairs(ents.GetAll()) do
+            if IsValid(ent) and not ent:IsPlayer() and ent:GetNWInt("MCPD_WantedStars", 0) > 0 then
+                wantedList[#wantedList + 1] = ent
+            end
+        end
+    end
+    return wantedList
+end
+
 hook.Add("PostDrawTranslucentRenderables", "MCPD_FloatingHeadStars", function(bDepth, bSkybox)
     if bSkybox then return end
 
@@ -2311,8 +2334,8 @@ hook.Add("PostDrawTranslucentRenderables", "MCPD_FloatingHeadStars", function(bD
         end
     end
 
-    for _, ent in ipairs(ents.GetAll()) do
-        if IsValid(ent) and not ent:IsPlayer() and not ent:IsDormant() then
+    for _, ent in ipairs(WantedEntities(now)) do
+        if IsValid(ent) and not ent:IsDormant() then
             local stars = ent:GetNWInt("MCPD_WantedStars", 0)
             if stars > 0 then
                 DrawFloatingStarsOverEntity(ent, stars, ent:GetNWBool("MCPD_WantedFlashing", false), now, eyeAng)

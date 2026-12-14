@@ -315,6 +315,7 @@ end
 function G.Watch(ent)
     if ent.TBMG_Gripping then return end
     ent.TBMG_Gripping = ent:AddCallback("BuildBonePositions", function(e)
+        if e:GetPos():DistToSqr(EyePos()) > 1500 * 1500 then return end     -- fingers can't be seen from there
         local wep = Rifle(e)
         if not wep then return end
         local bone = e:LookupBone("ValveBiped.Bip01_R_Hand")

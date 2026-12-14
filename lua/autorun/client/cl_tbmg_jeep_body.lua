@@ -146,8 +146,11 @@ function VB.Draw(ent, variant, opts)
     local burnt = own and ent:GetNWInt("TBMG_DamageStage", 0) >= 3
     if burnt then render.SetColorModulation(0.2, 0.18, 0.17) end
 
+    -- a long way off, the body with its built-in wheels is all anyone can make out
+    local far = own and ent:GetPos():DistToSqr(EyePos()) > 2800 * 2800
+
     -- Driver and steering wheel go first so the window glass tints them
-    if opts.hasDriver and not ent:GetNWBool("TBMG_PlayerDriven", false) then
+    if not far and opts.hasDriver and not ent:GetNWBool("TBMG_PlayerDriven", false) then
         local drv = EnsureDriver(ent, opts.driverModel)
         if IsValid(drv) then
             if ent.TBMG_Dress and not drv.TBMG_Dressed then
@@ -166,7 +169,7 @@ function VB.Draw(ent, variant, opts)
             drv:DrawModel()
         end
     end
-    if info.steer then
+    if info.steer and not far then
         local sw = Pooled(TBMG_VEHMODEL_STEER)
         if sw then
             local ang = ent:LocalToWorldAngles(Angle(0, baseYaw, -22))
@@ -191,13 +194,13 @@ function VB.Draw(ent, variant, opts)
     end
 
     -- The model has parked wheels built in (seen in shadows); hide them and draw turning ones
-    local wheelGroup = info.wheels and body:FindBodygroupByName("wheels") or -1
+    local wheelGroup = not far and info.wheels and body:FindBodygroupByName("wheels") or -1
     if wheelGroup >= 0 then body:SetBodygroup(wheelGroup, 1) end
     if not own then body:SetupBones() end
     body:DrawModel()
     if wheelGroup >= 0 then body:SetBodygroup(wheelGroup, 0) end
 
-    for _, wh in ipairs(info.wheels or {}) do
+    for _, wh in ipairs(not far and info.wheels or {}) do
         local m = Pooled(TBMG_VEHMODEL_WHEELS[wh.style])
         if m then
             local spin = math.deg((ent.TBMG_Dist or 0) / wh.r) % 360

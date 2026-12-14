@@ -459,7 +459,7 @@ local function NameTag(label)
 end
 
 --- Draws a set of gear on a person. getBone and fullBright are for the spawn-menu icons.
-function V.Wear(ent, styleKey, getBone, fullBright)
+function V.Wear(ent, styleKey, getBone, fullBright, noText)
     if not TBMG_VEST_FIT then return end
     local built = V.Build(styleKey, V.ShapeFor(ent:GetModel()))
     local st = built.style
@@ -491,7 +491,7 @@ function V.Wear(ent, styleKey, getBone, fullBright)
             cam.PopModelMatrix()
             render.SetColorModulation(1, 1, 1)
 
-            for _, t in ipairs(part.texts) do
+            for _, t in ipairs(noText and {} or part.texts) do
                 local tPos, tAng = LocalToWorld(t.pos, t.ang, pos, ang)
                 if t.nameTag then
                     local lines, wide = NameTag(ent:GetNWString("MCPD_NameTag", ""))
@@ -546,12 +546,16 @@ end)
 
 hook.Add("PostDrawOpaqueRenderables", "TBMG_Vests", function(_, sky)
     if sky then return end
-    local eye = EyePos()
+    local eye, look = EyePos(), EyeAngles():Forward()
     for _, w in ipairs(wearers) do
         local npc = w[1]
-        if IsValid(npc) and not npc:IsDormant() and not npc:GetNoDraw() and npc:GetNWBool("MCPD_Alive", true)
-           and npc:GetPos():DistToSqr(eye) < 9000000 then
-            V.Wear(npc, w[2])
+        if IsValid(npc) and not npc:IsDormant() and not npc:GetNoDraw() and npc:GetNWBool("MCPD_Alive", true) then
+            local to = npc:GetPos() - eye
+            local d2 = to:LengthSqr()
+            -- skip anyone behind the camera, and the lettering on anyone too far off to read it
+            if d2 < 9000000 and (d2 < 250 * 250 or to:Dot(look) > 0) then
+                V.Wear(npc, w[2], nil, nil, d2 > 1100 * 1100)
+            end
         end
     end
 end)
