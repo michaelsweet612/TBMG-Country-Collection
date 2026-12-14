@@ -265,6 +265,8 @@ hook.Add("EntityKeyValue", "TBMGCiv_TagKeyValue", function(ent, key, value)
         elseif value == "shop_normal" or value == "shop_computer" or value == "shop_detonate" then
             ent.IsPropShopDealer = true
             ent.IsTBMGCivilian = true
+        elseif string.sub(value, 1, 5) == "gang_" then
+            ent.TBMG_Gang = string.sub(value, 6)        -- sv_tbmg_gangs.lua looks after them
         elseif value == "gun_dealer" then
             ent.IsGunDealer = true
             ent.IsTBMGCivilian = true
@@ -519,6 +521,7 @@ hook.Add("PlayerSpawnedNPC", "TBMGCiv_PlayerSpawnedNPC", function(ply, ent)
         end
         return
     end
+    if ent.TBMG_Gang then return end                    -- gangs are not civilians
     if info then
         InitTBMGCivilian(ent, info.typeId, nil, info.name, info.key)
         if SHOPKEEPER_BUILDING_TYPES[info.typeId] then

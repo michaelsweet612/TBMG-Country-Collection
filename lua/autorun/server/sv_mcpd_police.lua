@@ -4276,7 +4276,7 @@ SetWantedLevel = function(ent, newStars, isFlashing, customCaption, skipOverwatc
     end
 
     -- When ANY Civilian, Criminal, or Sketchy Gun Dealer becomes wanted (2*+), immediately arm them so they SHOOT BACK at MCPD!
-    if newStars >= 2 and ent:IsNPC() and ent:GetClass() == "npc_citizen" and not ent.IsMCPDUnit and not ent.IsTBMGRPGGang then
+    if newStars >= 2 and ent:IsNPC() and ent:GetClass() == "npc_citizen" and not ent.IsMCPDUnit and not ent.IsTBMGRPGGang and ent.TBMG_Gang ~= "blue" then
         if ent.IsTBMGCriminal then
             ent:SetNWBool("TBMG_HoldingCrowbar", false)
         end

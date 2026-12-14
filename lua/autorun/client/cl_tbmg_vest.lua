@@ -8,6 +8,7 @@
       builder  orange safety vest and hard hat
       ems      lime EMS vest and red trauma backpack
       fire     fire helmet and breathing set (the coat and trousers are painted on the body)
+      gang     backward cap and neck bandana in the crew's colour
     Every shape comes from cl_tbmg_vest_fit.lua, measured off the real models.
 ===========================================================================--]]
 
@@ -62,6 +63,10 @@ V.STYLES = {
         ink = WHITE_INK,
     },
 }
+
+V.STYLES.gang_red   = { gang = { 188, 30, 34 } }
+V.STYLES.gang_green = { gang = { 36, 138, 58 } }
+V.STYLES.gang_blue  = { gang = { 36, 84, 186 } }
 
 -- heights (vest space): bottom hem, two reflective stripes, chest, collar
 local BANDS = {
@@ -233,6 +238,89 @@ local function HardHat(out, head, col)
 end
 
 -- a round tank standing upright, with domed ends
+-- a snapback worn back to front: the peak hangs over the neck, the strap and its gap sit on the forehead
+local function Cap(out, head, col)
+    local cx, rx, ry = head.cx, head.rx + 0.22, head.ry + 0.22
+    local base, rise = head.base + 0.25, head.top - head.base + 0.25
+    local cols, rows = 28, 8
+    local dark = { col[1] * 0.62, col[2] * 0.62, col[3] * 0.62 }
+    local function Edge(u) return base + cos(u) * 0.55 end                       -- pushed back: higher in front
+    local function Dome(i, j, c)
+        local v, u = (pi / 2) * i / rows, 2 * pi * j / cols
+        local x, y, z = cos(v) ^ 0.85 * cos(u), cos(v) ^ 0.85 * sin(u), sin(v) ^ 0.9
+        local foot = Edge(u)
+        return Vert({ cx + x * rx, y * ry, foot + z * (base + rise - foot) }, { Norm(x / rx, y / ry, z / rise) }, c or col)
+    end
+    for j = 0, cols - 1 do
+        local seam = (j % 5 == 0) and { col[1] * 0.86, col[2] * 0.86, col[3] * 0.86 } or col
+        for i = 0, rows - 1 do
+            local front = (j < 2 or j >= cols - 2) and i < 2                      -- the gap over the strap
+            if not front then Quad(out, Dome(i, j, seam), Dome(i, j + 1, seam), Dome(i + 1, j + 1, seam), Dome(i + 1, j, seam)) end
+        end
+    end
+    -- adjuster strap across the gap
+    local function Strip(j, z)
+        local u = 2 * pi * j / cols
+        return Vert({ cx + cos(u) * (rx + 0.06), sin(u) * (ry + 0.06), Edge(u) + z }, { cos(u), sin(u), 0 }, dark)
+    end
+    for j = -2, 1 do Quad(out, Strip(j, 0.05), Strip(j + 1, 0.05), Strip(j + 1, 0.55), Strip(j, 0.55)) end
+    -- the peak, round the back and dipping a little
+    local first, last = math.floor(cols * 0.33), math.ceil(cols * 0.67)
+    local function Peak(j, far, drop)
+        local u = 2 * pi * j / cols
+        local t = (j - first) / (last - first)
+        local reach = far and (0.2 + sin(pi * t) * 2.5) or -0.08
+        local z = Edge(u) + 0.08 - (far and reach * 0.22 or 0) - drop
+        return Vert({ cx + cos(u) * (rx + reach), sin(u) * (ry + reach * 0.45), z }, { 0, 0, drop > 0 and -1 or 1 }, drop > 0 and dark or col)
+    end
+    for j = first, last - 1 do
+        Quad(out, Peak(j, false, 0), Peak(j, true, 0), Peak(j + 1, true, 0), Peak(j + 1, false, 0))
+        Quad(out, Peak(j, false, 0.28), Peak(j + 1, false, 0.28), Peak(j + 1, true, 0.28), Peak(j, true, 0.28))
+        Quad(out, Peak(j, true, 0), Peak(j, true, 0.28), Peak(j + 1, true, 0.28), Peak(j + 1, true, 0))
+    end
+    Blob(out, { cx, 0, base + rise }, { 0.42, 0.42, 0.24 }, dark, 1, 6, 8)        -- the button on top
+end
+
+-- how far forward the citizens' jacket front is, measured off the models: one row per height,
+-- columns 0, 1.2, 2.4 and 3.6 units either side of the middle
+local CHEST = {
+    male   = { [9] = { 6.73, 6.91, 6.46, 5.96 }, [8] = { 7.31, 7.16, 6.83, 6.46 }, [7] = { 7.56, 7.46, 7.18, 6.82 },
+               [6] = { 7.84, 7.72, 7.50, 7.18 }, [5] = { 8.04, 7.92, 7.72, 7.39 }, [4] = { 8.23, 8.10, 7.89, 7.53 } },
+    female = { [9] = { 4.60, 4.60, 3.70, 2.50 }, [8] = { 4.76, 4.76, 4.08, 3.16 }, [7] = { 5.07, 5.07, 4.70, 3.96 },
+               [6] = { 5.52, 5.45, 5.17, 4.78 }, [5] = { 5.90, 5.87, 5.64, 5.25 }, [4] = { 6.33, 6.31, 6.10, 5.69 } },
+}
+
+local function ChestX(chest, z, y)
+    z = math.Clamp(z, 4, 9)
+    local y0 = min(abs(y), 3.6) / 1.2
+    local c = min(floor(y0), 2)
+    local f, lo = y0 - c, min(floor(z), 8)
+    local a, b = chest[lo], chest[lo + 1]
+    local low  = a[c + 1] + (a[c + 2] - a[c + 1]) * f
+    local high = b[c + 1] + (b[c + 2] - b[c + 1]) * f
+    return low + (high - low) * (z - lo)
+end
+
+-- a kerchief round the neck, its point lying down the front of the jacket
+local function Bandana(out, chest, col)
+    local top, tip, half = 8.8, 4.4, 3.1
+    local dark = { col[1] * 0.78, col[2] * 0.78, col[3] * 0.78 }
+    local steps, across = 9, 8
+    local function P(i, j, lift, c)
+        local t = i / steps
+        local z = top + (tip - top) * t
+        local w = half * (1 - t) + 0.1
+        local y = -w + 2 * w * j / across
+        return Vert({ ChestX(chest, z, y) + (lift or 0.14), y, z }, { 1, 0, 0.2 }, c or ((j % 3 == 0) and dark or col))
+    end
+    for i = 0, steps - 1 do
+        for j = 0, across - 1 do Quad(out, P(i, j), P(i, j + 1), P(i + 1, j + 1), P(i + 1, j)) end
+    end
+    for j = 0, across - 1 do                                     -- the rolled top edge
+        Quad(out, P(0, j, 0.1, dark), P(0, j + 1, 0.1, dark), P(1, j + 1, 0.5, col), P(1, j, 0.5, col))
+    end
+end
+
 local function Tank(out, cx, z0, z1, r, col)
     local cols, levels = 18, {}
     for i = 0, 4 do levels[#levels + 1] = { z0 - cos(i / 4 * pi / 2) * r * 0.6, sin(i / 4 * pi / 2), -cos(i / 4 * pi / 2) } end
@@ -339,6 +427,19 @@ function V.Build(style, shape)
     local function Part(bone, frame, verts, texts, material, hideFor)
         parts[#parts + 1] = { mat = material, hideFor = hideFor, bone = "ValveBiped.Bip01_" .. bone, fwd = frame and Vector(frame.fwd[1], frame.fwd[2], frame.fwd[3]) or Vector(0, 1, 0),
                               up = frame and Vector(frame.up[1], frame.up[2], frame.up[3]) or Vector(1, 0, 0), mesh = Compile(verts), texts = texts or {} }
+    end
+
+    if st.gang then
+        local scarf = {}
+        Bandana(scarf, CHEST[string.find(shape, "female", 1, true) and "female" or "male"], st.gang)
+        Part("Spine2", nil, scarf)
+        if fit.head then
+            local cap = {}
+            Cap(cap, fit.head, st.gang)
+            Part("Head1", fit.head, cap)
+        end
+        cache[id] = { parts = parts, style = st }
+        return cache[id]
     end
 
     -- chest
@@ -526,6 +627,8 @@ local function OfficerStyle(npc)
 end
 
 local function CitizenStyle(npc)
+    local crew = npc:GetNWString("TBMG_Gang", "")
+    if crew ~= "" then return "gang_" .. crew end
     if npc:GetNWBool("TBMG_DOTWorker", false) then return "dot" end
     if npc:GetNWBool("TBMG_IsConstructionWorker", false) then return "builder" end
     if npc:GetNWBool("TBMG_IsEMSParamedic", false) then return "ems" end
