@@ -70,13 +70,31 @@ function SWEP:OwnerChanged() self:ApplyOwnerHoldType() end
 
 function SWEP:Deploy()
     self:ApplyOwnerHoldType()
+    if self.SetReloadStart then self:SetReloadStart(0) end
     return true
+end
+
+function SWEP:Holster()
+    if self.SetReloadStart then self:SetReloadStart(0) end     -- putting it away drops the reload
+    return true
+end
+
+function SWEP:SetupDataTables()
+    self:NetworkVar("Float", 0, "ReloadStart")            -- when this magazine swap began, 0 = not reloading
+end
+
+local RELOAD_TIME = 2.1                                   -- matches TBMG_SWATGRIP.RELOAD_TIME
+
+local function Reloading(self)
+    local start = self.GetReloadStart and self:GetReloadStart() or 0
+    return start > 0 and CurTime() - start < RELOAD_TIME
 end
 
 function SWEP:PrimaryAttack(npcShootPos, npcShootDir)
     local owner = self:GetOwner()
     if not IsValid(owner) then return end
     local isPly = owner:IsPlayer()
+    if isPly and Reloading(self) then return end
 
     if self:Clip1() <= 0 then
         if isPly then
@@ -120,11 +138,28 @@ end
 
 function SWEP:SecondaryAttack() end
 
+-- A magazine swap of our own: the borrowed shotgun model only knows how to push in shells, which left
+-- the gun tipped up afterwards. The gun stays level; the hands and magazine are moved by cl_tbmg_swat_grip.
 function SWEP:Reload()
-    if self:Clip1() >= self.Primary.ClipSize then return end
-    if self:DefaultReload(ACT_VM_RELOAD) then
-        self:EmitSound("weapons/smg1/smg1_reload.wav", 72, 90)
+    local owner = self:GetOwner()
+    if not IsValid(owner) or not owner:IsPlayer() then return end
+    if Reloading(self) or self:Clip1() >= self.Primary.ClipSize or owner:GetAmmoCount(self.Primary.Ammo) <= 0 then return end
+    self:SetReloadStart(CurTime())
+    self:SetNextPrimaryFire(CurTime() + RELOAD_TIME)
+    owner:SetAnimation(PLAYER_RELOAD)
+    self:EmitSound("weapons/smg1/smg1_reload.wav", 72, 90)
+end
+
+function SWEP:Think()
+    if (self.GetReloadStart and self:GetReloadStart() or 0) <= 0 or Reloading(self) then return end
+    local owner = self:GetOwner()
+    if not IsValid(owner) then return end
+    local take = math.min(self.Primary.ClipSize - self:Clip1(), owner:GetAmmoCount(self.Primary.Ammo))
+    if take > 0 then
+        self:SetClip1(self:Clip1() + take)
+        owner:RemoveAmmo(take, self.Primary.Ammo)
     end
+    self:SetReloadStart(0)
 end
 
 if CLIENT then
@@ -134,25 +169,26 @@ if CLIENT then
         ["$translucent"] = "1",
     })
 
-    local VM_GUN = Matrix({
-        { 0, 1, 0, 0 },
-        { 0, 0, 1, 0 },
-        { 1, 0, 0, 0 },
-        { 0, 0, 0, 1 },
-    })
-    local WM_HAND = Matrix()
-    WM_HAND:Translate(Vector(12.2, -1.35, -3.15))
-    WM_HAND:Rotate(Angle(-11, 2, 180))
-    WM_HAND:Scale(Vector(0.92, 0.92, 0.92))
+    local function DrawRifle(wep, matrix, mag)
+        TBMG_SWATGUN.Draw(TBMG_SWATGUN.Kick(wep, matrix), mag)
+    end
 
-    local function DrawRifle(wep, matrix)
-        local kick = math.max(0, 0.07 - (CurTime() - wep:GetNWFloat("TBMG_Kick", 0))) * 18
-        if kick > 0 then
-            local back = Matrix()
-            back:SetTranslation(Vector(-kick, 0, 0))
-            matrix = matrix * back
+    --- where the magazine is right now: nil = in the gun, false = out of sight, else how far it has moved
+    local function Magazine(wep)
+        local t = TBMG_SWATGRIP and TBMG_SWATGRIP.ReloadAge(wep)
+        if not t then return nil end
+        local _, at = TBMG_SWATGRIP.Reload(t)
+        return at or false
+    end
+
+    -- the gun slides up into view for the swap, without tipping
+    function SWEP:GetViewModelPosition(pos, ang)
+        local t = TBMG_SWATGRIP and TBMG_SWATGRIP.ReloadAge(self)
+        if t then
+            local _, _, lift = TBMG_SWATGRIP.Reload(t)
+            pos = pos - ang:Right() * lift[1] + ang:Up() * lift[2] + ang:Forward() * lift[3]
         end
-        TBMG_SWATGUN.Draw(matrix)
+        return pos, ang
     end
 
     local function RestoreRender()
@@ -163,6 +199,8 @@ if CLIENT then
 
     -- the stock shotgun still animates, it just isn't seen
     function SWEP:PreDrawViewModel()
+        local hands = LocalPlayer():GetHands()
+        if TBMG_SWATGRIP and IsValid(hands) then TBMG_SWATGRIP.WatchHands(hands) end
         render.SetBlend(0)
         render.MaterialOverride(InvisMat)
         render.OverrideDepthEnable(true, false)
@@ -176,16 +214,17 @@ if CLIENT then
         RestoreRender()
         local bone = IsValid(vm) and vm:LookupBone("ValveBiped.Gun")
         local mat = bone and vm:GetBoneMatrix(bone)
-        if mat then DrawRifle(self, mat * VM_GUN) end
+        if mat then DrawRifle(self, mat * TBMG_SWATGUN.ViewMatrix(), Magazine(self)) end
     end
 
     function SWEP:DrawWorldModel()
         local owner = self:GetOwner()
         if IsValid(owner) then
+            if TBMG_SWATGRIP then TBMG_SWATGRIP.Watch(owner) end      -- the support hand takes its grip
             local bone = owner:LookupBone("ValveBiped.Bip01_R_Hand")
             local mat = bone and owner:GetBoneMatrix(bone)
             if mat then
-                DrawRifle(self, mat * WM_HAND)
+                DrawRifle(self, mat * TBMG_SWATGUN.HandMatrix())
                 return
             end
         end

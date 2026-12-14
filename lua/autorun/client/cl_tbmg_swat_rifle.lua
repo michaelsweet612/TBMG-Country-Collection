@@ -1,7 +1,7 @@
 --[[===========================================================================
     MCPD SWAT Rifle model, built in code: a short AR carbine with a railed
-    handguard, curved magazine, holographic sight, laser box, weapon light and
-    collapsible stock. +X is the muzzle, +Z is up, +Y is the gun's left side.
+    handguard, curved magazine, holographic sight with flip magnifier, laser box,
+    weapon light, suppressor and collapsible stock. +X is the muzzle, +Z is up, +Y is the gun's left side.
     Used by weapon_mcpd_rifle (hands and world) and the rifle slung on SWAT backs.
 ===========================================================================--]]
 
@@ -23,6 +23,8 @@ local RED    = { 235, 45,  35, 0, glow = true }
 local WHITE  = { 225, 228, 232, 0, glow = true }
 local LENS   = { 185, 222, 255, 0, glow = true }
 local HOLO   = { 255, 60,  40, 0, glow = true }
+local LABEL  = { 232, 190, 40, 0, glow = true }
+local INK    = {  20, 18,  12, 0, glow = true }
 
 local sqrt, min, max, cos, sin, pi = math.sqrt, math.min, math.max, math.cos, math.sin, math.pi
 
@@ -202,19 +204,26 @@ local LETTERS = {
     C = { { 2, 4, 0, 4 }, { 0, 4, 0, 0 }, { 0, 0, 2, 0 } },
     P = { { 0, 0, 0, 4 }, { 0, 4, 2, 4 }, { 2, 4, 2, 2 }, { 2, 2, 0, 2 } },
     D = { { 0, 0, 0, 4 }, { 0, 4, 1.4, 4 }, { 1.4, 4, 2, 3 }, { 2, 3, 2, 1 }, { 2, 1, 1.4, 0 }, { 1.4, 0, 0, 0 } },
+    T = { { 0, 4, 2, 4 }, { 1, 4, 1, 0 } },
+    B = { { 0, 0, 0, 4 }, { 0, 4, 1.6, 4 }, { 1.6, 4, 1.6, 2 }, { 0, 2, 2, 2 }, { 2, 2, 2, 0 }, { 2, 0, 0, 0 } },
+    G = { { 2, 4, 0, 4 }, { 0, 4, 0, 0 }, { 0, 0, 2, 0 }, { 2, 0, 2, 2 }, { 2, 2, 1, 2 } },
+    O = { { 0, 0, 0, 4 }, { 0, 4, 2, 4 }, { 2, 4, 2, 0 }, { 2, 0, 0, 0 } },
+    F = { { 0, 0, 0, 4 }, { 0, 4, 2, 4 }, { 0, 2, 1.4, 2 } },
+    N = { { 0, 0, 0, 4 }, { 0, 4, 2, 0 }, { 2, 0, 2, 4 } },
 }
 
---- white lettering flat on the gun's left side, reading towards the stock
-local function Stencil(text, x, y, z, size)
+--- lettering flat on one side of the gun (side 1 = left, -1 = right), starting at x
+local function Stencil(text, x, y, z, size, side, col)
     local u = size / 4
+    side, col = side or 1, col or WHITE
     for i = 1, #text do
-        for _, l in ipairs(LETTERS[text:sub(i, i)]) do
-            local ax, az = x - (i - 1) * 3 * u - l[1] * u, z + l[2] * u
-            local bx, bz = x - (i - 1) * 3 * u - l[3] * u, z + l[4] * u
+        for _, l in ipairs(LETTERS[text:sub(i, i)] or {}) do
+            local ax, az = x - side * ((i - 1) * 3 * u + l[1] * u), z + l[2] * u
+            local bx, bz = x - side * ((i - 1) * 3 * u + l[3] * u), z + l[4] * u
             local dx, _, dz = Norm(bx - ax, 0, bz - az)
             local px, pz, ex, ez = -dz * u * 0.28, dx * u * 0.28, dx * u * 0.2, dz * u * 0.2
             Quad({ ax - ex + px, y, az - ez + pz }, { bx + ex + px, y, bz + ez + pz },
-                 { bx + ex - px, y, bz + ez - pz }, { ax - ex - px, y, az - ez - pz }, 0, 1, 0, WHITE)
+                 { bx + ex - px, y, bz + ez - pz }, { ax - ex - px, y, az - ez - pz }, 0, side, 0, col)
         end
     end
 end
@@ -239,7 +248,7 @@ local function Receivers()
             -3.25, -1.0, -2.3, 0.05 }, -0.92, 0.92, ANOD, 0.2)
     Prism({ -8.5, -3.15, -3.05, -3.0, -3.2, -3.75, -8.1, -3.75 }, -1.0, 1.0, ANOD, 0.14)      -- well lip
     Box(-16.0, -1.6, -0.98, 0.98, -0.06, 0.06, DARK, 0.02)                                     -- the seam
-    Stencil("MCPD", -3.9, 0.93, -2.55, 0.8)
+    Stencil("MCPD", -3.9, 0.93, -2.55, 0.8, 1)
     for _, p in ipairs({ { -15.1, -0.55 }, { -11.0, -0.55 }, { -3.9, -0.55 } }) do
         Cyl(2, -1.12, 1.12, p[1], p[2], 0.21, 0.21, 10, STEEL)                                 -- takedown pins
         Cyl(2, -1.14, 1.14, p[1], p[2], 0.09, 0.09, 8, DARK)
@@ -358,14 +367,14 @@ local function Front()
     Prism({ 1.9, -0.6, 7.3, -0.6, 6.9, -1.05, 5.4, -1.25, 3.4, -2.55, 2.5, -2.7, 2.15, -2.45 }, -0.62, 0.62, POLY, 0.24)
     for i = 0, 3 do Box(3.6 + i * 0.5, 3.82 + i * 0.5, -0.66, 0.66, -1.42 + i * 0.12, -1.0 + i * 0.12, RUBBER, 0.03) end
 
-    -- weapon light on the left
-    Box(5.9, 7.5, 1.15, 1.62, 0.22, 0.86, RAIL, 0.1)
-    Cyl(1, 4.9, 5.35, 1.95, 0.52, 0.50, 0.50, 12, DARK)
-    Cyl(1, 5.35, 8.5, 1.95, 0.52, 0.44, 0.44, 14, ANOD)
-    for _, x in ipairs({ 5.6, 5.95, 6.3 }) do Cyl(1, x, x + 0.18, 1.95, 0.52, 0.49, 0.49, 14, DARK) end
-    Cyl(1, 8.5, 9.0, 1.95, 0.52, 0.44, 0.64, 14, ANOD)
-    Cyl(1, 9.0, 9.9, 1.95, 0.52, 0.64, 0.64, 14, ANOD)
-    Cyl(1, 9.9, 9.94, 1.95, 0.52, 0.50, 0.50, 14, LENS)
+    -- weapon light on the right, clear of the support hand
+    Box(5.9, 7.5, -1.62, -1.15, 0.22, 0.86, RAIL, 0.1)
+    Cyl(1, 4.9, 5.35, -1.95, 0.52, 0.50, 0.50, 12, DARK)
+    Cyl(1, 5.35, 8.5, -1.95, 0.52, 0.44, 0.44, 14, ANOD)
+    for _, x in ipairs({ 5.6, 5.95, 6.3 }) do Cyl(1, x, x + 0.18, -1.95, 0.52, 0.49, 0.49, 14, DARK) end
+    Cyl(1, 8.5, 9.0, -1.95, 0.52, 0.44, 0.64, 14, ANOD)
+    Cyl(1, 9.0, 9.9, -1.95, 0.52, 0.64, 0.64, 14, ANOD)
+    Cyl(1, 9.9, 9.94, -1.95, 0.52, 0.50, 0.50, 14, LENS)
 
     -- laser box on top
     Box(3.4, 6.9, -0.80, 0.80, 2.24, 3.18, TAN, 0.22)
@@ -382,53 +391,146 @@ local function Front()
     Prism({ 7.6, 2.56, 8.95, 2.56, 8.7, 2.84, 7.9, 2.84 }, -0.34, 0.34, ANOD, 0.08)
 end
 
-local function Sights()
-    -- holographic sight
-    Box(-10.5, -6.0, -0.74, 0.74, 2.24, 2.78, ANOD, 0.12)
-    Cyl(2, 0.70, 1.00, -9.6, 2.50, 0.26, 0.26, 10, STEEL)
-    Cyl(2, 0.70, 1.00, -7.0, 2.50, 0.26, 0.26, 10, STEEL)
-    Prism({ -10.6, 2.74, -8.7, 2.74, -8.7, 3.08, -9.1, 3.30, -10.6, 3.18 }, -0.82, 0.82, POLY, 0.2)
-    for _, y in ipairs({ -0.48, 0.48 }) do Box(-10.68, -10.56, y - 0.16, y + 0.16, 2.86, 3.08, RUBBER, 0.02) end
-    for _, s in ipairs({ -1, 1 }) do
-        Prism({ -8.75, 2.74, -6.05, 2.74, -6.05, 4.35, -6.55, 4.72, -8.35, 4.72, -8.75, 4.2 },
-              min(s * 0.74, s * 0.98), max(s * 0.74, s * 0.98), ANOD, 0.09)
+--- a tunnel along the barrel: `outer` and `inner` are matching { y, z } outlines
+local function Hood(x0, x1, outer, inner, col)
+    for i = 1, #outer - 1 do
+        local a, b, c, d = outer[i], outer[i + 1], inner[i], inner[i + 1]
+        local _, ny, nz = Norm(0, b[2] - a[2], a[1] - b[1])
+        if ny * a[1] + nz * (a[2] - 4.1) < 0 then ny, nz = -ny, -nz end
+        Quad({ x0, a[1], a[2] }, { x0, b[1], b[2] }, { x1, b[1], b[2] }, { x1, a[1], a[2] }, 0, ny, nz, col)
+        Quad({ x0, c[1], c[2] }, { x0, d[1], d[2] }, { x1, d[1], d[2] }, { x1, c[1], c[2] }, 0, -ny * 0.6, -nz * 0.6, DARK)
+        Quad({ x0, a[1], a[2] }, { x0, b[1], b[2] }, { x0, d[1], d[2] }, { x0, c[1], c[2] }, -1, 0, 0, col)
+        Quad({ x1, a[1], a[2] }, { x1, b[1], b[2] }, { x1, d[1], d[2] }, { x1, c[1], c[2] }, 1, 0, 0, col)
     end
-    Box(-8.35, -6.5, -0.80, 0.80, 4.52, 4.78, ANOD, 0.08)
-    Box(-8.75, -6.05, -0.80, 0.80, 2.74, 2.98, ANOD, 0.05)
-    Box(-10.0, -9.2, -0.3, 0.3, 3.22, 3.34, RED, 0.03)
+end
+
+--- a cross-head screw facing back towards the shooter
+local function Screw(x, y, z)
+    Cyl(1, x - 0.07, x, y, z, 0.13, 0.13, 10, STEEL)
+    Box(x - 0.09, x - 0.07, y - 0.09, y + 0.09, z - 0.022, z + 0.022, BORE, 0.005)
+    Box(x - 0.09, x - 0.07, y - 0.022, y + 0.022, z - 0.09, z + 0.09, BORE, 0.005)
+end
+
+--- the holographic sight: rounded hood, buttons under the window, screws, battery box, labels
+local function Sights()
+    -- base clamped to the rail, with its row of screws and the quick-release lever
+    Prism({ -11.1, 2.24, -5.0, 2.24, -5.0, 2.62, -5.5, 2.86, -11.1, 2.86 }, -0.86, 0.86, ANOD, 0.12)
+    for _, side in ipairs({ -1, 1 }) do
+        for _, x in ipairs({ -10.3, -8.4, -6.5 }) do
+            Cyl(2, side * 0.84, side * 0.94, x, 2.48, 0.17, 0.17, 8, STEEL)
+            Cyl(2, side * 0.93, side * 0.96, x, 2.48, 0.07, 0.07, 6, BORE)
+        end
+    end
+    Prism({ -9.9, 2.3, -7.3, 2.3, -7.1, 2.62, -9.7, 2.7 }, 0.9, 1.1, STEEL, 0.06)
+
+    -- the control block at the back: two arrow buttons and the round cap between them
+    Prism({ -10.9, 2.82, -9.0, 2.82, -9.0, 3.42, -10.6, 3.42, -10.9, 3.2 }, -1.08, 1.08, POLY, 0.14)
+    for _, side in ipairs({ 1, -1 }) do
+        local y = side * 0.55
+        Box(-11.0, -10.86, y - 0.3, y + 0.3, 2.9, 3.22, RUBBER, 0.05)
+        local tip, root = side > 0 and 2.96 or 3.16, side > 0 and 3.14 or 2.98      -- down on the left, up on the right
+        Tri({ -11.012, y - 0.15, root }, { -11.012, y + 0.15, root }, { -11.012, y, tip }, -1, 0, 0, WHITE)
+        Screw(-10.9, side * 0.96, 2.95)
+        Screw(-10.6, side * 0.96, 3.3)
+    end
+    Cyl(1, -11.08, -10.86, 0, 3.06, 0.19, 0.19, 12, RUBBER)
+
+    -- the hood round the window
+    local outer = { { 1.1, 3.4 }, { 1.12, 4.5 }, { 1.02, 4.84 }, { 0.76, 5.04 }, { -0.76, 5.04 }, { -1.02, 4.84 }, { -1.12, 4.5 }, { -1.1, 3.4 } }
+    local inner = { { 0.84, 3.52 }, { 0.84, 4.46 }, { 0.78, 4.64 }, { 0.6, 4.74 }, { -0.6, 4.74 }, { -0.78, 4.64 }, { -0.84, 4.46 }, { -0.84, 3.52 } }
+    Hood(-10.2, -7.1, outer, inner, ANOD)
+    Box(-10.2, -7.1, -1.1, 1.1, 3.36, 3.54, ANOD, 0.04)
+    for _, side in ipairs({ -1, 1 }) do
+        for _, x in ipairs({ -9.7, -7.6 }) do Cyl(2, side * 1.08, side * 1.17, x, 3.72, 0.13, 0.13, 8, STEEL) end
+    end
+
+    -- battery box across the front, with its cap
+    Box(-7.2, -5.6, -0.96, 0.96, 2.82, 3.5, ANOD, 0.2)
+    Cyl(2, -1.02, 1.02, -5.75, 3.1, 0.58, 0.58, 16, ANOD)
+    Cyl(2, 1.02, 1.3, -5.75, 3.1, 0.5, 0.5, 16, STEEL)
+    Cyl(2, 1.3, 1.34, -5.75, 3.1, 0.3, 0.3, 10, DARK)
+
+    -- the maker's mark (our own brand), the laser warning label and OFF / ON
+    for _, side in ipairs({ -1, 1 }) do
+        local y = side * 1.135
+        local from = side > 0 and -7.5 or -9.9
+        Stencil("TBMG", from, y, 4.05, 0.38, side)
+        local x0 = side > 0 and -8.75 or -9.95
+        Box(x0, x0 + 1.3, y - 0.002, y + 0.002, 3.93, 3.97, WHITE, 0.0005)
+        Box(x0, x0 + 1.3, y - 0.002, y + 0.002, 4.53, 4.57, WHITE, 0.0005)
+    end
+    Box(-9.2, -7.5, -1.15, -1.09, 2.9, 3.36, LABEL, 0.01)
+    Tri({ -7.95, -1.16, 2.96 }, { -7.55, -1.16, 2.96 }, { -7.75, -1.16, 3.31 }, 0, -1, 0, INK)
+    Tri({ -7.86, -1.164, 3.01 }, { -7.64, -1.164, 3.01 }, { -7.75, -1.164, 3.2 }, 0, -1, 0, LABEL)
+    for i, w in ipairs({ 0.95, 0.75, 0.9 }) do Box(-9.1, -9.1 + w, -1.163, -1.158, 3.28 - i * 0.12, 3.33 - i * 0.12, INK, 0.0005) end
+    Stencil("OFF", -9.25, 1.085, 3.0, 0.26, 1)
+    Stencil("ON", -10.15, 1.085, 3.0, 0.26, 1)
+
+    -- 3x magnifier behind the sight, flipped out to the right so the window stays clear
+    Box(-13.3, -12.2, -0.66, 0.66, 2.24, 2.72, ANOD, 0.1)
+    Box(-13.05, -12.45, -1.05, -0.5, 2.5, 3.35, ANOD, 0.14)
+    Cyl(1, -13.5, -12.0, -0.9, 3.06, 0.2, 0.2, 10, STEEL)
+    Box(-13.0, -12.5, -1.5, -0.9, 3.0, 3.6, ANOD, 0.1)
+    local my, mz = -2.1, 3.7
+    Cyl(1, -13.1, -12.4, my, mz, 0.92, 0.92, 8, ANOD, pi / 8)
+    Cyl(1, -13.9, -13.1, my, mz, 0.98, 0.86, 16, ANOD)
+    Cyl(1, -14.25, -13.9, my, mz, 0.98, 0.98, 16, RUBBER)
+    Cyl(1, -14.27, -14.25, my, mz, 0.6, 0.6, 16, BORE)
+    Cyl(1, -12.4, -11.55, my, mz, 0.86, 0.94, 16, ANOD)
+    Cyl(1, -11.55, -11.45, my, mz, 0.94, 0.94, 16, DARK)
+    Cyl(1, -11.45, -11.43, my, mz, 0.66, 0.66, 16, BORE)
 
     -- folded rear sight
-    Box(-15.2, -13.5, -0.66, 0.66, 2.24, 2.56, ANOD, 0.08)
-    Prism({ -15.0, 2.56, -13.6, 2.56, -13.9, 2.86, -14.8, 2.86 }, -0.40, 0.40, ANOD, 0.08)
-    Cyl(2, 0.64, 0.84, -13.9, 2.40, 0.22, 0.22, 8, STEEL)
+    Box(-15.6, -14.4, -0.66, 0.66, 2.24, 2.56, ANOD, 0.08)
+    Prism({ -15.45, 2.56, -14.5, 2.56, -14.75, 2.86, -15.3, 2.86 }, -0.40, 0.40, ANOD, 0.08)
+    Cyl(2, 0.64, 0.84, -14.7, 2.40, 0.22, 0.22, 8, STEEL)
+end
+
+--- what SWAT hang on the front end besides the light and laser
+local function Extras()
+    -- suppressor over the flash hider
+    Cyl(1, 14.2, 14.8, 0, 0.52, 0.66, 0.84, 16, STEEL)
+    Cyl(1, 14.8, 21.2, 0, 0.52, 0.84, 0.84, 16, ANOD)
+    for _, x in ipairs({ 15.0, 15.28, 15.56, 20.5, 20.78 }) do Cyl(1, x, x + 0.14, 0, 0.52, 0.88, 0.88, 16, DARK) end
+    Cyl(1, 21.2, 21.55, 0, 0.52, 0.84, 0.72, 16, STEEL)
+    Cyl(1, 21.55, 21.57, 0, 0.52, 0.3, 0.3, 12, BORE)
+    -- pressure switch for the light, on the right of the handguard, and its cable
+    Box(2.6, 4.2, -1.52, -1.3, 0.3, 0.74, RUBBER, 0.07)
+    Box(4.15, 4.95, -1.48, -1.38, 0.47, 0.57, BORE, 0.02)
+    -- quick-detach sling swivel by the muzzle end
+    Cyl(2, -1.5, -1.3, 8.3, 0.05, 0.3, 0.3, 10, STEEL)
+    Prism({ 7.95, -0.15, 8.65, -0.15, 8.55, -0.95, 8.05, -0.95 }, -1.62, -1.46, STEEL, 0.05)
 end
 
 local function Reticle()
-    local x = -7.3
+    local x = -10.0
     local function Bit(y0, y1, z0, z1)
         Quad({ x, y0, z0 }, { x, y1, z0 }, { x, y1, z1 }, { x, y0, z1 }, -1, 0, 0, HOLO)
     end
-    Bit(-0.05, 0.05, 3.75, 3.85)                       -- dot
-    for i = 0, 19 do
-        local a, b = 2 * pi * i / 20, 2 * pi * (i + 1) / 20
-        Quad({ x, cos(a) * 0.36, 3.8 + sin(a) * 0.36 }, { x, cos(b) * 0.36, 3.8 + sin(b) * 0.36 },
-             { x, cos(b) * 0.43, 3.8 + sin(b) * 0.43 }, { x, cos(a) * 0.43, 3.8 + sin(a) * 0.43 }, -1, 0, 0, HOLO)
+    Bit(-0.055, 0.055, 4.07, 4.18)                     -- dot
+    for i = 0, 23 do
+        local a, b = 2 * pi * i / 24, 2 * pi * (i + 1) / 24
+        Quad({ x, cos(a) * 0.40, 4.125 + sin(a) * 0.40 }, { x, cos(b) * 0.40, 4.125 + sin(b) * 0.40 },
+             { x, cos(b) * 0.47, 4.125 + sin(b) * 0.47 }, { x, cos(a) * 0.47, 4.125 + sin(a) * 0.47 }, -1, 0, 0, HOLO)
     end
-    Bit(-0.025, 0.025, 4.23, 4.37) Bit(-0.025, 0.025, 3.23, 3.37)
-    Bit(-0.57, -0.43, 3.775, 3.825) Bit(0.43, 0.57, 3.775, 3.825)
+    Bit(-0.028, 0.028, 4.55, 4.68) Bit(-0.028, 0.028, 3.57, 3.70)
+    Bit(-0.62, -0.47, 4.10, 4.155) Bit(0.47, 0.62, 4.10, 4.155)
 end
 
---- Solid triangles, then the see-through ones (sight glass), as flat number lists
+--- Solid triangles, then the see-through ones (sight glass), as flat number lists.
+--- The third result is where the magazine starts in the solid list (it is drawn on its own).
 function TBMG_SWATGUN.Triangles()
     tris = {}
-    Receivers() Controls() Magazine() Stock() Front() Sights() Reticle()
+    Receivers() Controls() Stock() Front() Sights() Extras() Reticle()
+    local magFirst = #tris + 1
+    Magazine()
     local solid = tris
     tris = {}
-    Quad({ -7.25, -0.74, 2.98 }, { -7.25, 0.74, 2.98 }, { -7.25, 0.74, 4.52 }, { -7.25, -0.74, 4.52 }, -1, 0, 0,
+    Quad({ -9.95, -0.84, 3.54 }, { -9.95, 0.84, 3.54 }, { -9.95, 0.84, 4.72 }, { -9.95, -0.84, 4.72 }, -1, 0, 0,
          { 120, 170, 210, 0, glow = true })
     local glass = tris
     tris = nil
-    return solid, glass
+    return solid, glass, magFirst
 end
 
 -- ---------------------------------------------------------------- drawing
@@ -445,7 +547,31 @@ local GlassMat = CreateMaterial("tbmg_swat_rifle_glass_v2", "UnlitGeneric", {
     ["$nocull"]      = "1",
 })
 
-local solidMesh, glassMesh
+local solidMesh, magMesh, glassMesh
+
+-- where the rifle sits on the two hands that can carry it
+TBMG_SWATGUN.WM_SCALE = 0.92
+function TBMG_SWATGUN.HandMatrix()                     -- on the right hand bone, seen from outside
+    local m = Matrix()
+    m:Translate(Vector(12.2, -1.35, -3.15))
+    m:Rotate(Angle(-11, 2, 180))
+    m:Scale(Vector(0.92, 0.92, 0.92))
+    return m
+end
+function TBMG_SWATGUN.ViewMatrix()                     -- on the gun bone of the first-person model
+    return Matrix({ { 0, 1, 0, 0 }, { 0, 0, 1, 0 }, { 1, 0, 0, 0 }, { 0, 0, 0, 1 } })
+end
+
+--- the small jump back after a shot
+function TBMG_SWATGUN.Kick(wep, matrix)
+    local kick = math.max(0, 0.07 - (CurTime() - wep:GetNWFloat("TBMG_Kick", 0))) * 18
+    if kick > 0 then
+        local back = Matrix()
+        back:SetTranslation(Vector(-kick, 0, 0))
+        return matrix * back
+    end
+    return matrix
+end
 
 local function Upload(list, material, alpha)
     local m = Mesh(material)
@@ -461,11 +587,17 @@ local function Upload(list, material, alpha)
     return m
 end
 
---- Draw the rifle with its grip space placed by `matrix`
-function TBMG_SWATGUN.Draw(matrix)
+--- Draw the rifle with its grip space placed by `matrix`.
+--- mag: nil = magazine in place, false = none, or { x, y, z } it has moved by.
+function TBMG_SWATGUN.Draw(matrix, mag)
     if not solidMesh then
-        local solid, glass = TBMG_SWATGUN.Triangles()
-        solidMesh = Upload(solid, GunMat, 255)
+        local solid, glass, magFirst = TBMG_SWATGUN.Triangles()
+        local body, clip = {}, {}
+        for i = 1, #solid do
+            if i < magFirst then body[#body + 1] = solid[i] else clip[#clip + 1] = solid[i] end
+        end
+        solidMesh = Upload(body, GunMat, 255)
+        magMesh = Upload(clip, GunMat, 255)
         glassMesh = Upload(glass, GlassMat, 34)
     end
     local light = render.GetLightColor(matrix:GetTranslation())
@@ -473,8 +605,17 @@ function TBMG_SWATGUN.Draw(matrix)
     cam.PushModelMatrix(matrix)
         render.SetMaterial(GunMat)
         solidMesh:Draw()
+        if mag == nil then magMesh:Draw() end
         render.SetMaterial(GlassMat)
         glassMesh:Draw()
     cam.PopModelMatrix()
+    if mag then
+        local moved = Matrix()
+        moved:SetTranslation(Vector(mag[1], mag[2], mag[3]))
+        cam.PushModelMatrix(matrix * moved)
+            render.SetMaterial(GunMat)
+            magMesh:Draw()
+        cam.PopModelMatrix()
+    end
     render.SetColorModulation(1, 1, 1)
 end

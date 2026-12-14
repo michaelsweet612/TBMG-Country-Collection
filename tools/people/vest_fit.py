@@ -156,6 +156,31 @@ def arm_fit(side):
     return dict(fwd=f, up=u, rings=tube(S, [-5.6, -4.4, -2.6, -0.8], 0.5))
 
 
+def limb_fit(bone, bones, heights, gap):
+    """Rings round part of an arm or leg, for pads and the holster (z runs back up toward the body)."""
+    m = hl2mdl.Model(hl2mdl.PEOPLE["police"])
+    f, u = frame(m, bone, up=(-1, 0, 0))
+    S = part(m, bone, bones, f, u)
+    return dict(fwd=f, up=u, rings=tube(S, heights, gap))
+
+
+# the SWAT kit: (name, bone it rides on, bones whose surface it wraps, heights along the limb, gap)
+LIMBS = [("thighR", "R_Thigh", ["R_Thigh"], [-12.5, -10, -7.5, -5, -3], 0.4)]
+for s in "LR":
+    LIMBS.append(("knee" + s, s + "_Calf", [s + "_Calf", s + "_Thigh"], [-3.4, -1.8, -0.2, 1.4], 0.45))
+    LIMBS.append(("elbow" + s, s + "_Forearm", [s + "_Forearm", s + "_UpperArm"], [-3.4, -1.8, -0.2, 1.4], 0.35))
+
+
+def jaw_fit():
+    """Rings round the lower head, so a chin strap lies on the face and not in the air."""
+    m = hl2mdl.Model(hl2mdl.PEOPLE["police"])
+    f, u = frame(m, "Head1")
+    S = part(m, "Head1", ["Head1"], f, u)
+    base = S[:, 2].max() - 3.9
+    heights = [h for h in (base - 5.0, base - 3.8, base - 2.6, base - 1.4, base - 0.2) if (np.abs(S[:, 2] - h) < 1.2).sum() > 40]
+    return dict(fwd=f, up=u, rings=tube(S, heights, 0.14))
+
+
 def hip_fit():
     """Where belt pouches go."""
     m = hl2mdl.Model(hl2mdl.PEOPLE["police"])
@@ -192,6 +217,19 @@ if __name__ == "__main__":
                 for h, cx, cy, rs in arm["rings"]:
                     out.append(f"            {{ z = {num(h)}, cx = {num(cx)}, cy = {num(cy)}, r = {vec(rs)} }},")
                 out.append("        } },")
+            for limb, bone, bones, heights, gap in LIMBS:
+                got = limb_fit(bone, bones, heights, gap)
+                out.append(f"        {limb} = {{ fwd = {vec(got['fwd'])}, up = {vec(got['up'])}, rings = {{")
+                for h, cx, cy, rs in got["rings"]:
+                    out.append(f"            {{ z = {num(h)}, cx = {num(cx)}, cy = {num(cy)}, r = {vec(rs)} }},")
+                out.append("        } },")
+            jaw = jaw_fit()
+            out.append(f"        jaw = {{ fwd = {vec(jaw['fwd'])}, up = {vec(jaw['up'])}, rings = {{")
+            for h, cx, cy, rs in jaw["rings"]:
+                out.append(f"            {{ z = {num(h)}, cx = {num(cx)}, cy = {num(cy)}, r = {vec(rs)} }},")
+            out.append("        } },")
+            hd = head_fit(keys)
+            out.append(f"        head = {{ fwd = {vec(hd['fwd'])}, up = {vec(hd['up'])}, " + ", ".join(f"{k} = {num(hd[k])}" for k in ("cx", "rx", "ry", "base", "top")) + " },")
         else:
             hd = head_fit(keys)
             out.append(f"        head = {{ fwd = {vec(hd['fwd'])}, up = {vec(hd['up'])}, " + ", ".join(f"{k} = {num(hd[k])}" for k in ("cx", "rx", "ry", "base", "top")) + " },")

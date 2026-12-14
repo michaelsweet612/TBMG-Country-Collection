@@ -652,6 +652,8 @@ end
 local function SetMCPDWeapon(npc, state, wepClass, playDrawAnim)
     if not IsValid(npc) or npc:Health() <= 0 or not state then return end
     if state.isSWAT and wepClass == "weapon_smg1" then wepClass = "weapon_mcpd_rifle" end
+    -- shot at during a stop: SWAT stay on the pistol until it's all over
+    if state.swatSidearm and wepClass == "weapon_mcpd_rifle" then wepClass = "weapon_mcpd_glock" end
     local cur = npc:GetActiveWeapon()
     if state.isParking or state.noGear or npc.MCPD_NoGear then
         if IsValid(cur) then cur:Remove() end
@@ -4865,8 +4867,9 @@ InitMCPDUnit = function(npc, rankNum, startArmed)
         npc:SetModelScale(1.18, 0)
         npc:SetColor(Color(44, 50, 64))
     elseif isSWAT then
-        -- Dark matte tactical navy-charcoal SWAT uniform!
-        npc:SetColor(Color(46, 54, 68))
+        -- Matte black SWAT uniform, nothing reflective!
+        npc:SetColor(Color(255, 255, 255))
+        TBMG_SWAT_Dress(npc)
     elseif isUndercover then
         -- Plainclothes civilian look (random male citizen variant if default) + pistol combat capabilities!
         npc:SetColor(Color(255, 255, 255))
@@ -6597,6 +6600,9 @@ local function UpdateSwatWeaponSwitching(now)
                         SetMCPDWeapon(npc, state, state.patrolStanceWep or "", false)
                     end
                 end
+            elseif state.swatSidearm then
+                state.swatSidearm = nil                       -- calm again: the rifle comes back out
+                SetMCPDWeapon(npc, state, state.info.patrolWep or "weapon_smg1", false)
             end
         end
     end

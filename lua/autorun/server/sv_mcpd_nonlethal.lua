@@ -242,8 +242,13 @@ local function UnlockOfficerFromNonLethal(npc, state, resumeLethalOnTarget, targ
         end
 
         if resumeLethalOnTarget and IsValid(target) then
+            -- SWAT caught holding the beanbag or taser when you open fire go straight to the pistol
+            local held = IsValid(curWep) and curWep:GetClass() or ""
+            if state.isSWAT and LethalOverride[target] and (held == "weapon_mcpd_beanbag" or held == "weapon_mcpd_taser") then
+                state.swatSidearm = true
+            end
             if MCPD_POLICE.SetMCPDWeapon then
-                MCPD_POLICE.SetMCPDWeapon(npc, state, state.info.combatWep or "weapon_mcpd_glock", false)
+                MCPD_POLICE.SetMCPDWeapon(npc, state, state.swatSidearm and "weapon_mcpd_glock" or state.info.combatWep or "weapon_mcpd_glock", false)
             end
             npc:AddEntityRelationship(target, D_HT, 99)
             npc:UpdateEnemyMemory(target, target:GetPos())
@@ -264,8 +269,8 @@ function MCPD_POLICE.ShouldUseNonLethalOn(ent)
     if TBMG_CUFFS and TBMG_CUFFS.IsCuffed and TBMG_CUFFS.IsCuffed(ent) then return true end
     if MCPD_POLICE.IsCivilWarActive and MCPD_POLICE.IsCivilWarActive() then return false end
     if MCPD_POLICE.IsApexTruceActive and MCPD_POLICE.IsApexTruceActive() then return false end
-    if IsSwatArrest(ent) then return true end      -- SWAT still arrest even after you've shot back
-    if LethalOverride[ent] then return false end
+    if LethalOverride[ent] then return false end    -- you shot back: the beanbags and tasers go away
+    if IsSwatArrest(ent) then return true end
 
     local stars = (MCPD_POLICE.GetEntityStars and MCPD_POLICE.GetEntityStars(ent)) or 0
     if ent:IsPlayer() then
@@ -653,6 +658,20 @@ end)
 -- MAIN NON-LETHAL STANDOFF, ESCALATION & ARREST CONTROLLER (0.20s TICK!)
 -- ============================================================================
 
+--- Weapon up at the shoulder while they're trying to stop someone, not hanging at the hip
+local function HoldWeaponUp(npc)
+    local wep = npc:GetActiveWeapon()
+    if not IsValid(wep) then return end
+    local cls = wep:GetClass()
+    local pistol = cls == "weapon_mcpd_taser" or cls == "weapon_mcpd_glock"
+    if npc:IsMoving() then
+        npc:SetMovementActivity(pistol and ACT_WALK_AIM_PISTOL or ACT_WALK_AIM_RIFLE)
+    else
+        npc:SetNPCState(NPC_STATE_COMBAT)
+        npc:SetActivity(pistol and ACT_IDLE_ANGRY_PISTOL or ACT_IDLE_ANGRY_SMG1)
+    end
+end
+
 local function PositionAndAimOfficer(npc, target, slotIdx, desiredRange, forceRushCuff, now)
     if not IsValid(npc) or npc:Health() <= 0 or not IsValid(target) then return false, 9999 end
 
@@ -709,6 +728,7 @@ local function PositionAndAimOfficer(npc, target, slotIdx, desiredRange, forceRu
 
     -- Lock crisp visual aim directly onto suspect's torso!
     if canSee or dist < 150 then
+        if not forceRushCuff then HoldWeaponUp(npc) end
         local toTarget = target:WorldSpaceCenter() - npc:EyePos()
         local ang = toTarget:Angle()
         npc:SetAngles(Angle(0, ang.y, 0))

@@ -557,14 +557,6 @@ local function DrawHumanoidCosmetics(npcMdl, origin, cosmeticType, extra)
         end
 
     elseif cosmeticType == "mcpd_swat" then
-        -- Helmet Suit Battery + Drop-Leg Pistol + Kevlar Plate Carrier + 3 Mag Pouches + Blue/White SWAT Trim!
-        local hPos, hAng = GetBoneTransform(npcMdl, "ValveBiped.Bip01_Head1")
-        if hPos then DrawBoneProp("models/items/battery.mdl", hPos, hAng, Vector(0.2, 5.4, 0), Angle(0, 90, 90), Vector(0.62, 0.62, 0.62), 1, 1, 1) end
-        local tPos, tAng = GetBoneTransform(npcMdl, "ValveBiped.Bip01_R_Thigh")
-        if tPos then
-            DrawBoneProp("models/weapons/w_pistol.mdl", tPos, tAng, Vector(4.8, 0.4, -6.2), Angle(8, 0, -90), Vector(0.95, 0.95, 0.95), 0.85, 0.88, 0.92)
-            DrawBoneCube(tPos, tAng, Vector(4.8, 0.5, -3.5), Angle(0, 0, 0), Vector(0.46, 0.32, 0.12), 0.09, 0.11, 0.15)
-        end
         if TBMG_VEST then TBMG_VEST.Wear(npcMdl, "swat", GetBoneTransform, true) end
 
     elseif cosmeticType == "mcpd_area_guard" then
@@ -1115,7 +1107,7 @@ local STUDIO_SPECS = {
     mcpd_swat = {
         kind = "humanoid",
         model = "models/police.mdl",
-        color = Color(46, 54, 68),
+        swatUniform = true,
         seqs = { "smg1angryidle1", "idle_smg1_relaxed", "batonidle1", "idle1" },
         weapon = { model = "models/weapons/w_smg1.mdl", pos = Vector(1, 0, 0), ang = Angle(0, 0, 0) },
         cosmetic = "mcpd_swat",
@@ -1749,6 +1741,7 @@ local function RenderEntitySpec3D(spec, origin)
         PickBestSequence(npc, spec.seqs)
         npc:InvalidateBoneCache()
         npc:SetupBones()
+        if spec.swatUniform and TBMG_SWAT_Dress then TBMG_SWAT_Dress(npc) end
 
         if spec.materialOverride then
             render.MaterialOverride(spec.materialOverride)

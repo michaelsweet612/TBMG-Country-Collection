@@ -3,7 +3,7 @@
     with the shading baked in, shoulder straps and white lettering.
       officer  black MCPD vest, yellow badge, random name tag or unit number
       parking  blue and yellow MCPD parking vest
-      swat     MCPD plate carrier, ammo pouches, shoulder and belt gear
+      swat     all-black tactical kit with MCPD sleeve patches (cl_tbmg_swat_gear.lua)
       dot      orange DOT vest
       builder  orange safety vest and hard hat
       ems      lime EMS vest and red trauma backpack
@@ -40,9 +40,9 @@ V.STYLES = {
         badge = BADGE, nameTag = true,
     },
     swat = {
-        body = { 34, 40, 52 }, trim = { 22, 26, 36 }, stripe = { 56, 66, 86 }, strap = { 30, 36, 48 }, thick = 0.45,
-        front = "SWAT", back = "SWAT", ink = WHITE_INK, frontScale = 0.085, backScale = 0.13,
-        pouches = true, shoulders = true, hips = true, blue = { 46, 144, 245 },
+        body = { 33, 34, 38 }, trim = { 23, 24, 27 }, stripe = { 33, 34, 38 }, strap = { 30, 31, 35 }, thick = 0.45, plain = true,
+        front = "SWAT", back = "SWAT", ink = Color(196, 199, 204), frontScale = 0.062, backScale = 0.13, frontZ = 3.9,
+        tactical = true,
     },
     dot = {
         body = { 236, 104, 14 }, trim = { 160, 66, 10 }, stripe = { 222, 240, 96 }, strap = { 222, 240, 96 },
@@ -80,7 +80,7 @@ local LKX, LKY, LKZ = Norm(0.55, 0.25, 0.78)
 local LFX, LFY, LFZ = Norm(-0.62, -0.40, 0.35)
 
 local function Vert(p, n, col)
-    local d1  = (n[1] * LKX + n[2] * LKY + n[3] * LKZ) * 0.5 + 0.5
+    local d1  = max(0, (n[1] * LKX + n[2] * LKY + n[3] * LKZ) * 0.5 + 0.5)   -- never below 0: ^1.2 would give NaN
     local d2  = max(0, n[1] * LFX + n[2] * LFY + n[3] * LFZ) * 0.20
     local rim = (1 - min(1, abs(n[1]))) ^ 2.2 * 0.12
     local mul = 0.62 + d1 ^ 1.2 * 0.45 + d2 + rim
@@ -139,9 +139,9 @@ local function Band(out, lo, hi, c0x, c0y, c1x, c1y, col)
 end
 
 -- a rounded box: e = 1 is an egg, smaller is boxier
-local function Blob(out, c, r, col, e)
+local function Blob(out, c, r, col, e, rows, cols)
     local function P(a, p) local v = abs(a) ^ p if a < 0 then return -v end return v end
-    local rows, cols = 10, 16
+    rows, cols = rows or 10, cols or 16
     local grid = {}
     for i = 0, rows do
         local v = -pi / 2 + pi * i / rows
@@ -309,29 +309,13 @@ local function FireHelmet(out, head, col, shield)
     return x + 0.12, z
 end
 
-local function ShoulderPad(out, arm, body, blue)
-    local rings = {}
-    for i, ring in ipairs(arm.rings) do
-        local pts, n = {}, #ring.r
-        for k = 1, n do
-            local a = (k - 1) / n * pi * 2
-            pts[k] = { ring.cx + cos(a) * ring.r[k], ring.cy + sin(a) * ring.r[k], ring.z }
-        end
-        rings[i] = { pts = pts, cx = ring.cx, cy = ring.cy }
-    end
-    for i = 1, #rings - 1 do
-        local a, b = rings[i], rings[i + 1]
-        Band(out, a.pts, b.pts, a.cx, a.cy, b.cx, b.cy, i == 1 and blue or body)
-    end
-end
-
 local function Compile(verts)
     local m = Mesh()
     mesh.Begin(m, MATERIAL_TRIANGLES, floor(#verts / 3))
     for _, v in ipairs(verts) do
         mesh.Position(Vector(v[1], v[2], v[3]))
         mesh.Normal(Vector(v[4], v[5], v[6]))
-        mesh.TexCoord(0, 0, 0)
+        mesh.TexCoord(0, v[10] or 0, v[11] or 0)
         mesh.Color(v[7], v[8], v[9], 255)
         mesh.AdvanceVertex()
     end
@@ -352,8 +336,8 @@ function V.Build(style, shape)
     local grow = st.thick or 0
     local parts = {}
 
-    local function Part(bone, frame, verts, texts)
-        parts[#parts + 1] = { bone = "ValveBiped.Bip01_" .. bone, fwd = frame and Vector(frame.fwd[1], frame.fwd[2], frame.fwd[3]) or Vector(0, 1, 0),
+    local function Part(bone, frame, verts, texts, material, hideFor)
+        parts[#parts + 1] = { mat = material, hideFor = hideFor, bone = "ValveBiped.Bip01_" .. bone, fwd = frame and Vector(frame.fwd[1], frame.fwd[2], frame.fwd[3]) or Vector(0, 1, 0),
                               up = frame and Vector(frame.up[1], frame.up[2], frame.up[3]) or Vector(1, 0, 0), mesh = Compile(verts), texts = texts or {} }
     end
 
@@ -390,20 +374,9 @@ function V.Build(style, shape)
     end
     if st.badge then Badge(verts, fit, grow, st.badge) end
 
-    if st.blue then
-        Tape(verts, fit, 0.6, 1.5, 3.6, 1, grow, st.blue)
-        Tape(verts, fit, -0.5, 0.4, 4.4, -1, grow, st.blue)
-    end
-    if st.pouches then
-        for _, y in ipairs({ -3.4, 0, 3.4 }) do
-            local x = SurfaceX(fit, -3.2, y, 1, grow) + 0.55
-            Blob(verts, { x, y, -3.3 }, { 0.85, 1.45, 2.1 }, { 26, 30, 42 }, 0.35)
-            Blob(verts, { x + 0.15, y, -1.5 }, { 0.95, 1.55, 0.55 }, { 58, 68, 88 }, 0.4)
-        end
-        local y = -fit.strapY * 0.85                                -- radio and aerial
-        local x = SurfaceX(fit, 5.4, y, 1, grow) + 0.6
-        Blob(verts, { x, y, 5.2 }, { 0.8, 1.0, 1.7 }, { 18, 20, 26 }, 0.35)
-        Blob(verts, { x, y - 0.5, 8.2 }, { 0.18, 0.18, 1.5 }, { 16, 16, 20 }, 0.6)
+    if st.tactical and TBMG_SWATGEAR then
+        TBMG_SWATGEAR.Build({ Vert = Vert, Quad = Quad, Blob = Blob, Tape = Tape, RingAt = RingAt, SurfaceX = SurfaceX, Norm = Norm },
+                            fit, grow, Part, verts)
     end
     if st.backpack then
         local back = SurfaceX(fit, 2, 0, -1, grow) + 0.6              -- snug against the vest
@@ -428,7 +401,7 @@ function V.Build(style, shape)
         return best + 0.25 * sign
     end
     if tankText then texts[#texts + 1] = { text = "MCFD", pos = Vector(tankText, 0, 2.4), ang = Angle(0, -90, 90), scale = 0.052 } end
-    if st.front then texts[#texts + 1] = { text = st.front, pos = Vector(Flat(1), 0, 2.8), ang = Angle(0, 90, 90), scale = st.frontScale } end
+    if st.front then texts[#texts + 1] = { text = st.front, pos = Vector(Flat(1), 0, st.frontZ or 2.8), ang = Angle(0, 90, 90), scale = st.frontScale } end
     if st.back then texts[#texts + 1] = { text = st.back, pos = Vector(Flat(-1), 0, 2.8), ang = Angle(0, -90, 90), scale = st.backScale } end
     if st.nameTag then
         local y = -fit.strapY * 0.8                                  -- the wearer's right
@@ -453,22 +426,6 @@ function V.Build(style, shape)
         local x, z = FireHelmet(hat, fit.head, st.helmet, st.shield)
         Part("Head1", fit.head, hat, { { unit = true, pos = Vector(x, 0, z + 0.2), ang = Angle(0, 90, 90), scale = 0.055 } })
     end
-    if st.shoulders and fit.armL then
-        for _, side in ipairs({ "L", "R" }) do
-            local pad = {}
-            ShoulderPad(pad, fit["arm" .. side], st.body, st.blue)
-            Part(side .. "_UpperArm", fit["arm" .. side], pad)
-        end
-    end
-    if st.hips and fit.hips then
-        local belt, hips = {}, fit.hips
-        for _, side in ipairs({ -1, 1 }) do
-            Blob(belt, { 0.6, side * (hips.side + 0.5), hips.z }, { 1.7, 0.95, 1.9 }, { 24, 28, 38 }, 0.35)
-            Blob(belt, { hips.back - 0.4, side * 2.6, hips.z }, { 0.95, 1.8, 1.8 }, { 24, 28, 38 }, 0.35)
-        end
-        Part("Pelvis", hips, belt)
-    end
-
     cache[id] = { parts = parts, style = st }
     return cache[id]
 end
@@ -507,9 +464,12 @@ function V.Wear(ent, styleKey, getBone, fullBright)
     local built = V.Build(styleKey, V.ShapeFor(ent:GetModel()))
     local st = built.style
     getBone = getBone or BoneOf
+    local held = ent.GetActiveWeapon and ent:GetActiveWeapon()
+    local heldClass = IsValid(held) and held:GetClass() or ""
+    local pistolOut = heldClass == "weapon_pistol" or heldClass == "weapon_mcpd_glock"
     for _, part in ipairs(built.parts) do
         local pos, boneAng = getBone(ent, part.bone)
-        if pos then
+        if pos and not (part.hideFor == "pistol" and pistolOut) then
             local fwd = LocalToWorld(part.fwd, angle_zero, vector_origin, boneAng)
             local up = LocalToWorld(part.up, angle_zero, vector_origin, boneAng)
             local ang = fwd:AngleEx(up)
@@ -517,7 +477,8 @@ function V.Wear(ent, styleKey, getBone, fullBright)
             local r, g, b = 1, 1, 1
             if not fullBright then
                 local light = render.GetLightColor(pos)
-                r, g, b = math.Clamp(0.55 + light.x * 0.6, 0.5, 1.1), math.Clamp(0.55 + light.y * 0.6, 0.5, 1.1), math.Clamp(0.56 + light.z * 0.6, 0.5, 1.1)
+                local base, floorAt = st.tactical and 0.36 or 0.55, st.tactical and 0.3 or 0.5     -- black kit goes dark at night
+                r, g, b = math.Clamp(base + light.x * 0.6, floorAt, 1.1), math.Clamp(base + light.y * 0.6, floorAt, 1.1), math.Clamp(base + 0.01 + light.z * 0.6, floorAt, 1.1)
             end
             render.MaterialOverride(nil)
             render.SetColorModulation(r, g, b)
@@ -525,7 +486,7 @@ function V.Wear(ent, styleKey, getBone, fullBright)
             mtx:Translate(pos)
             mtx:Rotate(ang)
             cam.PushModelMatrix(mtx)
-                render.SetMaterial(Mat)
+                render.SetMaterial(part.mat or Mat)
                 part.mesh:Draw()
             cam.PopModelMatrix()
             render.SetColorModulation(1, 1, 1)

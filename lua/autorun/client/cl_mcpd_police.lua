@@ -668,7 +668,6 @@ local StripeCube     = nil
 local HolsterSMG     = nil
 local HolsterPistol  = nil
 local HolsterManhack = nil
-local HolsterBattery = nil
 
 local function EnsureGearModels()
     if not IsValid(StripeCube) then
@@ -689,10 +688,6 @@ local function EnsureGearModels()
     if not IsValid(HolsterManhack) then
         HolsterManhack = ClientsideModel("models/manhack.mdl", RENDERGROUP_OPAQUE)
         if IsValid(HolsterManhack) then HolsterManhack:SetNoDraw(true) end
-    end
-    if not IsValid(HolsterBattery) then
-        HolsterBattery = ClientsideModel("models/items/battery.mdl", RENDERGROUP_OPAQUE)
-        if IsValid(HolsterBattery) then HolsterBattery:SetNoDraw(true) end
     end
 end
 
@@ -793,30 +788,14 @@ hook.Add("PostDrawOpaqueRenderables", "MCPD_DrawRankStripesAndHolsters", functio
                     end
                 end
             elseif ent:GetNWBool("MCPD_IsSWAT", false) then
-                -- SWAT: Physical HL2 Suit Battery mounted upright on the back of his helmet!
-                -- (`Head1` +X=up, +Y=back of head; `battery.mdl` +Z=tall, +X=glowing front face -> Angle(0, 90, 90)!)
-                local headBone = ent:LookupBone("ValveBiped.Bip01_Head1")
-                if headBone then
-                    local hm = ent:GetBoneMatrix(headBone)
-                    if hm and hm:GetTranslation():LengthSqr() > 1 then
-                        DrawModelOnBone(HolsterBattery, hm:GetTranslation(), hm:GetAngles(), Vector(0.2, 5.4, 0), Angle(0, 90, 90), Vector(0.62, 0.62, 0.62), 1, 1, 1)
-                    end
-                end
-                -- SWAT: Assault Rifle slung across back whenever pistol is drawn; Pistol holstered upright outside right thigh when rifle is drawn!
-                if activeCls == "weapon_pistol" then
+                -- SWAT: the rifle is slung across the back whenever something else is in their hands.
+                -- (Helmet, pads and leg holster are in cl_tbmg_swat_gear.lua.)
+                if activeCls ~= "weapon_mcpd_rifle" and activeCls ~= "weapon_smg1" then
                     local spine2 = ent:LookupBone("ValveBiped.Bip01_Spine2")
                     if spine2 then
                         local sm = ent:GetBoneMatrix(spine2)
                         if sm and sm:GetTranslation():LengthSqr() > 1 then
                             DrawSlungRifle(sm:GetTranslation(), sm:GetAngles())
-                        end
-                    end
-                else
-                    local rThigh = ent:LookupBone("ValveBiped.Bip01_R_Thigh")
-                    if rThigh then
-                        local tm = ent:GetBoneMatrix(rThigh)
-                        if tm and tm:GetTranslation():LengthSqr() > 1 then
-                            DrawModelOnBone(HolsterPistol, tm:GetTranslation(), tm:GetAngles(), Vector(4.8, 0.4, -6.2), Angle(8, 0, -90), Vector(0.95, 0.95, 0.95), 0.85, 0.88, 0.92)
                         end
                     end
                 end
@@ -876,15 +855,6 @@ hook.Add("PostDrawOpaqueRenderables", "MCPD_DrawRankStripesAndHolsters", functio
                                     DrawAccentPiece(aPos, aAng, Vector(0.6, 2.2, -3.6), Angle(0, 0, 0), Vector(0.24, 0.24, 0.24), 0.08, 0.22, (not flashRed) and 1.0 or 0.25)
                                 end
                             end
-                        end
-                    end
-                elseif ent:GetNWBool("MCPD_IsSWAT", false) then
-                    -- vest, pouches, shoulder and belt gear are drawn by cl_tbmg_vest.lua
-                    local rThigh = ent:LookupBone("ValveBiped.Bip01_R_Thigh")
-                    if rThigh then
-                        local tm = ent:GetBoneMatrix(rThigh)
-                        if tm and tm:GetTranslation():LengthSqr() > 1 then
-                            DrawAccentPiece(tm:GetTranslation(), tm:GetAngles(), Vector(4.8, 0.5, -3.5), Angle(0, 0, 0), Vector(0.46, 0.32, 0.12), 0.09, 0.11, 0.15)
                         end
                     end
                 elseif ent:GetNWBool("MCPD_IsUndercover", false) then
