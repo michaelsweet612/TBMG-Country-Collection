@@ -1974,7 +1974,7 @@ hook.Add("Think", "TBMGCiv_MainThink", function()
             --     (curves cleanly around walls like real life!), chat using HL2 citizen voice lines,
             --     buy 1 neat hot dog on the counter, & actually eat it cleanly!
             local doingErrand = false
-            local canDoErrands = (not isCivilWar) and (state.typeId == "regular" or state.typeId == "rich_civilian" or state.typeId == "sketchy_money" or state.typeId == "construction_worker")
+            local canDoErrands = (not isCivilWar) and (not npc.TBMG_OpenCarry) and (state.typeId == "regular" or state.typeId == "rich_civilian" or state.typeId == "sketchy_money" or state.typeId == "construction_worker")
             local cvHotdogErrand = GetConVar("tbmg_civ_hotdog_errands")
             if canDoErrands and (not cvHotdogErrand or cvHotdogErrand:GetBool()) then
                 local function GetOrCleanQueue(st)
@@ -2255,7 +2255,7 @@ hook.Add("Think", "TBMGCiv_MainThink", function()
                     end
                 end
             -- Casual wandering (skip if Construction Worker is actively working on a building, Criminal is sneaking, or running an errand!)
-            elseif not doingErrand and state.typeId ~= "construction_worker" and state.typeId ~= "criminal" and now >= (state.nextPatrol or 0) then
+            elseif not doingErrand and not npc.TBMG_OpenCarry and state.typeId ~= "construction_worker" and state.typeId ~= "criminal" and now >= (state.nextPatrol or 0) then
                 state.nextPatrol = now + math.Rand(7, 14)
                 local off = Vector(math.Rand(-180, 180), math.Rand(-180, 180), 0)
                 npc:SetLastPosition(state.homePos + off)

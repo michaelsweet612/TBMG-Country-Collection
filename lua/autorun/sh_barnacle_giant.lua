@@ -364,6 +364,7 @@ TBMG_SAVED_CONVARS = {
     tbmg_civ_report_creatures     = true,
     tbmg_civ_construction_build   = true,
     tbmg_civ_friendly_greetings   = true,
+    tbmg_civ_open_carry           = true,
     tbmg_sketchy_police_aggro     = true,
     tbmg_shops_free               = true,
     tbmg_c4_alerts_police         = true,

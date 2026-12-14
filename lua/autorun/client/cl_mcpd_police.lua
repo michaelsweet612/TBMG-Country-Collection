@@ -404,6 +404,7 @@ local function PopulateTBMGSettings(parentScroll)
     OwnerCheckBox(lifeDrop, "Civilians Report Hostile Creatures / Monsters", "tbmg_civ_report_creatures")
     OwnerCheckBox(lifeDrop, "Construction Workers Auto-Build Prop Structures", "tbmg_civ_construction_build")
     OwnerCheckBox(lifeDrop, "Friendly Civilian Greetings ('Hi!')", "tbmg_civ_friendly_greetings")
+    OwnerCheckBox(lifeDrop, "Civilians Sometimes Open Carry (Legal)", "tbmg_civ_open_carry")
     OwnerCheckBox(lifeDrop, "Police Flag Sketchy Gun & Shop Dealers on Sight", "tbmg_sketchy_police_aggro")
 
     OwnerCheckBox(civForm, "5% Random False Police Calls (Silly Accusations — Default OFF)", "tbmg_civ_random_call_cops")
