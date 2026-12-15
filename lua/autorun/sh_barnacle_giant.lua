@@ -467,11 +467,15 @@ if SERVER then
     end
 
     -- Gameplay guides, vehicle controls, escape instructions -> Chat ONLY (default OFF, NEVER Closed Captions!)
+    util.AddNetworkString("TBMG_Hint")
     function TBMG_SendGuide(ply, text)
         if not text or text == "" or not AllNotifsEnabled() then return end
         if not BARNACLE_GIANT.ShowGuides() then return end
         if IsValid(ply) and ply:IsPlayer() then
-            ply:ChatPrint(text)
+            -- shown as one of the game's own hints (the lightbulb in the corner), not in chat
+            net.Start("TBMG_Hint")
+            net.WriteString(text)
+            net.Send(ply)
         end
     end
 

@@ -1,6 +1,6 @@
 """Paint the dark blue MCPD patrol uniform onto the metrocop's own texture (same method as swat.py).
 
-Navy shirt, black trousers with a yellow stripe down each outer leg, black gloves and shoes, and the head left the original grey. The shoulder patch, rank chevrons and badge are drawn
+Navy shirt, black trousers with a thin yellow stripe down the thick part of each outer leg, black gloves and shoes, and the head left the original grey. The shoulder patch, rank chevrons and badge are drawn
 on top by cl_tbmg_vest.lua / cl_tbmg_swat_gear.lua.
 
 Run:  python officer.py
@@ -27,7 +27,7 @@ _paint = swat.paint
 YELLOW = np.array((238, 196, 40), float)
 TROUSER = np.array((20, 21, 25), float)
 SHOE = 5.4                                                              # how high the black shoe comes
-STRIPE = 1.0                                                           # width of the yellow stripe down each leg
+STRIPE = 0.55                                                           # width of the yellow stripe down each leg
 
 _model = hl2mdl.Model("models/police")
 _names = [n.replace("ValveBiped.", "") for n, _ in _model.bones]
@@ -56,7 +56,7 @@ def paint(kind, P, J, lum):
         outward = 1 if side == "L" else -1
         beyond = (x - outward * LEG_MID) * outward                      # how far out from the middle of the leg
         reach = np.interp(z, LEG_Z, LEG_HALF)
-        stripe = ((z >= SHOE + 0.4) & (z < 33.0) & (beyond > reach - STRIPE) & (np.abs(y - LEG_Y) < 2.0))
+        stripe = ((z >= 15.5) & (z < 33.0) & (beyond > reach - STRIPE) & (np.abs(y - LEG_Y) < 2.0))
         col[stripe] = YELLOW
     return col
 

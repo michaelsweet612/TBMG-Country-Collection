@@ -61,3 +61,14 @@ end)
 hook.Add("PlayerSpawn", "TBMG_Armor_Fresh", A.Clear)
 hook.Add("PlayerDeath", "TBMG_Armor_Fresh", A.Clear)
 hook.Add("PlayerDisconnected", "TBMG_Armor_Fresh", A.Clear)
+
+-- the HEV suit gives 200 armor (on spawn, and when you pick the suit up)
+local function SuitArmor(ply)
+    if not (IsValid(ply) and ply:Alive() and ply:IsSuitEquipped()) then return end
+    ply:SetMaxArmor(200)
+    ply:SetArmor(200)
+end
+hook.Add("PlayerSpawn", "TBMG_Suit200", function(ply) timer.Simple(0.2, function() SuitArmor(ply) end) end)
+hook.Add("PlayerCanPickupItem", "TBMG_Suit200", function(ply, item)
+    if IsValid(item) and item:GetClass() == "item_suit" then timer.Simple(0.2, function() SuitArmor(ply) end) end
+end)

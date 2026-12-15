@@ -110,7 +110,7 @@ local function InitTBMGCivilian(npc, typeId, gender, cleanName, npcKey)
     npc:SetNWString("NPCName", npc.NPCName)
     npc:SetNWBool("TBMG_OnBrickPhone", false)
 
-    local maxHP = isGang and 150 or (isSketchyDeal and 140 or (isShopDetonate and 130 or (isCriminal and 125 or ((isGunDealer or isPropShop) and 120 or (isBuilder and 115 or 100)))))
+    local maxHP = isGang and 150 or (isSketchyDeal and 140 or (isShopDetonate and 130 or (isCriminal and 125 or ((isGunDealer or isPropShop) and 120 or (isBuilder and 115 or 50)))))
     npc:SetMaxHealth(maxHP)
     npc:SetHealth(maxHP)
 
