@@ -27,7 +27,7 @@ end
 
 for _, class in ipairs({
     "ent_barnacle_hydra", "ent_barnacle_plant", "ent_barnacle_sand",
-    "ent_tbmg_angel", "ent_tbmg_carnivorous_plant", "ent_tbmg_civilian_gobbler", "ent_tbmg_furry_hostile",
+    "ent_tbmg_angel", "ent_tbmg_carnivorous_plant", "ent_tbmg_carnivorous_platform", "ent_tbmg_civilian_gobbler", "ent_tbmg_furry_hostile",
     "ent_tbmg_headcrab_smart", "ent_tbmg_suspicious_flower", "ent_tbmg_suspicious_plant", "ent_tbmg_venus_flytrap",
     "ent_zelda_ceiling_likelike", "ent_zelda_dekulike", "ent_zelda_firebaba", "ent_zelda_firebaba_head",
     "ent_zelda_likelike",

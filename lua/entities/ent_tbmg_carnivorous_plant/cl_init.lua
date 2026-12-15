@@ -214,7 +214,9 @@ local function Thorn(out, px, py, pz, dx, dy, dz, ex, ey, ez, len, rad)
     end
 end
 
-local function Teeth(out, s, c)
+--- `shake` (0..1) is the warning: the thorns round the mouth twitch and curl in before it shuts
+local function Teeth(out, s, c, shake)
+    local now = shake and CurTime() or 0
     for k = 0, SPIKES - 1 do
         -- the two lobes' thorns are staggered so they lace together
         local u = -1 + 2 * (k + (s > 0 and 0.30 or 0.70)) / SPIKES
@@ -227,7 +229,14 @@ local function Teeth(out, s, c)
         -- shut: across the seam to the other side, splayed along the pod's curve
         local sx, sy, sz = sin(phi) * 0.62, -s * 0.78, cos(phi) * 0.52
         local dx, dy, dz = lerp(c, ox, sx), lerp(c, oy, sy), lerp(c, oz, sz)
-        Thorn(out, x, y, z, dx, dy, dz, lerp(c, ox * 0.6, sx), lerp(c, oy * 0.6, sy), lerp(c, 0.95, sz - 0.34), len, 3.5)
+        local ex, ey, ez = lerp(c, ox * 0.6, sx), lerp(c, oy * 0.6, sy), lerp(c, 0.95, sz - 0.34)
+        if shake then
+            local quiver = sin(now * 38 + k * 2.6 + s) * shake
+            local curl = shake * (0.55 + 0.45 * sin(now * 17 + k * 1.3))
+            dx, dy, dz = dx + cos(phi) * quiver * 0.45, dy - s * curl * 0.45, dz + curl * 0.6
+            ex, ey, ez = ex - sin(phi) * curl * 0.7, ey - s * curl * 0.9 + quiver * 0.6, ez + quiver * 0.4
+        end
+        Thorn(out, x, y, z, dx, dy, dz, ex, ey, ez, len, 3.5)
     end
     for k = -1, 1 do                                                   -- the trigger hairs inside
         local x, y, z = LeafPoint(s, k * 0.4, 0.5 + (k == 0 and 0.1 or 0), c)
@@ -272,12 +281,12 @@ local function Base(out)
 end
 
 --- every triangle of the plant, `c` shut (0..1), with an optional punch bulge
-local function BuildPlant(c, bulge)
+local function BuildPlant(c, bulge, shake, bare)
     local out = {}
-    Base(out)
+    if not bare then Base(out) end
     for s = -1, 1, 2 do
         Leaf(out, s, c, bulge)
-        Teeth(out, s, c)
+        Teeth(out, s, c, shake)
     end
     Litter(out, c)
     return out
@@ -312,27 +321,28 @@ end
 
 -- the plant on a stalk wears the same two lobes as its head
 ENT.Mat, ENT.Emit = Mat, Emit
-function ENT.BuildLobes(c, bulge)
+function ENT.BuildLobes(c, bulge, shake)
     local out = {}
     for s = -1, 1, 2 do
         Leaf(out, s, c, bulge)
-        Teeth(out, s, c)
+        Teeth(out, s, c, shake)
     end
     return out
 end
 ENT.Flecks = Burst
 
-local CACHE = {}                     -- [0] lying open, [1] shut; shared by every plant
-local function Cached(c)
-    if not CACHE[c] then
-        local tris = BuildPlant(c)
+local CACHE = {}                     -- [0] lying open, [1] shut (+2 without soil); shared by every plant
+local function Cached(c, bare)
+    local key = c + (bare and 2 or 0)
+    if not CACHE[key] then
+        local tris = BuildPlant(c, nil, nil, bare)
         local m = Mesh()
         mesh.Begin(m, MATERIAL_TRIANGLES, #tris / 3)
         Emit(tris)
         mesh.End()
-        CACHE[c] = m
+        CACHE[key] = m
     end
-    return CACHE[c]
+    return CACHE[key]
 end
 
 function ENT:Initialize()
@@ -344,11 +354,7 @@ function ENT:Pose(now)
     local state = self:GetTrapState()
     local elapsed = now - self:GetStateStart()
     local c, jx, jy, sq, tall = 0, 0, 0, 1, 1
-    if state == WARN then                                   -- the warning tremble, stronger as it goes
-        local k = 0.6 + min(1, elapsed / 0.8)
-        jx, jy = sin(now * 71) * 1.7 * k, cos(now * 57) * 1.7 * k
-        sq = 1 + sin(now * 49) * 0.014 * k
-    elseif state == SNAP then
+    if state == SNAP then
         local t = min(1, elapsed / 0.2)
         c = t * t
     elseif state == HOLD then                               -- chewing
@@ -386,7 +392,8 @@ function ENT:Draw()
     local m = Matrix()
     m:Translate(pos + Vector(jx, jy, 0))
     m:Rotate(ang)
-    m:Scale(Vector(sq, sq, tall))
+    local size = self.DrawScale or 1
+    m:Scale(Vector(sq * size, sq * size, tall * size))
 
     local lc = render.GetLightColor(pos + Vector(0, 0, 24))
     local dead = state == DEAD and 0.45 or 1
@@ -395,13 +402,15 @@ function ENT:Draw()
                               math.Clamp(0.34 + lc.z * 1.15, 0.34, 1.2) * dead)
     render.SetMaterial(Mat)
     cam.PushModelMatrix(m)
-    if bulge or (c > 0 and c < 1) then
-        local tris = BuildPlant(c, bulge)
+    local shake
+    if state == WARN then shake = 0.45 + 0.55 * min(1, (now - self:GetStateStart()) / 0.6) end
+    if bulge or shake or (c > 0 and c < 1) then
+        local tris = BuildPlant(c, bulge, shake, self.NoSoil)
         mesh.Begin(MATERIAL_TRIANGLES, #tris / 3)
         Emit(tris)
         mesh.End()
     else
-        Cached(c >= 1 and 1 or 0):Draw()
+        Cached(c >= 1 and 1 or 0, self.NoSoil):Draw()
     end
     local since = now - self:GetStateStart()
     if (state == HOLD or state == EMPTY) and since < 1.3 then

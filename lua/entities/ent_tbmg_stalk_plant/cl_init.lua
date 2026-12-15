@@ -22,7 +22,6 @@ function ENT:Pose(now)
     local elapsed = now - self:GetStateStart()
     local c, down, jx = 0, 0, 0
     if state == WARN then
-        jx = sin(now * 63) * 1.8 * (0.6 + min(1, elapsed))
         down = 0.12 * ease(elapsed / 0.8)
     elseif state == SNAP then
         down = lerp(ease(elapsed / 0.14), 0.12, 1)
@@ -149,8 +148,10 @@ function ENT:Draw()
     h:Rotate(Angle(lerp(c, 48, 0) * (1 - down), 0, 0))
     h:Scale(Vector(HEAD, HEAD, HEAD))
     cam.PushModelMatrix(h)
-    if bulge or (c > 0 and c < 1) then
-        Draw(self, self.BuildLobes(c, bulge))
+    local shake
+    if state == WARN then shake = 0.45 + 0.55 * min(1, (now - self:GetStateStart()) / 0.6) end
+    if bulge or shake or (c > 0 and c < 1) then
+        Draw(self, self.BuildLobes(c, bulge, shake))
     else
         local key = c >= 1 and "shut" or "open"
         self.Lobes = self.Lobes or {}

@@ -9,6 +9,7 @@ local MOUTH_HOLDERS = {
     "ent_tbmg_venus_flytrap",
     "ent_tbmg_carnivorous_plant",
     "ent_tbmg_stalk_plant",
+    "ent_tbmg_carnivorous_platform",
     "ent_zelda_dekulike",
     "ent_zelda_firebaba",
     "ent_zelda_firebaba_head",

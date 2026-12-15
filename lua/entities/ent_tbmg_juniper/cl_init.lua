@@ -140,21 +140,22 @@ function PART.head(out)                  -- joint: top of the neck
     Ball(out, Vector(38, 0, 7.5), Vector(5, 4.8, 4.4), function(nx, ny, nz) return nz < -0.3 and CREAM or TEAL end, 12, 9)
     for _, s in ipairs({ -1, 1 }) do
         Ball(out, Vector(40.5, s * 2.6, 10), Vector(1.1, 1.1, 1), function() return DARK end, 6, 5)       -- nostril
-        Ball(out, Vector(16.5, s * 11, 13.5), Vector(5, 3.6, 4.8), function() return CLAW end, 14, 10)    -- big eye
-        Ball(out, Vector(19.6, s * 12.8, 13), Vector(2.1, 1.9, 3.2), function() return { 150, 70, 170 } end, 10, 7)
-        Ball(out, Vector(20.6, s * 13.6, 13), Vector(1.0, 1.0, 2.0), function() return { 30, 20, 34 } end, 8, 6)
-        Ball(out, Vector(21.4, s * 13.8, 15.2), Vector(0.9, 0.9, 0.9), function() return { 255, 255, 255 } end, 6, 4)
-        -- a soft coloured lid, a dark lash line and three long lashes sweeping up and back
-        Tube(out, { Vector(10.5, s * 10, 16.5), Vector(17, s * 13.8, 19.4), Vector(22.5, s * 11, 16.8) }, { 1.5, 2.3, 1.3 },
-            function() return LID end, 7)
-        Tube(out, { Vector(10, s * 10.6, 17), Vector(17, s * 15, 18.6), Vector(23, s * 11.6, 16) }, { 0.9, 1.1, 0.6 },
+        -- eyes set into the head, so neither one sticks out past her face
+        Ball(out, Vector(16.6, s * 8.9, 13.6), Vector(4.8, 3.0, 4.6), function() return CLAW end, 16, 12)
+        Ball(out, Vector(19.6, s * 10.4, 13.2), Vector(2.1, 1.7, 3.1), function() return { 150, 70, 170 } end, 10, 8)
+        Ball(out, Vector(20.6, s * 11.1, 13.2), Vector(1.0, 0.9, 1.9), function() return { 30, 20, 34 } end, 8, 6)
+        Ball(out, Vector(21.2, s * 11.3, 15.2), Vector(0.8, 0.8, 0.8), function() return { 255, 255, 255 } end, 6, 4)
+        -- a soft coloured lid hugging the eye, a dark lash line and three lashes flicking up and back
+        Tube(out, { Vector(11.5, s * 9.4, 16.6), Vector(17, s * 11.2, 18.6), Vector(21.6, s * 9.4, 16.8) }, { 1.2, 1.9, 1.0 },
+            function() return LID end, 8)
+        Tube(out, { Vector(11, s * 10.4, 16.4), Vector(17, s * 12.6, 17.4), Vector(22.2, s * 10.4, 15.6) }, { 0.6, 0.8, 0.45 },
             function() return LASH end, 5)
-        for k, tip in ipairs({ { 3, 17.5, 23 }, { 6.5, 18, 25 }, { 11, 17.5, 25.5 } }) do
-            local from = Vector(9.5 + k * 2.4, s * (12 + k * 0.6), 18)
-            Tube(out, { from, (from + Vector(tip[1], s * tip[2], tip[3])) * 0.5 + Vector(0, s * 1, -0.6), Vector(tip[1], s * tip[2], tip[3]) },
-                { 0.9, 0.65, 0.1 }, function() return LASH end, 5)
+        for k, tip in ipairs({ { 6, 13.6, 20.6 }, { 9, 14.2, 21.8 }, { 12.5, 14, 22.2 } }) do
+            local from = Vector(10 + k * 2.3, s * (11.2 + k * 0.35), 16.9)
+            local to = Vector(tip[1], s * tip[2], tip[3])
+            Tube(out, { from, (from + to) * 0.5 + Vector(0, s * 0.5, -0.5), to }, { 0.7, 0.5, 0.1 }, function() return LASH end, 5)
         end
-        Ball(out, Vector(20, s * 10.2, 6.5), Vector(3.0, 1.0, 1.8), function() return ROSE end, 8, 6)     -- blush
+        Ball(out, Vector(20, s * 9.3, 6.8), Vector(3.0, 0.9, 1.8), function() return ROSE end, 8, 6)     -- blush
         -- slim horns swept straight back, and soft frills where ears would be
         Tube(out, { Vector(2, s * 7, 22), Vector(-12, s * 11, 30), Vector(-27, s * 14, 33), Vector(-40, s * 14, 31) },
             { 4.2, 3.4, 2.1, 0.3 }, function() return COPPER end, 8)

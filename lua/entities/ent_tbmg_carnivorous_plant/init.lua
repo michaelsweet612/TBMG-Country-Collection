@@ -318,13 +318,13 @@ function ENT:Think()
             self:Enter(WARN)
             self:EmitSound("npc/barnacle/barnacle_tongue_pull1.wav", 80, 68, 1.0, CHAN_AUTO)
             if BARNACLE_GIANT and BARNACLE_GIANT.EmitCaption then
-                BARNACLE_GIANT.EmitCaption(self, "[Leaves tremble underfoot]", 1.6, 700, "165,255,120", "carn_warn", 1)
+                BARNACLE_GIANT.EmitCaption(self, "[The thorns start rattling]", 1.6, 700, "165,255,120", "carn_warn", 1)
             end
         end
 
     elseif state == WARN then
-        if elapsed >= WARN_TIME then
-            if self:FindStepper(self.Trigger + 8) then
+        if elapsed >= (self.WarnTime or WARN_TIME) then
+            if self.AlwaysCloses or self:FindStepper(self.Trigger + 8) then
                 self:Enter(SNAP)
                 self:EmitSound("npc/barnacle/barnacle_crunch2.wav", 95, 82, 1.0, CHAN_WEAPON)
             else

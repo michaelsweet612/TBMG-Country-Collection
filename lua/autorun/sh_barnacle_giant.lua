@@ -842,6 +842,17 @@ list.Set("NPC", "tbmg_stalk_plant", {
     IconOverride = "entities/tbmg_stalk_plant.png",
 })
 
+list.Set("NPC", "tbmg_carnivorous_platform", {
+    Name         = "Carnivorous Platform",
+    Class        = "ent_tbmg_carnivorous_platform",
+    Category     = CONFIG.Category,
+    SubCategory  = "5. Wild Creatures & Anomalies",
+    NoDrop       = true,
+    Offset       = 56,          -- it hangs above where you point
+    Health       = 360,
+    IconOverride = "entities/tbmg_carnivorous_platform.png",
+})
+
 list.Set("NPC", "tbmg_juniper", {
     Name         = "Juniper the Dragon",
     Class        = "ent_tbmg_juniper",
@@ -937,6 +948,8 @@ if CLIENT then
     language.Add("tbmg_carnivorous_plant",     "Carnivorous Plant")
     language.Add("ent_tbmg_carnivorous_plant", "Carnivorous Plant")
     language.Add("tbmg_stalk_plant",           "Carnivorous Stalk")
+    language.Add("tbmg_carnivorous_platform",  "Carnivorous Platform")
+    language.Add("ent_tbmg_carnivorous_platform", "Carnivorous Platform")
     language.Add("ent_tbmg_stalk_plant",       "Carnivorous Stalk")
     language.Add("tbmg_juniper",               "Juniper the Dragon")
     language.Add("ent_tbmg_juniper",           "Juniper the Dragon")
