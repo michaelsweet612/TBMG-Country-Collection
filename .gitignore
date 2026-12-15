@@ -4,3 +4,9 @@ Desktop.ini
 .DS_Store
 *.bak
 *.tmp
+
+# local tooling
+.claude/
+*.log
+__pycache__/
+*.pyc
