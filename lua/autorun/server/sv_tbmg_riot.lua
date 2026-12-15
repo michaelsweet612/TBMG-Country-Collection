@@ -16,7 +16,8 @@ local ANGRY_RANGE, ANGRY_TIME = 750, 12       -- how far the line answers somebo
 
 local officers = {}                           -- npc -> state
 R.Officers = officers
-local handled = {}                            -- target -> when the line may act on them again
+local handled = {}                            -- target -> when the line may shoot them again
+local struck = {}                             -- target -> when it may swing at them again
 
 --- One officer at `pos`, facing `yaw`, with "beanbag" or "taser".
 function R.Spawn(pos, yaw, kit)
@@ -184,8 +185,8 @@ hook.Add("Think", "TBMG_Riot", function()
                 local turn = math.NormalizeAngle((foe:GetPos() - pos):Angle().y - state.yaw)
                 npc:SetAngles(Angle(0, state.yaw + math.Clamp(turn, -55, 55), 0))
                 if best <= BATON then
-                    if now >= state.nextBaton and now >= (handled[foe] or 0) then
-                        handled[foe] = now + 0.7
+                    if now >= state.nextBaton and now >= (struck[foe] or 0) then
+                        struck[foe] = now + 0.7
                         Shout(npc, state, "npc/metropolice/vo/movebackrightnow.wav", now)
                         Baton(npc, state, foe, now)
                     end
