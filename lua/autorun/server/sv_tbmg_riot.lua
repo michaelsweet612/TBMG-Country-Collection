@@ -111,6 +111,42 @@ local function Shoot(npc, state, foe, now)
     npc:RestartGesture(ACT_GESTURE_RANGE_ATTACK_SMG1)
 end
 
+--- somebody has gone for one of them: the whole line takes note
+local function Angered(who)
+    if not (IsValid(who) and (who:IsPlayer() or who:IsNPC())) or who.TBMG_Riot then return end
+    for _, other in pairs(officers) do other.angry[who] = CurTime() + ANGRY_TIME end
+end
+
+--- who last threw `ent`, if anybody did
+local function Thrower(ent)
+    if not IsValid(ent) then return nil end
+    if IsValid(ent.TBMG_Thrower) and CurTime() - (ent.TBMG_ThrownAt or 0) < 5 then return ent.TBMG_Thrower end
+    local who = ent.GetPhysicsAttacker and ent:GetPhysicsAttacker(5)
+    if IsValid(who) then return who end
+    return nil
+end
+
+local function Thrown(ply, ent)
+    if IsValid(ent) then ent.TBMG_Thrower, ent.TBMG_ThrownAt = ply, CurTime() end
+end
+hook.Add("PhysgunDrop", "TBMG_Riot_Thrown", Thrown)
+hook.Add("GravGunPunt", "TBMG_Riot_Thrown", Thrown)
+hook.Add("OnPlayerPhysicsDrop", "TBMG_Riot_Thrown", Thrown)
+
+--- anything flying at an officer, whether or not it manages to hurt
+local function Incoming(npc)
+    local at = npc:WorldSpaceCenter()
+    for _, ent in ipairs(ents.FindInSphere(at, 90)) do
+        if IsValid(ent) and ent ~= npc and not ent:IsPlayer() and not ent:IsNPC() and not ent:IsWeapon() then
+            local vel = ent:GetVelocity()
+            if vel:LengthSqr() > 200 * 200 and vel:Dot(at - ent:GetPos()) > 0 then
+                local who = Thrower(ent)
+                if who then Angered(who) end
+            end
+        end
+    end
+end
+
 local nextThink = 0
 hook.Add("Think", "TBMG_Riot", function()
     if not next(officers) then return end
@@ -124,6 +160,7 @@ hook.Add("Think", "TBMG_Riot", function()
         if not IsValid(npc) or npc:Health() <= 0 then
             officers[npc] = nil
         else
+            Incoming(npc)
             -- who is nearest: anybody walking up, or anybody who attacked the line
             local foe, best, angry = nil, WARN, false
             local pos = npc:GetPos()
@@ -172,8 +209,10 @@ hook.Add("EntityTakeDamage", "TBMG_Riot_Shield", function(target, dmg)
     if not state then return end
     local att = dmg:GetAttacker()
     if not IsValid(att) or att == target or att.TBMG_Riot then return end
-    if att:IsPlayer() or att:IsNPC() then                        -- the whole line takes note
-        for _, other in pairs(officers) do other.angry[att] = CurTime() + ANGRY_TIME end
+    if att:IsPlayer() or att:IsNPC() then
+        Angered(att)
+    else                                                        -- hit by a thing: who threw it?
+        Angered(Thrower(dmg:GetInflictor()) or Thrower(att))
     end
     local to = att:GetPos() - target:GetPos()
     to.z = 0

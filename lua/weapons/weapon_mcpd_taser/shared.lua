@@ -78,7 +78,7 @@ local TASER_CLIP_SIZE     = 2
 local TASER_MAX_RANGE     = 420   -- ~25 ft real-life Axon X2 Smart Cartridge reach
 local TASER_TETHER_MAX    = 485   -- Max wire tether distance before wires snap free
 local TASER_SHOCK_DUR     = 5.0   -- Authentic real-life 5-second Axon NMI cycle!
-local TASER_MAX_RESHOCKS  = 3     -- Extra times player can re-shock while prongs stay attached
+local TASER_MAX_RESHOCKS  = 1     -- one more burst down the wires; it uses up the second of the two shots
 local TASER_RELOAD_DUR    = 2.95  -- Full Ready-or-Not two-handed right-turn cartridge swap duration
 local TASER_WARN_ARC_DUR  = 1.15  -- Warning spark display / drive-stun duration
 
@@ -507,6 +507,50 @@ if SERVER then
         ACTIVE_TASED[ent] = nil
     end)
 
+    --- pull every taser's prongs out of `ent`
+    local function PullProngs(ent)
+        for _, wep in ipairs(ents.FindByClass("weapon_mcpd_taser")) do
+            local pulled = false
+            for b = 1, 2 do
+                local bay = wep._Bays and wep._Bays[b]
+                if bay and bay.ent == ent then
+                    wep:DetachBay(b, true)
+                    pulled = true
+                end
+            end
+            if pulled then wep:SyncAllBaysToClients() end
+        end
+        EndEntityTase(ent)
+    end
+    hook.Add("PlayerDeath", "MCPD_Taser_PullOnDeath", PullProngs)
+    hook.Add("PlayerSilentDeath", "MCPD_Taser_PullOnDeath", PullProngs)
+    hook.Add("PlayerSpawn", "MCPD_Taser_PullOnSpawn", PullProngs)
+    hook.Add("OnNPCKilled", "MCPD_Taser_PullOnKill", PullProngs)
+
+    -- A taser only watches its own wires while it is the one in a player's hands, and an
+    -- officer's never does, so keep an eye on all of them from here.
+    timer.Create("MCPD_Taser_WireWatch", 0.25, 0, function()
+        local now = CurTime()
+        for _, wep in ipairs(ents.FindByClass("weapon_mcpd_taser")) do
+            local owner, changed = wep:GetOwner(), false
+            for b = 1, 2 do
+                local bay = wep._Bays and wep._Bays[b]
+                if bay and bay.attached then
+                    local ent = bay.ent
+                    local gone = not IsValid(owner) or not (IsValid(ent) or ent == game.GetWorld())
+                        or (IsValid(ent) and ((ent:IsPlayer() and not ent:Alive()) or (ent:IsNPC() and ent:Health() <= 0)))
+                        or (IsValid(owner) and owner:IsNPC() and now > (bay.shockEnd or 0) + 1.0)
+                        or (IsValid(owner) and IsValid(ent) and owner:GetPos():DistToSqr(ent:GetPos()) > TASER_TETHER_MAX * TASER_TETHER_MAX)
+                    if gone then
+                        wep:DetachBay(b, true)
+                        changed = true
+                    end
+                end
+            end
+            if changed then wep:SyncAllBaysToClients() end
+        end
+    end)
+
     hook.Add("PlayerDeath", "MCPD_Taser_DetachOnOfficerDeath", function(ply)
         if not IsValid(ply) then return end
         for _, wep in ipairs(ply:GetWeapons()) do
@@ -563,7 +607,7 @@ if SERVER then
                 bestReShocks = math.max(bestReShocks, bay.reShocksLeft or 0)
             end
         end
-        self:SetReShocksAvail(bestReShocks)
+        self:SetReShocksAvail(self:Clip1() > 0 and bestReShocks or 0)
 
         net.Start("MCPD_Taser_Prongs")
         net.WriteEntity(self)
@@ -641,7 +685,7 @@ if SERVER then
 
     function SWEP:ReEnergizeAttachedBays()
         local owner = self:GetOwner()
-        if not IsValid(owner) then return false end
+        if not IsValid(owner) or self:Clip1() <= 0 then return false end      -- both shots are gone: reload
         local now = CurTime()
         self._Bays = self._Bays or {}
 
@@ -676,6 +720,11 @@ if SERVER then
         end
 
         if zappedAny then
+            self:TakePrimaryAmmo(1)                                    -- the burst is the second shot
+            if self:Clip1() <= 0 then
+                if self:GetBay1State() == 0 then self:SetBay1State(2) end
+                if self:GetBay2State() == 0 then self:SetBay2State(2) end
+            end
             self:SetShockEndTime(now + TASER_SHOCK_DUR)
             self:EmitSound("weapons/stunstick/spark1.wav", 78, 132, 0.90, CHAN_WEAPON)
             self:BroadcastBurstFX(2, 1)
@@ -683,13 +732,8 @@ if SERVER then
             self:SetNextSecondaryFire(now + 0.65)
             self:SetNextPrimaryFire(now + 0.45)
 
-            local left = self:GetReShocksAvail()
             if owner:IsPlayer() then
-                if left > 0 then
-                    owner:PrintMessage(HUD_PRINTCENTER, "TASER ARC: Re-Energizing Prongs (" .. left .. " extra shock" .. (left == 1 and "" or "s") .. " left)")
-                else
-                    owner:PrintMessage(HUD_PRINTCENTER, "TASER ARC: Final Shock Cycle on Attached Prongs!")
-                end
+                owner:PrintMessage(HUD_PRINTCENTER, "TASER: Second burst! Press [R] to reload.")
             end
             return true
         end
@@ -849,13 +893,8 @@ if SERVER then
 
     function SWEP:NPCShoot_Primary(shootPos, shootDir)
         if CurTime() < self:GetNextPrimaryFire() then return end
-        if self:Clip1() > 0 then
-            self:FireCartridgeBay(shootDir)
-        elseif self:HasAttachedLivingTarget() then
-            self:ReEnergizeAttachedBays()
-        else
-            self:FireCartridgeBay(shootDir) -- Triggers clean NPC cartridge reload!
-        end
+        if self:Clip1() > 0 and self:HasAttachedLivingTarget() and self:ReEnergizeAttachedBays() then return end
+        self:FireCartridgeBay(shootDir) -- with both shots gone this is the NPC's reload
     end
 
     function SWEP:TriggerWarningArc()
@@ -883,7 +922,8 @@ if SERVER then
             filter = { owner, self },
             mask   = MASK_SHOT,
         })
-        if tr.Hit and IsValid(tr.Entity) and (tr.Entity:IsNPC() or tr.Entity:IsPlayer()) then
+        if self:Clip1() > 0 and tr.Hit and IsValid(tr.Entity) and (tr.Entity:IsNPC() or tr.Entity:IsPlayer()) then
+            self:TakePrimaryAmmo(1)
             ApplyNMIShock(tr.Entity, owner, self, 3.5)
             local ed = EffectData()
             ed:SetOrigin(tr.HitPos)
@@ -976,18 +1016,14 @@ function SWEP:PrimaryAttack()
 
     if SERVER then
         if self:Clip1() > 0 then
-            self:FireCartridgeBay()
+            -- wires in somebody: the second shot is another burst. Missed: aim and fire the other cartridge.
+            if not (self:HasAttachedLivingTarget() and self:ReEnergizeAttachedBays()) then self:FireCartridgeBay() end
         else
-            -- Both bays deployed: if yellow prongs are still attached, clicking LMB re-shocks them cleanly!
-            if self:HasAttachedLivingTarget() then
-                self:ReEnergizeAttachedBays()
-            else
-                self:EmitSound("weapons/pistol/pistol_empty.wav", 70, 118, 0.80, CHAN_WEAPON)
-                self:SetNextPrimaryFire(now + 0.30)
-                local owner = self:GetOwner()
-                if IsValid(owner) and owner:IsPlayer() and owner:GetAmmoCount(self.Primary.Ammo) > 0 then
-                    self:StartCustomCartridgeReload()
-                end
+            self:EmitSound("weapons/pistol/pistol_empty.wav", 70, 118, 0.80, CHAN_WEAPON)
+            self:SetNextPrimaryFire(now + 0.30)
+            local owner = self:GetOwner()
+            if IsValid(owner) and owner:IsPlayer() and owner:GetAmmoCount(self.Primary.Ammo) > 0 then
+                self:StartCustomCartridgeReload()
             end
         end
     end
@@ -2405,7 +2441,7 @@ if CLIENT then
             surface.SetDrawColor(105, 235, 255, 255)
             surface.DrawRect(rx - barW * 0.5, midY + math.Round(4 * sc), math.Round(barW * math.Clamp(shockRem / TASER_SHOCK_DUR, 0, 1)), barH)
         elseif (b1 == 1 or b2 == 1) and reShocks > 0 then
-            draw.SimpleText("RMB SHOCK x" .. reShocks, "MCPD_Taser_HUDFont", rx, midY, Color(115, 238, 255, 255), TEXT_ALIGN_CENTER, TEXT_ALIGN_CENTER)
+            draw.SimpleText("SHOCK AGAIN", "MCPD_Taser_HUDFont", rx, midY, Color(115, 238, 255, 255), TEXT_ALIGN_CENTER, TEXT_ALIGN_CENTER)
         elseif self:Clip1() <= 0 then
             draw.SimpleText("[R] RELOAD", "MCPD_Taser_HUDFont", rx, midY, Color(255, 110, 75, 245), TEXT_ALIGN_CENTER, TEXT_ALIGN_CENTER)
         else
