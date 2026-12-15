@@ -7,15 +7,3 @@ ENT.PrintName = "$50 Grenade"
 ENT.Author    = "TbMg's Country Collection"
 ENT.Spawnable = false
 
-local FRONT = { { "TBMG COMPANY PRODUCT", 0.9 }, { "$50 GRENADE", 1.5 }, { "THROW AND THEN RUN", 1.0 } }
-local BACK = {
-    "WARNING: we are not responsible for",
-    "anyone who gets injured with this",
-    "product. Because you automatically",
-    "agreed to the terms of service when",
-    "it explodes. Enjoy your product.",
-    "Before this one blows up, go to",
-    "tbmgcompany.com to buy a new one.",
-    "Only $536.",
-}
-ENT.LabelFront, ENT.LabelBack = FRONT, BACK

@@ -194,7 +194,30 @@ def taser():
     return a.done()
 
 
-ICONS = {"bite": bite, "digest": digest, "glock": glock, "rifle": rifle, "beanbag": beanbag, "taser": taser}
+def grenade50():
+    """a little person with a ring of the little grenades going off all around them"""
+    a = Art(256)
+    cx = 128
+    a.dot(cx, 36, 11)                                                    # head
+    a.box(cx - 13, 50, cx + 13, 92, r=5)                                 # body
+    a.line([(cx - 11, 56), (cx - 30, 80)], 7)                            # arms thrown up
+    a.line([(cx + 11, 56), (cx + 30, 80)], 7)
+    a.line([(cx - 6, 90), (cx - 12, 120)], 8)                            # legs
+    a.line([(cx + 6, 90), (cx + 12, 120)], 8)
+    spots = [(48, 40), (208, 40), (30, 92), (226, 92), (74, 112), (182, 112), (60, 66), (196, 66)]
+    for x, y in spots:
+        a.dot(x, y, 10)                                                  # a grenade
+        a.box(x - 3, y - 15, x + 3, y - 9)                               # its top
+        a.line([(x + 2, y - 15), (x + 9, y - 12)], 2.5)                  # lever
+        a.dot(x - 3, y - 3, 3, OFF)                                      # a glint
+        for k in range(8):                                               # the little explosion round it
+            ang = k * math.pi / 4 + 0.4
+            r0, r1 = 15, 21 if k % 2 else 25
+            a.line([(x + math.cos(ang) * r0, y + math.sin(ang) * r0), (x + math.cos(ang) * r1, y + math.sin(ang) * r1)], 3)
+    return a.done()
+
+
+ICONS = {"grenade50": grenade50, "bite": bite, "digest": digest, "glock": glock, "rifle": rifle, "beanbag": beanbag, "taser": taser}
 
 
 def main():

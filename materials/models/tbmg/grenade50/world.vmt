@@ -1,0 +1,6 @@
+"VertexLitGeneric"
+{
+	"$baseTexture" "models/tbmg/grenade50/world"
+	"$model" 1
+	"$selfillum" 1
+}

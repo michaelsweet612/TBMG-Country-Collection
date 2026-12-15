@@ -25,7 +25,25 @@ SWEP.Secondary.DefaultClip = -1
 SWEP.Secondary.Automatic   = false
 SWEP.Secondary.Ammo        = "none"
 
-function SWEP:Initialize() self:SetHoldType(self.HoldType) end
+SWEP.IconOverride = "entities/weapon_tbmg_grenade50.png"
+
+function SWEP:Initialize()
+    self:SetHoldType(self.HoldType)
+    self:SetMaterial("models/tbmg/grenade50/world")
+end
+
+-- the label is painted on the first-person grenade too
+function SWEP:PreDrawViewModel(vm)
+    if not self.ViewSub then
+        local mats = vm:GetMaterials()
+        for i, m in ipairs(mats) do
+            if string.find(m, "grenade body", 1, true) then self.ViewSub = i - 1 end
+        end
+    end
+    if self.ViewSub then vm:SetSubMaterial(self.ViewSub, "models/tbmg/grenade50/view") end
+end
+
+function SWEP:ViewModelDrawn(vm) if self.ViewSub then vm:SetSubMaterial(self.ViewSub, nil) end end
 
 function SWEP:Deploy()
     self:SendWeaponAnim(ACT_VM_DRAW)

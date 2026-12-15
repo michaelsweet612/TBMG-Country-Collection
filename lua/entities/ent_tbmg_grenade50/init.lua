@@ -9,6 +9,7 @@ function ENT:Initialize()
     self:PhysicsInit(SOLID_VPHYSICS)
     self:SetMoveType(MOVETYPE_VPHYSICS)
     self:SetSolid(SOLID_VPHYSICS)
+    self:SetMaterial("models/tbmg/grenade50/world")
     if self.Mini then self:SetModelScale(0.7, 0) end
     self:SetNWBool("Mini", self.Mini == true)
     local phys = self:GetPhysicsObject()
