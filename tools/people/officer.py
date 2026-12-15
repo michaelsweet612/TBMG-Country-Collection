@@ -24,6 +24,7 @@ _paint = swat.paint
 
 
 YELLOW = np.array((238, 196, 40), float)
+SHOE = 5.4                                                              # how high the black shoe comes
 
 
 def paint(kind, P, J, lum):
@@ -32,12 +33,17 @@ def paint(kind, P, J, lum):
         col *= lum[:, None] * np.array((1.0, 1.0, 1.03))
         return col
     col = _paint(kind, P, J, lum)
-    if kind in ("leg", "foot"):                                         # black boots with a yellow line along each side
+    if kind in ("leg", "foot"):
+        # navy trousers all the way down to the ankle, then low black shoes with a yellow line along each side
         side = "L" if P[:, 0].mean() > 0 else "R"
         thigh = J[f"Bip01_{side}_Thigh"]
         x, z = P[:, 0], P[:, 2]
+        cuff = (z >= SHOE) & (z < 14.6)
+        col[cuff] = NAVY * 0.8
+        col[z < SHOE] = swat.BOOT
+        col[z < 1.2] = swat.SOLE
         wide = np.abs(x - thigh[0])
-        col[(z < 12.5) & (z > 2.8) & (np.abs(z - 4.2) < 0.55) & (wide > 1.1)] = YELLOW
+        col[(z < SHOE - 0.6) & (z > 1.3) & (np.abs(z - 2.9) < 0.4) & (wide > 1.3)] = YELLOW
     return col
 
 

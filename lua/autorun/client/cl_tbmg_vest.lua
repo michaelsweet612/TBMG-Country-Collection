@@ -33,12 +33,12 @@ V.STYLES = {
     officer = {
         body = { 20, 21, 25 }, trim = { 40, 42, 50 }, stripe = { 20, 21, 25 }, strap = { 32, 34, 41 }, plain = true,
         front = "MCPD", back = "MCPD", ink = WHITE_INK, frontScale = 0.095, backScale = 0.12,
-        realBadge = true, nameTag = true, sleeve = 1,                      -- the MCPD patch and one chevron
+        badge = BADGE, nameTag = true, sleeve = 1,                         -- the yellow badge, the MCPD patch and one chevron
     },
     parking = {
         body = { 24, 46, 104 }, trim = { 40, 66, 132 }, stripe = { 232, 236, 60 }, strap = { 40, 66, 132 },
         front = "MCPD", back = "PARKING", ink = WHITE_INK, frontScale = 0.085, backScale = 0.085,
-        realBadge = true, nameTag = true, sleeve = 0,
+        badge = BADGE, nameTag = true, sleeve = 0,
     },
     swat = {
         body = { 33, 34, 38 }, trim = { 23, 24, 27 }, stripe = { 33, 34, 38 }, strap = { 30, 31, 35 }, thick = 0.45, plain = true,

@@ -357,17 +357,17 @@ function TBMG_SWATGEAR.Sleeves(k, fit, Part, chevrons)
             -- the rank: gold chevrons pointing up, one under another
             if chevrons and chevrons > 0 then
                 local gold = {}
-                local steps, wide = 8, 2.1 / radius
+                local steps, wide = 8, 1.7 / radius
                 for c = 1, chevrons do
-                    local base = -6.35 - (c - 1) * 1.12
+                    local base = -6.3 - (c - 1) * 0.62
                     local function C(i, lift)
                         local t = i / steps * 2 - 1
                         local a = mid + wide * t
-                        local z = base + 0.85 * (1 - math.abs(t)) + lift
+                        local z = base + 0.62 * (1 - math.abs(t)) + lift
                         local p = Round(arm, z, a, 0.14)
                         return Vert(p, { cos(a), sin(a), 0 }, GOLD)
                     end
-                    for i = 0, steps - 1 do Quad(gold, C(i, 0), C(i + 1, 0), C(i + 1, 0.5), C(i, 0.5)) end
+                    for i = 0, steps - 1 do Quad(gold, C(i, 0), C(i + 1, 0), C(i + 1, 0.36), C(i, 0.36)) end
                 end
                 Part(s .. "_UpperArm", arm, gold)
             end
