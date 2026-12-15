@@ -68,6 +68,8 @@ function SWEP:SetupDataTables()
     self:NetworkVar("Float", 1, "LastShotTime")
 end
 
+local HEAT_COOL = 1.8                                  -- spread lost per second after a shot
+
 function SWEP:GetCurrentMaxClip()
     return self:GetExtendedMag() and MAG_EXT_SIZE or MAG_STD_SIZE
 end
@@ -306,7 +308,14 @@ function SWEP:PrimaryAttack(npcShootPos, npcShootDir)
     local isAuto = self:GetFullAuto()
     self:SetNextPrimaryFire(now + (isPly and (isAuto and 0.088 or 0.13) or 0.19))
 
-    local spread = isPly and (isAuto and 0.032 or 0.014) or 0.048
+    -- A tap lands exactly on the crosshair; holding it down or hammering the trigger opens the spread up (the crosshair
+    -- opens with it). Nothing random is added to your view, so a shot never pulls off the sight.
+    local spread = 0.048
+    if isPly then
+        self.TBMG_Heat = math.max(0, (self.TBMG_Heat or 0) - (now - (self.TBMG_HeatAt or now)) * HEAT_COOL)
+        spread = (isAuto and 0.030 or 0.016) * math.min(1, self.TBMG_Heat)
+        self.TBMG_Heat, self.TBMG_HeatAt = math.min(1, self.TBMG_Heat + (isAuto and 0.30 or 0.34)), now
+    end
     local srcPos = npcShootPos or owner:GetShootPos()
     local aimDir = npcShootDir
     if not aimDir or aimDir:LengthSqr() < 0.01 then
@@ -339,9 +348,7 @@ function SWEP:PrimaryAttack(npcShootPos, npcShootDir)
     if isPly then
         self:SendWeaponAnim(ACT_VM_PRIMARYATTACK)
         owner:SetAnimation(PLAYER_ATTACK1)
-        local punchP = isAuto and math.Rand(-1.35, -0.85) or math.Rand(-1.05, -0.60)
-        local punchY = math.Rand(-0.35, 0.35)
-        owner:ViewPunch(Angle(punchP, punchY, 0))
+        owner:ViewPunch(Angle(isAuto and -1.1 or -0.8, 0, 0))
     end
     owner:MuzzleFlash()
 
@@ -1316,6 +1323,24 @@ if CLIENT then
     end)
 
     -- Classic Half-Life 2 styled icon cluster sitting cleanly right above the default HL2 bottom-right AMMO counter!
+    --- four ticks that open with the spread: the shot goes inside them
+    function SWEP:DoDrawCrosshair(x, y)
+        local heat = math.max(0, (self.TBMG_Heat or 0) - (CurTime() - (self.TBMG_HeatAt or 0)) * HEAT_COOL)
+        local sc = math.Clamp(ScrH() / 720, 0.8, 2.2)
+        local gap = math.Round((4 + heat * 15) * sc)
+        local len = math.Round(6 * sc)
+        for _, c in ipairs({ { Color(0, 0, 0, 150), 1 }, { Color(255, 255, 255, 235), 0 } }) do
+            surface.SetDrawColor(c[1])
+            local o = c[2]
+            surface.DrawRect(x - 1 - o, y - gap - len - o, 2 + o * 2, len + o * 2)
+            surface.DrawRect(x - 1 - o, y + gap - o, 2 + o * 2, len + o * 2)
+            surface.DrawRect(x - gap - len - o, y - 1 - o, len + o * 2, 2 + o * 2)
+            surface.DrawRect(x + gap - o, y - 1 - o, len + o * 2, 2 + o * 2)
+            surface.DrawRect(x - 1 - o, y - 1 - o, 2 + o * 2, 2 + o * 2)
+        end
+        return true
+    end
+
     function SWEP:DrawHUD()
         local sw, sh = ScrW(), ScrH()
         local sc = math.Clamp(sh / 480, 1.0, 2.5)
