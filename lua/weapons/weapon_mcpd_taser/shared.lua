@@ -55,7 +55,7 @@ end
 SWEP.PrintName       = "MCPD Taser Pro 7"
 SWEP.Author          = "TbMg's Country Collection"
 SWEP.Category        = "TbMg's Country Collection"
-SWEP.Instructions    = "[LMB] Fire Yellow Prongs (2 Shots) • [RMB] Re-Shock Attached Prongs / Warning Arc • [R] Swap Black Cartridge"
+SWEP.Instructions    = "[LMB] Fire Prongs (2 Shots, fire again on a hit to re-shock) • [RMB] Aim • [R] Swap Cartridge"
 SWEP.Purpose         = "MCPD Taser Pro 7 (TASER 7 CQ inspired) with 2x2 stacked black dual-bay cartridges, attached yellow prongs & wires, re-energize ARC switch, dual lasers, and custom cartridge reload."
 
 SWEP.Spawnable       = true
@@ -64,7 +64,7 @@ SWEP.AdminOnly       = false
 SWEP.Slot            = 1
 SWEP.SlotPos         = 3
 SWEP.DrawAmmo        = true
-SWEP.DrawCrosshair   = true
+SWEP.DrawCrosshair   = true            -- the engine then asks DoDrawCrosshair, which draws our own sight
 SWEP.AutoSwitchTo    = false
 SWEP.AutoSwitchFrom  = false
 
@@ -1026,28 +1026,8 @@ function SWEP:PrimaryAttack()
     end
 end
 
-function SWEP:SecondaryAttack()
-    local now = CurTime()
-    if now < self:GetReloadEndTime() then return end
-
-    if SERVER then
-        -- Real-life TASER X2 ARC Switch:
-        --   • If prongs are attached -> Re-energize attached prongs without firing Bay 2!
-        --   • If no prongs attached  -> Warning spark display / point-blank drive-stun!
-        if self:HasAnyAttachedBay() then
-            if not self:ReEnergizeAttachedBays() then
-                self:EmitSound("weapons/pistol/pistol_empty.wav", 68, 125, 0.72, CHAN_WEAPON)
-                self:SetNextSecondaryFire(now + 0.35)
-                local owner = self:GetOwner()
-                if IsValid(owner) and owner:IsPlayer() then
-                    owner:PrintMessage(HUD_PRINTCENTER, "TASER: Attached Prongs Exhausted — Press [R] to Reload Cartridge")
-                end
-            end
-        else
-            self:TriggerWarningArc()
-        end
-    end
-end
+--- [RMB] is the sight (held), drawn and zoomed on the client. Re-shocking is [LMB] on a hit.
+function SWEP:SecondaryAttack() end
 
 function SWEP:Reload()
     if SERVER then
@@ -1759,9 +1739,73 @@ if CLIENT then
     local WM_DROP_OFFSET = Matrix()
     WM_DROP_OFFSET:Translate(Vector(-1.10, 0.00, 0.80))
 
+    -- ------------------------------------------------------------ aiming ([RMB] held)
+    local AIM_TIME = 0.18
+    -- how far the pistol comes in toward the middle of the screen when aimed (view space: right, up, forward)
+    local AIM_SHIFT = { right = -2.3, up = 0.7, forward = 1.4 }
+    local AIM_ZOOM  = 0.82
+
+    local function AimOf(wep)
+        local now = RealTime()
+        local dt = math.min(now - (wep.TBMG_AimAt or now), 0.1)
+        wep.TBMG_AimAt = now
+        local owner = wep:GetOwner()
+        local want = IsValid(owner) and owner == LocalPlayer() and owner:KeyDown(IN_ATTACK2) and CurTime() >= wep:GetReloadEndTime()
+        wep.TBMG_Aim = math.Approach(wep.TBMG_Aim or 0, want and 1 or 0, dt / AIM_TIME)
+        local t = wep.TBMG_Aim
+        return t * t * (3 - 2 * t)
+    end
+
+    function SWEP:TranslateFOV(fov) return Lerp(AimOf(self), fov, fov * AIM_ZOOM) end
+    function SWEP:AdjustMouseSensitivity() return 1 - 0.35 * AimOf(self) end
+
+    local function Ring(x, y, r, segs)
+        local step = math.pi * 2 / segs
+        for i = 0, segs - 1 do
+            surface.DrawLine(x + math.cos(i * step) * r, y + math.sin(i * step) * r,
+                x + math.cos((i + 1) * step) * r, y + math.sin((i + 1) * step) * r)
+        end
+    end
+
+    --- a clean sight: four ticks and a dot; aimed, it tightens into a ring and turns green on a target in reach
+    function SWEP:DoDrawCrosshair(x, y)
+        local aim = AimOf(self)
+        local owner = self:GetOwner()
+        local sc = math.Clamp(ScrH() / 720, 0.8, 2.2)
+        local col = Color(255, 232, 80, 230)                        -- Taser yellow
+        if IsValid(owner) then
+            local tr = util.TraceLine({ start = owner:GetShootPos(), endpos = owner:GetShootPos() + owner:GetAimVector() * TASER_MAX_RANGE,
+                filter = owner, mask = MASK_SHOT })
+            local hit = tr.Entity
+            if IsValid(hit) and (hit:IsPlayer() or hit:IsNPC()) then col = Color(110, 255, 150, 240) end   -- in range
+        end
+        if self:Clip1() <= 0 or CurTime() < self:GetReloadEndTime() then col = Color(255, 110, 80, 230) end
+
+        local gap = math.Round((11 - 6 * aim) * sc)
+        local len = math.Round((8 - 3 * aim) * sc)
+        for _, c in ipairs({ { Color(0, 0, 0, 150), 1 }, { col, 0 } }) do
+            surface.SetDrawColor(c[1])
+            local o = c[2]
+            surface.DrawRect(x - 1 - o, y - gap - len - o, 2, len + o * 2)          -- up
+            surface.DrawRect(x - 1 - o, y + gap - o, 2, len + o * 2)                -- down
+            surface.DrawRect(x - gap - len - o, y - 1 - o, len + o * 2, 2)         -- left
+            surface.DrawRect(x + gap - o, y - 1 - o, len + o * 2, 2)                -- right
+            surface.DrawRect(x - 1 - o, y - 1 - o, 2 + o * 2, 2 + o * 2)            -- dot
+        end
+        if aim > 0.02 then
+            surface.SetDrawColor(col.r, col.g, col.b, math.floor(190 * aim))
+            Ring(x, y, math.Round((24 - 8 * aim) * sc), 40)
+        end
+        return true
+    end
+
     -- Natural lower-right stance + subtle nitrogen shot kick (NO camera-origin pitch fling during reload!)
     function SWEP:GetViewModelPosition(pos, ang)
         local now = CurTime()
+        local aim = AimOf(self)
+        if aim > 0 then
+            pos = pos + ang:Right() * (AIM_SHIFT.right * aim) + ang:Up() * (AIM_SHIFT.up * aim) + ang:Forward() * (AIM_SHIFT.forward * aim)
+        end
 
         -- Natural relaxed pistol/Taser viewmodel height (c_357's default magnum stance sits too high!)
         pos = pos

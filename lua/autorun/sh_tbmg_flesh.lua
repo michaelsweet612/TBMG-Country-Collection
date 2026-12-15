@@ -244,6 +244,8 @@ function F.Materials()
     end
     mats = {
         wall = Make("mucosa"),
+        ileum = Make("ileum"),
+        colon = Make("colon"),
         gloss = Make("gloss", { ["$additive"] = "1" }),
         acid = Make("acid", { ["$translucent"] = "1", ["$vertexalpha"] = "1" }),
         slime = Make("slime", { ["$translucent"] = "1", ["$vertexalpha"] = "1" }),
@@ -276,16 +278,18 @@ local function Build(tris, mat, shine)
     return made
 end
 
---- meshes for a triangle list: the lining and its shine
-function F.Bake(tris)
+--- meshes for a triangle list: the lining (of the named texture: mucosa, ileum, colon) and its shine
+function F.Bake(tris, name)
     local m = F.Materials()
-    return { wall = Build(tris, m.wall), gloss = Build(tris, m.gloss, true) }
+    return { wall = Build(tris, m[name or "wall"]), gloss = Build(tris, m.gloss, true), name = name or "wall" }
 end
 
 function F.Destroy(baked)
     if not baked then return end
-    for _, list_ in pairs(baked) do
-        for _, part in ipairs(list_) do part:Destroy() end
+    for key, list_ in pairs(baked) do
+        if type(list_) == "table" then
+            for _, part in ipairs(list_) do part:Destroy() end
+        end
     end
 end
 
@@ -295,7 +299,7 @@ local scroll = Matrix()
 function F.Draw(baked, matrix, now)
     local m = F.Materials()
     cam.PushModelMatrix(matrix)
-    render.SetMaterial(m.wall)
+    render.SetMaterial(m[baked.name or "wall"])
     for _, part in ipairs(baked.wall) do part:Draw() end
     scroll:Identity()
     scroll:SetTranslation(Vector(sin(now * 0.31) * 0.04, now * 0.012, 0))

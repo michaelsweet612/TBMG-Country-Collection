@@ -1,8 +1,9 @@
 include("shared.lua")
 
 -- The head is the Carnivorous Plant's two lobes, made smaller and stood on a stalk.
--- Open, the lobes face forward and down, watching; to grab, the head swoops to the
--- ground, closes, and comes back up with whoever it caught.
+-- Like the Venus Flytrap it hangs sideways: the lobes are an upper and a lower jaw
+-- opening toward you. When somebody steps close the whole head turns to them,
+-- rears back, then lunges straight at them, snaps shut, and carries them back up.
 
 local OPEN, WARN, SNAP, HOLD, OPENING, EMPTY, DEAD = 0, 1, 2, 3, 4, 5, 6
 
@@ -16,24 +17,24 @@ function ENT:Initialize()
     self:SetRenderBounds(Vector(-120, -120, -10), Vector(120, 120, 220))
 end
 
---- shut amount, how far down the head is (0 up .. 1 on the ground), and the shake
+--- shut amount, how far out on the lunge the head is (0 resting .. 1 at the prey), how far it is
+--- rearing back, how much it has turned to face the prey, and the shake
 function ENT:Pose(now)
     local state = self:GetTrapState()
     local elapsed = now - self:GetStateStart()
-    local c, down, jx = 0, 0, 0
+    local c, lunge, rear, turn, jx = 0, 0, 0, 0, 0
     if state == WARN then
-        down = 0.12 * ease(elapsed / 0.8)
+        rear, turn = ease(elapsed / 0.7), ease(elapsed / 0.45)
     elseif state == SNAP then
-        down = lerp(ease(elapsed / 0.14), 0.12, 1)
+        rear, turn = 1 - ease(elapsed / 0.08), 1
+        lunge = ease(elapsed / 0.14)
         c = ease((elapsed - 0.1) / 0.1)
-    elseif state == HOLD then
-        c, down = 1, 1 - ease(elapsed / 0.9)
-    elseif state == EMPTY then
-        c, down = 1, 1 - ease(elapsed / 0.9)
+    elseif state == HOLD or state == EMPTY then
+        c, lunge, turn = 1, 1 - ease(elapsed / 0.9), 1 - ease((elapsed - 0.5) / 1.2)
     elseif state == OPENING then
         c = 1 - ease(elapsed / 1.1)
     end
-    return c, down, jx
+    return c, lunge, rear, turn, jx
 end
 
 local function V(x, y, z, r, g, b, shade)
@@ -100,18 +101,32 @@ local function Draw(self, tris)
     mesh.End()
 end
 
+--- degrees from the plant's resting way round to where the prey is, and how far off (flat) it is
+function ENT:Prey()
+    local at = self:GetNWVector("StrikePos", vector_origin)
+    if at == vector_origin then return 0, 0, 36 end
+    local rel = self:WorldToLocal(at)
+    return math.deg(math.atan2(rel.y, rel.x)) - 0, math.sqrt(rel.x * rel.x + rel.y * rel.y), rel.z
+end
+
 function ENT:Draw()
     local now = CurTime()
     local state = self:GetTrapState()
-    local c, down, jx = self:Pose(now)
+    local c, lunge, rear, turn, jx = self:Pose(now)
     local pos, yaw = self:GetPos(), self:GetAngles().y
     local H, reach = self.StalkHeight, self.Reach
 
-    -- the head: at rest up on the stalk, or down on whoever is below (plant space: x = forward)
-    local breathe = sin(now * 1.4) * 2.5 * (1 - down)
-    local hx = lerp(down, 6, reach) + jx
-    local hz = lerp(down, H + breathe, 4)
-    self.LastHeadPos = LocalToWorld(Vector(hx, 0, hz + 16), angle_zero, pos, Angle(0, yaw, 0))
+    -- turn the whole plant toward whoever is under it, then work out the lunge in that frame (x = toward them)
+    local bearing, dist, preyZ = self:Prey()
+    local face = bearing * turn
+    local pyaw = yaw + face
+
+    -- the head: resting up on the stalk looking out, rearing back when it is about to strike, then out at the prey
+    local breathe = sin(now * 1.4) * 2.5 * (1 - lunge)
+    local restX, restZ = 6 - 12 * rear, H + breathe + 8 * rear
+    local hx = lerp(lunge, restX, math.Clamp(dist - 16, 10, 112)) + jx
+    local hz = lerp(lunge, restZ, preyZ + 4)
+    self.LastHeadPos = LocalToWorld(Vector(hx, 0, hz + 16), angle_zero, pos, Angle(0, pyaw, 0))
     self.CamDist = 165
 
     local bulge
@@ -129,23 +144,32 @@ function ENT:Draw()
                               math.Clamp(0.34 + lc.z * 1.15, 0.34, 1.2) * dead)
     render.SetMaterial(self.Mat)
 
+    -- the foot stays put; the stalk leans over toward the prey with the head
     local m = Matrix()
     m:Translate(pos)
     m:Rotate(Angle(0, yaw, 0))
     cam.PushModelMatrix(m)
+    local foot = {}
+    Foot(foot)
+    Draw(self, foot)
+    cam.PopModelMatrix()
+
+    local s = Matrix()
+    s:Translate(pos)
+    s:Rotate(Angle(0, pyaw, 0))
+    cam.PushModelMatrix(s)
     local stalk = {}
-    Foot(stalk)
-    Stalk(stalk, { 0, 0, 0 }, { -26, 0, hz * 0.75 + 30 }, { hx - 6 * (1 - down), 0, hz + 2 })
+    Stalk(stalk, { 0, 0, 0 }, { -26 + lunge * 44, 0, math.min(hz * 0.75 + 30, hz + 10) }, { hx - 7, 0, hz + 2 })
     Draw(self, stalk)
     cam.PopModelMatrix()
 
-    -- the lobes lie flat when open; tip them so the open face looks out over the ground,
-    -- and level them again as they shut into the pod
+    -- the lobes: an upper and a lower jaw facing out, a little tipped down at rest, level to strike
     local h = Matrix()
     h:Translate(pos)
-    h:Rotate(Angle(0, yaw, 0))
+    h:Rotate(Angle(0, pyaw, 0))
     h:Translate(Vector(hx, 0, hz))
-    h:Rotate(Angle(lerp(c, 48, 0) * (1 - down), 0, 0))
+    h:Rotate(Angle(lerp(lunge, 16, 0) * (1 - c), 0, 0))
+    h:Rotate(Angle(0, 90, 90))
     h:Scale(Vector(HEAD, HEAD, HEAD))
     cam.PushModelMatrix(h)
     local shake

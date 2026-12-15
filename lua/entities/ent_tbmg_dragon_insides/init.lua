@@ -5,7 +5,8 @@ include("shared.lua")
 util.AddNetworkString("TBMG_Juniper_Tiny")
 
 local I = TBMG_INSIDES
-local RIDE_TIME = { 2.4, 1.8 }
+local RIDE_TIME = { 2.4, 1.8, 2.2 }
+local M = TBMG_MAZE
 
 --- Walk, jump and look as something a fifth your size (or go back to normal).
 local function Shrink(ply, on)
@@ -48,7 +49,7 @@ function ENT:FindSpot(near)
             for _, off in ipairs({ Vector(0, 0, 0), Vector(600, 0, 0), Vector(-600, 0, 0), Vector(0, 600, 0), Vector(0, -600, 0),
                 Vector(900, 900, 0), Vector(-900, -900, 0) }) do
                 local at = base + off + Vector(0, 0, height)
-                local mins, maxs = Vector(-20, -110, -540), Vector(250, 170, 60)
+                local mins, maxs = Vector(-20, -230, -770), Vector(580, 230, 60)
                 if util.IsInWorld(at + mins) and util.IsInWorld(at + maxs) and util.IsInWorld(at) then
                     local tr = util.TraceHull({ start = at, endpos = at, mins = mins, maxs = maxs, mask = MASK_SOLID })
                     local taken = false
@@ -94,8 +95,7 @@ function ENT:Initialize()
     self:SetRide(0)
     Box(self, I.Mouth)
     Box(self, I.Stomach)
-    Box(self, I.Gut)
-    Slab(self, I.Block.mins, I.Block.maxs)
+    for _, b in ipairs(M.Boxes()) do Slab(self, b[1], b[2]) end
 end
 
 --- the visitor comes in by the front of her mouth
@@ -173,21 +173,37 @@ function ENT:Think()
     end
 
     if ride == 0 then
-        local mouth, stom, gut = I.Mouth, I.Stomach, I.Gut
+        local mouth, stom = I.Mouth, I.Stomach
         if at.z > mouth.mins.z - 20 and at.x >= I.Throat and math.abs(at.y) < 20 then
             self:StartRide(1, ply, "[Gulp]")
         elseif at.z > stom.mins.z - 20 and at.z < stom.maxs.z and at.x >= I.ToGut and math.abs(at.y) < 30 then
             self:StartRide(2, ply, "[Gurgle]")
-        elseif at.z < gut.maxs.z and ply:GetPos():Distance(base + I.GutEnd) < 16 then
-            self:PopOut()
-            return
+        elseif at.z < M.FloorZ(0) + M.PITCH then
+            -- somewhere in the long way round
+            local level = M.LevelAt(at.z + 8)
+            local i, j = M.CellAt(at.x, at.y)
+            local lift = M.LiftAt(level, i, j)
+            if lift then
+                local mid = M.Center(level, i, j)
+                if math.abs(at.x - mid.x) < 9 and math.abs(at.y - mid.y) < 9 then
+                    self.RideTo = M.Center(lift.to[1], lift.to[2], lift.to[3]) + Vector(0, 0, 2)
+                    self.RideFrom = Vector(mid.x, mid.y, at.z)
+                    self:StartRide(3, ply, "[Peristalsis carries you along]")
+                end
+            elseif level == M.Exit.level then
+                local out = I.MazeOut
+                if math.abs(at.x - out.x) < 14 and math.abs(at.y - out.y) < 14 then
+                    self:PopOut()
+                    return
+                end
+            end
         end
     else
         local t = math.Clamp((now - self:GetRideStart()) / RIDE_TIME[ride], 0, 1)
         local from = self.RideFrom
-        local goal = ride == 1 and I.Drop or I.GutIn
-        -- down through the back of the room, then across into the next one
-        local mid = Vector(from.x + 46, 0, (from.z + goal.z) * 0.5)
+        local goal = ride == 1 and I.Drop or (ride == 2 and I.MazeIn or self.RideTo)
+        -- down through the back of the room, then across into the next one (a lift is a straight line)
+        local mid = ride == 3 and (from + goal) * 0.5 or Vector(from.x + 46, 0, (from.z + goal.z) * 0.5)
         ply:SetPos(base + Curve(from, mid, goal + Vector(0, 0, 2), t * t * (3 - 2 * t)))
         if t >= 1 then
             self:SetRide(0)
@@ -195,8 +211,12 @@ function ENT:Think()
             ply:SetVelocity(-ply:GetVelocity())
             if ride == 1 then
                 ply:ChatPrint("Juniper: Welcome to the pantry. Carry on out the far end when you're done.")
+            elseif ride == 2 then
+                ply:ChatPrint("Juniper: My small intestine. It's a long, long way. Everything flows one way down here, so you can't go back up. Mind the dead ends. (R gets you out.)")
             else
-                ply:ChatPrint("Juniper: Long way round now. Follow it to the light.")
+                local to = self.RideTo and M.LevelAt(self.RideTo.z + 8)
+                if to == 0 then ply:ChatPrint("Juniper: Up my right side, and that's my large intestine along the top. Follow it round.")
+                elseif to == 5 then ply:ChatPrint("Juniper: Down my left side. Nearly through. Just the bends left.") end
             end
         end
     end
@@ -207,7 +227,7 @@ end
 function ENT:StartRide(ride, ply, sound)
     self:SetRide(ride)
     self:SetRideStart(CurTime())
-    self.RideFrom = ply:GetPos() - self:GetPos()
+    if ride ~= 3 then self.RideFrom = ply:GetPos() - self:GetPos() end
     ply:SetMoveType(MOVETYPE_NONE)
     ply:EmitSound("npc/barnacle/barnacle_gulp" .. ride .. ".wav", 75, 100)
     if BARNACLE_GIANT and BARNACLE_GIANT.EmitCaption then

@@ -20,6 +20,25 @@ ENT.OpenMins, ENT.OpenMaxs = Vector(-18, -18, 0), Vector(18, 18, 130)
 ENT.ShutMins, ENT.ShutMaxs = Vector(-34, -34, 0), Vector(34, 34, 140)
 ENT.PlantName = "Carnivorous Stalk"
 
+--- tell every client where it is about to lunge (the head turns toward it, then strikes)
+function ENT:AimAtStepper()
+    local who = self:FindStepper(self.Trigger + 14)
+    if IsValid(who) then
+        local at = who:GetPos()
+        self:SetNWVector("StrikePos", Vector(at.x, at.y, at.z + (who:IsPlayer() and 34 or who:OBBCenter().z)))
+    end
+end
+
+function ENT:Enter(state)
+    if state == WARN or state == SNAP then self:AimAtStepper() end
+    self.BaseClass.Enter(self, state)
+end
+
+function ENT:Think()
+    if self:GetTrapState() == WARN then self:AimAtStepper() end
+    return self.BaseClass.Think(self)
+end
+
 function ENT:HoldPos() return self:GetPos() + Vector(0, 0, self.StalkHeight - 30) end
 
 function ENT:Initialize()

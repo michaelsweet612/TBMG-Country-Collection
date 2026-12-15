@@ -114,17 +114,6 @@ local function BuildSoft(bone)
     Horn(bone, Vector(103, 0, 52), Vector(102, 0, 30), Vector(0, 0, 0),
         function(t) return 1.6 + 2.6 * math.Clamp((t - 0.45) / 0.3, 0, 1) * math.Clamp((1 - t) / 0.2, 0, 1) end,
         function() return 222, 92, 108 end)
-
-    -- the long way round: tight ringed folds, the middle block included
-    local g = I.Gut
-    Room(out, g, 4, function(u, v) return sin(u * pi * 24 + sin(v * 7)) end, 0.8, { 204, 112, 124 }, { 188, 96, 110 }, { 216, 128, 138 })
-    local k = I.Block
-    local w, d, h = k.maxs.x - k.mins.x, k.maxs.y - k.mins.y, k.maxs.z - k.mins.z
-    local ring = function(u, v) return sin(u * pi * 20 + sin(v * 7)) end
-    Sheet(out, k.mins, X * w, Z * h, 60, 9, -Y, 4, ring, 204, 112, 124)
-    Sheet(out, k.mins + Y * d, X * w, Z * h, 60, 9, Y, 4, ring, 204, 112, 124)
-    Sheet(out, k.mins + X * w, Y * d, Z * h, 46, 9, X, 4, ring, 204, 112, 124)
-    Sheet(out, k.mins, Y * d, Z * h, 46, 9, -X, 4, ring, 204, 112, 124)
     return out
 end
 
@@ -195,7 +184,7 @@ local SNACKS = {
 }
 
 function ENT:Initialize()
-    self:SetRenderBounds(Vector(-20, -120, -560), Vector(260, 170, 70))
+    self:SetRenderBounds(Vector(-30, -240, -790), Vector(600, 240, 80))
 end
 
 function ENT:Build()
@@ -222,9 +211,68 @@ function ENT:Build()
     end
 end
 
+-- ropes of mucus, one in a few corridors, found once
+local MUCUS
+local function Mucus()
+    if MUCUS then return MUCUS end
+    MUCUS = {}
+    local M = TBMG_MAZE
+    for k = 0, M.LEVELS - 1 do
+        for j = 0, M.D - 1 do
+            for i = 0, M.W - 1 do
+                if M.IsOpen(k, i, j) and (i * 7 + j * 13 + k * 5) % 4 == 0 then
+                    local c = M.Center(k, i, j)
+                    local top = c + Vector(((i * 3) % 5 - 2) * 3, ((j * 5) % 5 - 2) * 3, M.HEIGHT - 4)
+                    MUCUS[#MUCUS + 1] = { from = top, to = top + Vector(((i + j) % 3 - 1) * 4, 0, -11 - (i + k) % 6), sag = 3 + (i + j) % 4,
+                        width = 0.9, drip = (i + j) % 3 == 0, at = top }
+                end
+            end
+        end
+    end
+    return MUCUS
+end
+
+--- the long way round: the surface (worked out a little each frame the first time), glowing lifts, mucus, the light
+function ENT:DrawMaze(pos, lp, now)
+    local X = TBMG_INTESTINE
+    X.Start()
+    if not X.Done then
+        X.Pump(0.006)
+        return
+    end
+    local m = Matrix()
+    m:Translate(pos)
+    for _, baked in pairs(X.Done) do TBMG_FLESH.Draw(baked, m, now) end
+
+    local near = {}
+    local eye = lp:GetPos() - pos
+    for _, s in ipairs(Mucus()) do
+        if s.at:DistToSqr(eye) < 260 * 260 then near[#near + 1] = s end
+    end
+    TBMG_FLESH.Strands(pos, near, now)
+
+    -- the lifts: a warm glow and a stream of motes carried along
+    render.SetMaterial(Glow)
+    for n, l in ipairs(TBMG_MAZE.Lifts) do
+        local a, b = TBMG_MAZE.Center(l.from[1], l.from[2], l.from[3]), TBMG_MAZE.Center(l.to[1], l.to[2], l.to[3])
+        local lo = Vector(a.x, a.y, a.z + 10)
+        if lo:DistToSqr(eye) < 520 * 520 then
+            local pulse = 0.8 + 0.2 * sin(now * 3 + n)
+            local up = b.z > a.z
+            local col = up and Color(150, 215, 255) or Color(255, 176, 120)
+            render.DrawSprite(pos + lo + Vector(0, 0, 8), 34 * pulse, 34 * pulse, col)
+            for k = 0, 7 do
+                local t = (now * 0.7 + k / 8) % 1
+                local z = a.z + 10 + (b.z - a.z) * t
+                render.DrawSprite(pos + Vector(a.x + sin(k * 2 + now) * 5, a.y + cos(k * 3 + now) * 5, z), 5, 5, col)
+            end
+        end
+    end
+end
+
 function ENT:Draw()
     local lp = LocalPlayer()
-    if not IsValid(lp) or lp:GetPos():DistToSqr(self:GetPos()) > 900 * 900 then return end
+    if not IsValid(lp) or lp:GetPos():DistToSqr(self:GetPos()) > 1500 * 1500 then return end
     if not self.Solid_ then self:Build() end
 
     local now, pos = CurTime(), self:GetPos()
@@ -260,8 +308,10 @@ function ENT:Draw()
     for _, part in ipairs(self.Wet_) do part:Draw() end
     cam.PopModelMatrix()
 
+    self:DrawMaze(pos, lp, now)
+
     -- the light at the end, and daylight past her teeth
-    local out = self:GetPos() + I.GutEnd + Vector(0, 0, 10)
+    local out = pos + I.MazeOut + Vector(0, 0, 14)
     local pulse = 1 + sin(CurTime() * 4) * 0.15
     render.SetMaterial(Glow)
     render.DrawSprite(out, 46 * pulse, 46 * pulse, Color(255, 250, 220))

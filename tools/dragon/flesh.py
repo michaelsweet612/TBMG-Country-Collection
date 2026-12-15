@@ -131,6 +131,38 @@ def slime(size=128):
     return np.dstack([rgb, np.clip(alpha * 255 + shine * 90, 0, 255)])
 
 
+def ileum(size=512):
+    """small intestine: velvet of tiny villi, and a ring fold every third of the way along (u runs across the picture)"""
+    img = np.zeros((size, size, 3)) + (236, 214, 210)
+    img = mix(img, (214, 170, 172), (noise(size, 120) - 0.45) * 3)
+    d1, d2 = cells(size, 44, warp(size, 18, 10))
+    img = mix(img, (255, 238, 232), np.clip(0.50 - d1, 0, 1) * 1.1)                 # each villus catches the light
+    img = mix(img, (150, 88, 108), np.clip(1 - (d2 - d1) / 0.20, 0, 1) * 0.6)       # and has a shadow between
+    n = noise(size, 60)
+    img = mix(img, (170, 70, 100), np.clip(1 - np.abs(n - 0.5) / 0.018, 0, 1) * 0.6)   # a few fine vessels
+    x = np.arange(size)[None, :] / size
+    ring = 0.5 - 0.5 * np.cos(x * 2 * np.pi * 3)
+    img = img * (0.55 + 0.45 * ring ** 0.6)[..., None]
+    return np.clip(img, 0, 255)
+
+
+def colon(size=512):
+    """large intestine: smoother and duller, with one deep fold across each repeat and long bands between"""
+    img = np.zeros((size, size, 3)) + (228, 214, 196)
+    img = mix(img, (196, 176, 150), (noise(size, 150) - 0.45) * 3)
+    img = mix(img, (250, 240, 222), (noise(size, 60) - 0.55) * 2.5)
+    d1, d2 = cells(size, 22, warp(size, 30, 20))
+    img = mix(img, (168, 140, 120), np.clip(1 - (d2 - d1) / 0.12, 0, 1) * 0.45)
+    img += ((noise(size, 3) - 0.5) * 26)[..., None]
+    x = np.arange(size)[None, :] / size
+    fold = np.sin(x * np.pi) ** 1.5                                                    # one pouch per repeat, pinched between
+    img = img * (0.42 + 0.58 * fold)[..., None]
+    y = np.arange(size)[:, None] / size
+    band = np.clip(1 - np.abs(((y * 3) % 1) - 0.5) / 0.05, 0, 1) * 0.0 + np.clip(1 - np.abs(((y * 3) % 1) - 0.0) / 0.04, 0, 1)
+    img = mix(img, (150, 120, 96), band * 0.4 * np.ones((size, size)))
+    return np.clip(img, 0, 255)
+
+
 def save(name, arr):
     arr = arr.astype(np.uint8)
     img = Image.fromarray(arr, "RGBA" if arr.shape[2] == 4 else "RGB")
@@ -141,7 +173,8 @@ def save(name, arr):
 def build(preview_dir=None):
     os.makedirs(OUT, exist_ok=True)
     made = {"mucosa": save("mucosa", mucosa()), "gloss": save("gloss", gloss()), "acid": save("acid", acid()),
-            "slime": save("slime", slime())}
+            "slime": save("slime", slime()), "ileum": save("ileum", ileum()),
+            "colon": save("colon", colon())}
     if preview_dir:
         os.makedirs(preview_dir, exist_ok=True)
         for k, v in made.items():

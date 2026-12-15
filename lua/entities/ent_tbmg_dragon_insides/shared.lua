@@ -14,15 +14,16 @@ TBMG_INSIDES = {
     TINY    = 0.2,                                                   -- visitors are this size
     Mouth   = { mins = Vector(0, -36, 0),    maxs = Vector(112, 36, 46) },
     Stomach = { mins = Vector(0, -95, -270), maxs = Vector(230, 95, -150) },
-    Gut     = { mins = Vector(0, -16, -520), maxs = Vector(160, 144, -486) },
-    Block   = { mins = Vector(0, 16, -520),  maxs = Vector(128, 112, -486) },   -- the middle the gut bends round
     Start   = Vector(24, 0, 1),
     Throat  = 98,                                                    -- walk past this and you are swallowed
     Drop    = Vector(24, 0, -268),
     ToGut   = 212,                                                   -- the far end of the stomach
-    GutIn   = Vector(12, 0, -518),
-    GutEnd  = Vector(14, 128, -518),                                 -- the light you pop out of
 }
+
+-- the long way round (autorun/sh_tbmg_maze.lua): where the stomach drops you, and the light you pop out of
+local function Cell(c) return TBMG_MAZE.Center(c.level, c.i, c.j) end
+TBMG_INSIDES.MazeIn  = Cell(TBMG_MAZE.Start) + Vector(0, 0, 1)
+TBMG_INSIDES.MazeOut = Cell(TBMG_MAZE.Exit)
 
 function ENT:SetupDataTables()
     self:NetworkVar("Entity", 0, "Visitor")

@@ -14,7 +14,7 @@ TBMG_JUNIPER_BONES = {
     { "jaw", "head", 33.25, 0.00, 254.66 },
     { "tongue1", "jaw", 43.75, 0.00, 251.30 },
     { "tongue2", "tongue1", 60.55, 0.00, 251.51 },
-    { "tongue3", "tongue2", 75.25, 0.00, 251.72 },
+    { "tongue3", "tongue2", 77.35, 0.00, 251.72 },
     { "lid_L", "head", 57.40, 19.74, 274.40 },
     { "arm_L", "chest", 5.25, 43.75, 180.25 },
     { "fore_L", "arm_L", 21.00, 61.25, 145.25 },
@@ -38,4 +38,4 @@ TBMG_JUNIPER_BONES = {
     { "tail3", "tail2", -122.50, 0.00, 28.00 },
     { "tail4", "tail3", -164.50, 0.00, 24.50 },
 }
-TBMG_JUNIPER_MOUTH_TIP = { 96.25, 0.00, 256.34 }
+TBMG_JUNIPER_MOUTH_TIP = { 115.15, 0.00, 256.34 }

@@ -128,10 +128,11 @@ def paint_face(p, n, extra, jaw=False):
     # soft cream under the chin and along the lower cheeks
     col = mix(col, CREAM, smoothstep(-0.1, -0.55, n[:, 2]) * (1.0 if jaw else smoothstep(12, 6, z)) * smoothstep(2, 9, x))
     if jaw:
-        col = mix(col, CREAM, smoothstep(3.4, 1.6, z))
+        col = mix(col, CREAM, smoothstep(1.4, -0.2, z))
     # lips
     line = 5.4 if jaw else 5.0
-    lips = smoothstep(1.5, 0.7, np.abs(z - (line - 0.4 if jaw else line + 0.6))) * smoothstep(8, 12, x)
+    curve = lip_curve(p[:, 0])
+    lips = smoothstep(1.5, 0.7, np.abs(z - ((line - 0.4 if jaw else line + 0.6) + curve))) * smoothstep(3, 9, x)
     col = mix(col, ROSE, lips * 0.95)
     if not jaw:
         for s in (1, -1):
@@ -140,19 +141,24 @@ def paint_face(p, n, extra, jaw=False):
             d = np.sqrt((x - EYE[0]) ** 2 + (y - s * EYE[1]) ** 2 + (z - EYE[2]) ** 2)
             col = mix(col, LAVENDER, smoothstep(6.0, 5.0, d) * smoothstep(1.0, 3.5, z - EYE[2]) * 0.45)
             col = mix(col, DEEP * 0.45, smoothstep(5.2, 4.6, d))
-            col = mix(col, np.array([20, 40, 46]), smoothstep(1.9, 1.3, np.sqrt((x - 36.6) ** 2 + (y - s * 2.7) ** 2 + (z - 12.2) ** 2)))
+            col = mix(col, np.array([20, 40, 46]), smoothstep(1.9, 1.3, np.sqrt((x - 42.4) ** 2 + (y - s * 2.8) ** 2 + (z - 11.6) ** 2)))
     # the inside of the mouth
     if jaw:
-        cavity = np.sqrt(((x - 21) / 13.5) ** 2 + (y / 4.6) ** 2 + ((z - 5.2) / 3.0) ** 2)
+        cavity = np.sqrt(((x - 23.5) / 16.5) ** 2 + (y / 4.6) ** 2 + ((z - 5.2) / 3.0) ** 2)
         inside = np.clip(smoothstep(1.16, 1.05, cavity) + smoothstep(0.7, 0.9, n[:, 2]) * smoothstep(3.3, 3.9, z) * smoothstep(6.0, 4.8, np.abs(y)), 0, 1)
     else:
-        cavity = np.sqrt(((x - 21) / 15) ** 2 + (y / 5.4) ** 2 + ((z - 5.0) / 3.6) ** 2)
+        cavity = np.sqrt(((x - 23.5) / 19.5) ** 2 + (y / 5.9) ** 2 + ((z - 5.4) / 3.8) ** 2)
         inside = np.clip(smoothstep(1.16, 1.05, cavity) + smoothstep(-0.6, -0.85, n[:, 2]) * smoothstep(6.0, 5.4, z) * smoothstep(5, 8, x), 0, 1)
     flesh = mix(DARKPINK[None].repeat(len(p), 0), PINK, smoothstep(9, 25, x))
     flesh = flesh * (0.9 + 0.16 * noise(p, 1.4, 5))[:, None]
     ridges = 0.5 + 0.5 * np.sin(x * 2.1)
     if not jaw:
         flesh = flesh * (0.90 + 0.14 * ridges * smoothstep(10, 16, x))[:, None]
+    # pink gums where the teeth grow, a deeper red toward the throat
+    top = (5.7 if jaw else 5.0) + curve
+    gum = smoothstep(2.6, 0.6, np.abs(z - top)) * smoothstep(6, 12, x)
+    flesh = mix(flesh, np.array([236, 112, 138.0])[None].repeat(len(p), 0), gum * 0.8)
+    flesh = mix(flesh, DARKPINK[None].repeat(len(p), 0) * 0.55, smoothstep(14, 3, x) * 0.8)
     return mix(col, flesh, inside)
 
 
@@ -255,26 +261,48 @@ def assemble():
         arm_fields.append(arm_f)
         V, T, N = mesh_field(arm_f, (-12, min(s * 8, s * 48), 60), (48, max(s * 8, s * 48), 120), 1.6, smooth=2)
         skin.add(V, N, weigh(V, arms[side] + [(ball((2, s * 22, 101), 12), "chest")]), BODY, T)
-    V, T, N = mesh_field(head_f, HEAD + (-14, -20, -5), HEAD + (43, 20, 29), 0.85, smooth=2)
+    V, T, N = mesh_field(head_f, HEAD + (-14, -20, -5), HEAD + (49, 20, 29), 0.85, smooth=2)
     skin.add(V, N, one_bone("head", len(V)), FACE, T)
-    V, T, N = mesh_field(jaw_f, HEAD + (1, -12, -7), HEAD + (37, 12, 7), 0.8, smooth=2)
+    V, T, N = mesh_field(jaw_f, HEAD + (0, -12, -7), HEAD + (44, 12, 11), 0.8, smooth=2)
     skin.add(V, N, one_bone("jaw", len(V)), JAW, T)
-    V, T, N = mesh_field(tongue_f, HEAD + (5, -7, 0), HEAD + (31, 7, 7), 0.55, smooth=2)
+    V, T, N = mesh_field(tongue_f, HEAD + (5, -7, 0), HEAD + (43, 7, 7), 0.55, smooth=2)
     tongue_parts = [(cone(H(10, 0, 3), H(18, 0, 3), 1, 1), "tongue1"), (cone(H(18, 0, 3), H(25, 0, 3), 1, 1), "tongue2"),
-                    (cone(H(25, 0, 3), H(28, 0, 3), 1, 1), "tongue3")]
+                    (cone(H(26, 0, 3), H(40, 0, 3), 1, 1), "tongue3")]
     skin.add(V, N, weigh(V, tongue_parts, 1.6), TONGUE, T)
 
-    # teeth well inside her mouth (seen when it opens), and two little fangs that peek out
+    # a dragon's teeth: a row hanging from the upper lip, a row rising inside it from the lower jaw, and a long fang each side
+    def edge(x):
+        return 5.0 + float(lip_curve(HEAD[0] + x))
+
+    def lip_y(field, x, z):
+        ys = np.linspace(20, 0, 400)
+        pts = np.stack([np.full_like(ys, HEAD[0] + x), ys, np.full_like(ys, HEAD[2] + z)], 1)
+        inside = np.nonzero(field(pts) < 0)[0]
+        return float(ys[inside[0]]) if len(inside) else 4.0
+
     for s in (1, -1):
-        for x in np.arange(15.0, 32.0, 2.4):
-            w = np.interp(x, [13, 33], [7.3, 3.9])
-            tube(skin, [H(x, s * (w - 2.4), 6.2), H(x + 0.2, s * (w - 2.45), 5.3), H(x + 0.3, s * (w - 2.5), 4.4)],
-                 [0.7, 0.48, 0.05], "head", TOOTH, sides=7, steps=3)
-        for x in np.arange(17.0, 29.0, 2.4):
-            w = np.interp(x, [13, 30], [6.0, 3.6])
-            tube(skin, [H(x, s * (w - 1.8), 2.8), H(x + 0.15, s * (w - 1.8), 3.8), H(x + 0.2, s * (w - 1.8), 4.6)],
-                 [0.5, 0.36, 0.05], "jaw", TOOTH, sides=6, steps=3)
-        tube(skin, [H(29.0, s * 4.9, 6.0), H(29.4, s * 5.25, 4.2), H(29.7, s * 5.3, 2.9)], [0.95, 0.65, 0.05], "head", TOOTH, sides=8, steps=4)
+        for x in np.arange(9.0, 38.0, 2.2):
+            if abs(x - 31.2) < 1.9:
+                continue
+            size = 1.0 + 1.0 * math.sin(math.pi * np.clip((x - 6) / 36, 0, 1)) ** 0.8
+            y = lip_y(head_f, x, edge(x) + 0.9) - 1.0
+            tube(skin, [H(x, s * y, edge(x) + 0.8), H(x + 0.15, s * (y - 0.1), edge(x) - size * 0.5), H(x + 0.5, s * (y - 0.15), edge(x) - size)],
+                 [0.62, 0.45, 0.05], "head", TOOTH, sides=7, steps=3)
+        for x in np.arange(10.2, 38.0, 2.2):
+            if abs(x - 33.2) < 1.9:
+                continue
+            top = 5.7 + float(lip_curve(HEAD[0] + x))
+            size = 0.9 + 0.9 * math.sin(math.pi * np.clip((x - 6) / 36, 0, 1)) ** 0.8
+            y = lip_y(jaw_f, x, top - 1.4) - 1.6
+            tube(skin, [H(x, s * y, top - 0.9), H(x + 0.1, s * (y + 0.05), top + size * 0.5), H(x - 0.3, s * (y + 0.1), top + size)],
+                 [0.55, 0.4, 0.05], "jaw", TOOTH, sides=7, steps=3)
+        # the long fangs: the upper one just in front of the corner of her lip, the lower one meeting it
+        y = lip_y(head_f, 31.2, edge(31.2) + 0.9) - 1.0
+        tube(skin, [H(31.2, s * y, edge(31.2) + 1.0), H(31.6, s * (y + 0.15), edge(31.2) - 1.8), H(32.4, s * (y + 0.25), edge(31.2) - 4.0)],
+             [1.15, 0.8, 0.06], "head", TOOTH, sides=9, steps=5)
+        y = lip_y(jaw_f, 33.2, 4.4) - 1.7
+        tube(skin, [H(33.2, s * y, 4.8), H(33.0, s * (y + 0.1), 7.8), H(32.4, s * (y + 0.2), 10.3)],
+             [0.95, 0.65, 0.05], "jaw", TOOTH, sides=8, steps=5)
 
     # claws
     for side, s in (("L", 1), ("R", -1)):
@@ -568,7 +596,7 @@ def write_bones():
     for name, parent, j in BONES:
         out.append('    { "%s", "%s", %.2f, %.2f, %.2f },' % ((name, parent or "") + tuple(np.array(j, float) * SCALE)))
     out.append("}")
-    mouth = (HEAD + (H(35, 0, 5.4) - HEAD) * HEAD_SCALE) * SCALE
+    mouth = (HEAD + (H(44, 0, 5.4) - HEAD) * HEAD_SCALE) * SCALE
     out.append("TBMG_JUNIPER_MOUTH_TIP = { %.2f, %.2f, %.2f }" % tuple(mouth))
     with open(os.path.join(REPO, "lua", "autorun", "sh_tbmg_juniper_bones.lua"), "w", newline="\n") as f:
         f.write("\n".join(out) + "\n")

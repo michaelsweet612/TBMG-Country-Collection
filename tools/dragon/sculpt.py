@@ -23,7 +23,7 @@ BONES = [
     ("root", None, (0, 0, 0)), ("hips", "root", (0, 0, 52)), ("spine", "hips", (0, 0, 72)), ("belly", "spine", (8, 0, 62)),
     ("chest", "spine", (0, 0, 94)), ("neck1", "chest", (3, 0, 111)), ("neck2", "neck1", (9, 0, 125)), ("throat", "neck1", (13, 0, 122)),
     ("head", "neck2", tuple(HEAD)), ("jaw", "head", tuple(H(5, 0, 4.6))),
-    ("tongue1", "jaw", tuple(H(10, 0, 3))), ("tongue2", "tongue1", tuple(H(18, 0, 3.1))), ("tongue3", "tongue2", tuple(H(25, 0, 3.2))),
+    ("tongue1", "jaw", tuple(H(10, 0, 3))), ("tongue2", "tongue1", tuple(H(18, 0, 3.1))), ("tongue3", "tongue2", tuple(H(26, 0, 3.2))),
 ]
 for _side, _s in (("L", 1), ("R", -1)):
     BONES += [
@@ -109,20 +109,25 @@ def body_parts():
 
 
 # ------------------------------------------------------------------ the head, mouth and tongue
+def lip_curve(x):
+    """how far the mouth line rises toward the back corner"""
+    return 2.2 * np.clip((HEAD[0] + 14.0 - x) / 10.0, 0, 1) ** 2
+
+
 def head_field():
     base = union([
         ball(H(5, 0, 11), (15, 14.5, 13.5)), ball(H(10, 7.6, 8), (8, 6, 6)), ball(H(10, -7.6, 8), (8, 6, 6)),
-        cone(H(12, 0, 10.2), H(32, 0, 9), 9, 5.4), ball(H(33.5, 0, 9.6), (5.4, 6, 4.6)),
+        cone(H(12, 0, 10.4), H(38, 0, 8.8), 9.2, 4.9), ball(H(39.6, 0, 9.4), (5.2, 5.6, 4.4)),
         cone(H(11, 5, 22), H(17.5, 10.5, 20.8), 1.5, 0.9), cone(H(11, -5, 22), H(17.5, -10.5, 20.8), 1.5, 0.9),
     ], 3.5)
-    palate = ball(H(21, 0, 5), (15, 5.4, 3.6))
+    palate = ball(H(23.5, 0, 5.4), (19.5, 5.9, 3.8))
     eyes = [ball(H(EYE[0], s * EYE[1], EYE[2]), 4.5) for s in (1, -1)]
-    nostrils = [ball(H(36.6, s * 2.7, 12.2), 1.25) for s in (1, -1)]
+    nostrils = [ball(H(42.4, s * 2.8, 11.6), 1.25) for s in (1, -1)]
 
     def f(p):
         d = base(p)
         # below the mouth line and ahead of the hinge, with a wide round corner between the two
-        qx, qz = (HEAD[0] + 12.0) - p[:, 0], p[:, 2] - (HEAD[2] - 1.0)
+        qx, qz = (HEAD[0] + 11.0) - p[:, 0], p[:, 2] - (HEAD[2] - 1.0 + lip_curve(p[:, 0]))
         cut = np.sqrt(np.maximum(qx, 0) ** 2 + np.maximum(qz, 0) ** 2) + np.minimum(np.maximum(qx, qz), 0) - 6.0
         d = np.maximum(d, -cut)
         for g in [palate] + eyes + nostrils:
@@ -132,28 +137,31 @@ def head_field():
 
 
 def jaw_field():
-    base = union([cone(H(9, 0, 3.6), H(17, 0, 2.5), 4.4, 6.1), cone(H(17, 0, 2.5), H(30, 0, 2.9), 6.1, 4.3), ball(H(30.5, 0, 2.7), (5.0, 5.4, 2.9)),
-                  ball(H(12, 4.6, 2.6), (6.5, 4.2, 3.6)), ball(H(12, -4.6, 2.6), (6.5, 4.2, 3.6))], 2.5)
-    trough = ball(H(21, 0, 5.8), (13.0, 4.4, 3.2))
+    base = union([cone(H(6, 0, 4.0), H(17, 0, 3.3), 4.4, 5.3), cone(H(17, 0, 3.3), H(36, 0, 3.4), 5.3, 3.8), ball(H(37, 0, 3.3), (4.6, 4.8, 2.6)),
+                  ball(H(9, 5.0, 5.0), (6.5, 4.0, 5.0)), ball(H(9, -5.0, 5.0), (6.5, 4.0, 5.0)),
+                  ball(H(22, 5.4, 3.4), (11, 2.4, 3.0)), ball(H(22, -5.4, 3.4), (11, 2.4, 3.0))], 2.5)
+    trough = ball(H(23.5, 0, 5.9), (16.5, 4.6, 3.3))
 
     def f(p):
         d = base(p)
-        d = np.maximum(d, p[:, 2] - (HEAD[2] + 5.7))        # tucked up under the top lip
+        d = np.maximum(d, p[:, 2] - (HEAD[2] + 5.7 + lip_curve(p[:, 0])))        # tucked up under the top lip
         return np.maximum(d, -trough(p))
     return f
 
 
 def tongue_field():
     """broad and flat, with a soft middle groove"""
-    base = union([cone(H(10, 0, 3), H(18, 0, 3.1), 2.9, 3.2), cone(H(18, 0, 3.1), H(26.5, 0, 3.2), 3.2, 2.5)], 1.0)
-    groove = cone(H(11, 0, 4.75), H(27, 0, 4.75), 0.55, 0.55)
+    base = union([cone(H(10, 0, 3), H(18, 0, 3.1), 2.9, 3.2), cone(H(18, 0, 3.1), H(28, 0, 3.2), 3.2, 2.7),
+                  cone(H(28, 0, 3.2), H(36, 0, 3.2), 2.7, 1.5)], 1.0)
+    groove = cone(H(11, 0, 4.75), H(30, 0, 4.75), 0.55, 0.55)
+    fork = cone(H(32.5, 0, 3.2), H(41, 0, 3.2), 0.12, 1.7)
 
     def f(p):
         q = p.copy()
         q[:, 1] *= 0.78
         q[:, 2] = HEAD[2] + 3.1 + (q[:, 2] - HEAD[2] - 3.1) * 2.4
         d = base(q) * 0.45
-        return np.maximum(d, -groove(p))
+        return np.maximum(np.maximum(d, -groove(p)), -fork(p))
     return f
 
 
