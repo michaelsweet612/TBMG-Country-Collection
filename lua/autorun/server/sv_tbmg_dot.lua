@@ -59,6 +59,8 @@ end
 function TBMG_DOT.Detour(pos, nose, right, steer, want, halfW, halfL)
     local shut = TBMG_DOT.BlockAhead(pos, nose, right)
     if shut then return 0, math.min(want, math.max(0, (shut - 190) * 1.1)) end     -- no way round a road block
+    local riot = TBMG_RIOT and TBMG_RIOT.BlockAhead and TBMG_RIOT.BlockAhead(pos, nose, right)
+    if riot then return 0, math.min(want, math.max(0, (riot - TBMG_RIOT.Standoff) * 0.8)) end    -- nor a riot line
     local look = 440
     local ahead = TBMG_DOT.ConeClearance(pos, nose, halfW, halfL, look)
     if ahead >= look then return steer, want end

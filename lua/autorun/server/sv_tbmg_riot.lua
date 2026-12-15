@@ -6,7 +6,8 @@
     up. The shields stop most of what comes from the front.
 
     Police are never targets, and the line opens a little door to let them by.
-    Civilians keep well away from it.
+    Civilians keep well away from it, and so does ambient traffic: cars stop well
+    short of the line, and one that does bump somebody is not an attack on them.
 ===========================================================================--]]
 
 TBMG_RIOT = TBMG_RIOT or {}
@@ -381,6 +382,64 @@ local function Civilian(e)
     return not (gang and next(gang.angry))                                                                      -- or itching for it
 end
 
+-- ------------------------------------------------------------------ traffic keeps its distance
+
+local STANDOFF = 430          -- cars wait this far back
+local SIDE = 150              -- and give the ends of the line this much room too
+
+--- cars nobody is driving, which are only ever a nuisance to the line (never "the suspect")
+R.TrafficClasses = {
+    ent_tbmg_civilian_car = true, ent_tbmg_taxi = true, ent_tbmg_van = true, ent_tbmg_ambulance = true,
+    ent_tbmg_firetruck = true, ent_tbmg_coroner_van = true, ent_tbmg_detective_car = true, ent_tbmg_truck_driver = true,
+    ent_tbmg_dot_truck = true,
+}
+
+--- A line's two ends (a stop line across the road), for as long as it has anybody standing in it.
+local function Ends(line)
+    local now = CurTime()
+    if line.endsAt and now < line.endsAt then return line.a, line.b end
+    local lo, hi
+    for _, npc in ipairs(line.members) do
+        if IsValid(npc) and npc:Health() > 0 then
+            local along = (npc:GetPos() - line.at):Dot(line.right)
+            lo, hi = math.min(lo or along, along), math.max(hi or along, along)
+        end
+    end
+    line.endsAt = now + 0.5
+    if not lo then line.a, line.b = nil, nil return nil end
+    line.a, line.b = line.at + line.right * (lo - SIDE), line.at + line.right * (hi + SIDE)
+    return line.a, line.b
+end
+
+--- How far ahead a riot line's stop line is (nil if there is none that way), measured like the DOT road blocks.
+function R.BlockAhead(pos, nose, right)
+    local best
+    for _, line in ipairs(R.Lines) do
+        local a, b = Ends(line)
+        if a and math.abs(a.z - pos.z) < 150 then
+            local ex, ey = b.x - a.x, b.y - a.y
+            local den = nose.x * ey - nose.y * ex
+            if math.abs(den) > 0.001 then
+                for _, off in ipairs({ -36, 0, 36 }) do
+                    local px, py = a.x - pos.x - right.x * off, a.y - pos.y - right.y * off
+                    local d = (px * ey - py * ex) / den
+                    local u = (px * nose.y - py * nose.x) / den
+                    if d > 0 and d < 900 and u >= 0 and u <= 1 and (not best or d < best) then best = d end
+                end
+            end
+        end
+    end
+    return best
+end
+R.Standoff = STANDOFF
+
+--- is this car something other than the police (they have their own business here) or somebody's own wheels
+function R.AvoidedBy(veh)
+    if not IsValid(veh) or veh.IsMCPDUnit or IsValid(veh.PlayerDriver) then return false end
+    local cls = veh:GetClass()
+    return cls:sub(1, 9) ~= "ent_mcpd_" and (R.TrafficClasses[cls] == true or veh.IsTBMGTraffic == true)
+end
+
 local nextShoo = 0
 hook.Add("Think", "TBMG_Riot_CiviliansKeepClear", function()
     local now = CurTime()
@@ -409,6 +468,10 @@ hook.Add("EntityTakeDamage", "TBMG_Riot_Shield", function(target, dmg)
     if not state then return end
     local att = dmg:GetAttacker()
     if not IsValid(att) or att == target or att.TBMG_Riot then return end
+    if R.TrafficClasses[att:GetClass()] and not IsValid(att.PlayerDriver) then
+        dmg:ScaleDamage(0.2)                                    -- a driverless civilian car is a nuisance, not an attack
+        return
+    end
     if att:IsPlayer() or att:IsNPC() then
         Angered(att)
     else                                                        -- hit by a thing: who threw it?

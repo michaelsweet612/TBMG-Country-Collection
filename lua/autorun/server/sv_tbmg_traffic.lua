@@ -449,6 +449,15 @@ function TBMG_TRAFFIC.ComputeTrafficFollowSpeed(veh, pos, nose, cruiseMax)
     if cache and now < cache.t then return cache.cap, cache.brake, cache.close end
 
     local cap, brake, close = nil, false, false
+    -- a riot line across the road: ambient traffic waits well short of it and keeps out of that part of town
+    if TBMG_RIOT and TBMG_RIOT.AvoidedBy and TBMG_RIOT.AvoidedBy(veh) then
+        local shut = TBMG_RIOT.BlockAhead(pos, nose, nose:Angle():Right())
+        if shut and shut < 900 then
+            local room = shut - TBMG_RIOT.Standoff
+            cap, brake = math.max(0, room * 0.8), room < 160
+            if room < 40 then cap, brake, close = 0, true, false end
+        end
+    end
     local vel        = veh:GetVelocity()
     local selfFwd    = math.max(0, vel.x * nose.x + vel.y * nose.y)
     local filterTbl  = { veh }
@@ -465,7 +474,7 @@ function TBMG_TRAFFIC.ComputeTrafficFollowSpeed(veh, pos, nose, cruiseMax)
         mask   = MASK_SOLID,
     })
 
-    if tr.Hit and IsValid(tr.Entity) and IsTrafficObstacleEnt(tr.Entity) then
+    if tr.Hit and IsValid(tr.Entity) and IsTrafficObstacleEnt(tr.Entity) and not (cap and cap < 20) then
         local gap      = tr.Fraction * scan
         local otherVel = tr.Entity:GetVelocity()
         local otherFwd = math.max(0, otherVel.x * nose.x + otherVel.y * nose.y)
@@ -473,7 +482,7 @@ function TBMG_TRAFFIC.ComputeTrafficFollowSpeed(veh, pos, nose, cruiseMax)
         local stdGap   = minGap + otherFwd * 0.6
         local desired  = math.Clamp(otherFwd + (gap - stdGap) * 0.9, 0, cruiseMax)
         if desired < cruiseMax then
-            cap   = desired
+            cap   = cap and math.min(cap, desired) or desired
             brake = desired < (selfFwd - 35)
             close = (gap <= minGap + 10) and otherFwd < 25
         end

@@ -83,6 +83,8 @@ function SWEP:SetupDataTables()
     self:NetworkVar("Float", 0, "ReloadStart")            -- when this magazine swap began, 0 = not reloading
 end
 
+local HEAT_SHOT, HEAT_COOL = 0.4, 2.5                      -- spread gained per round, and lost per second
+
 local RELOAD_TIME = 2.4                                   -- matches TBMG_SWATGRIP.RELOAD_TIME
 
 local function Reloading(self)
@@ -110,7 +112,13 @@ function SWEP:PrimaryAttack(npcShootPos, npcShootDir)
     end
     self:SetNextPrimaryFire(CurTime() + 0.09)
 
-    local spread = isPly and 0.018 or 0.045
+    -- A tap lands exactly where the crosshair is. Holding the trigger opens the spread up (the crosshair opens with
+    -- it); aimed down the sight it stays much tighter. Nothing random is added to your view, so it never pulls off.
+    local now = CurTime()
+    self.TBMG_Heat = math.max(0, (self.TBMG_Heat or 0) - (now - (self.TBMG_HeatAt or now)) * HEAT_COOL)
+    local aimed = isPly and owner:KeyDown(IN_ATTACK2)
+    local spread = isPly and (aimed and 0.007 or 0.022) * math.min(1, self.TBMG_Heat) or 0.045
+    self.TBMG_Heat, self.TBMG_HeatAt = math.min(1, self.TBMG_Heat + HEAT_SHOT), now
     owner:FireBullets({
         Num      = 1,
         Src      = npcShootPos or owner:GetShootPos(),
@@ -127,7 +135,7 @@ function SWEP:PrimaryAttack(npcShootPos, npcShootDir)
     self:SetNWFloat("TBMG_Kick", CurTime())
     if isPly then
         owner:SetAnimation(PLAYER_ATTACK1)
-        owner:ViewPunch(Angle(-0.5, math.Rand(-0.25, 0.25), 0))
+        owner:ViewPunch(Angle(-0.5, 0, 0))
     end
 end
 
@@ -269,7 +277,24 @@ if CLIENT then
         if a > 0 then return 1 - a * (0.2 + 0.45 * f) end
     end
 
-    function SWEP:DoDrawCrosshair() return (self.TBMG_Aim or 0) > 0.3 end
+    --- hip fire: four ticks that open with the spread (the shot goes inside them); aimed, the sight is the aim
+    function SWEP:DoDrawCrosshair(x, y)
+        if (self.TBMG_Aim or 0) > 0.3 then return true end
+        local heat = math.max(0, (self.TBMG_Heat or 0) - (CurTime() - (self.TBMG_HeatAt or 0)) * HEAT_COOL)
+        local sc = math.Clamp(ScrH() / 720, 0.8, 2.2)
+        local gap = math.Round((5 + heat * 17) * sc)
+        local len = math.Round(7 * sc)
+        for _, c in ipairs({ { Color(0, 0, 0, 150), 1 }, { Color(255, 255, 255, 235), 0 } }) do
+            surface.SetDrawColor(c[1])
+            local o = c[2]
+            surface.DrawRect(x - 1 - o, y - gap - len - o, 2 + o * 2, len + o * 2)
+            surface.DrawRect(x - 1 - o, y + gap - o, 2 + o * 2, len + o * 2)
+            surface.DrawRect(x - gap - len - o, y - 1 - o, len + o * 2, 2 + o * 2)
+            surface.DrawRect(x + gap - o, y - 1 - o, len + o * 2, 2 + o * 2)
+            surface.DrawRect(x - 1 - o, y - 1 - o, 2 + o * 2, 2 + o * 2)
+        end
+        return true
+    end
 
     -- the view through the magnifier: a round eyepiece with the red ring and dot in the middle
     local function Disc(x, y, r0, r1, col)

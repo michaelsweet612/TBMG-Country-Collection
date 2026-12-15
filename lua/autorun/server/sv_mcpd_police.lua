@@ -5390,6 +5390,10 @@ local function ResolveTrueCriminalAttacker(attacker, inflictor, dmginfo)
             if IsValid(attOwner) and (attOwner:IsNPC() or attOwner:IsNextBot()) then
                 return attOwner
             end
+            -- an ambient car nobody is driving (traffic) is nobody's crime: never the car, never a player
+            if TBMG_RIOT and TBMG_RIOT.TrafficClasses and TBMG_RIOT.TrafficClasses[attacker:GetClass()] and not IsValid(attacker.PlayerDriver) then
+                return NULL
+            end
             -- If attacker is a vehicle, ONLY blame a player who is actively driving it right now!
             if attacker:IsVehicle() or IsValid(attacker.PlayerDriver) then
                 local drv = MCPD_POLICE.GetVehicleDriverPlayer and MCPD_POLICE.GetVehicleDriverPlayer(attacker) or attacker.PlayerDriver
