@@ -1,42 +1,54 @@
 include("shared.lua")
 
 -- ============================================================================
--- Two great leaves hinged along the middle, spikes round the rim. Open, they lie
--- flat on the ground; shut, they stand up into a pod taller than a person.
+-- A great flytrap pad: two round lobes joined down the middle, long red thorns
+-- round the rim. Open, it lies flat on the ground; shut, the lobes stand up into
+-- a fat olive pod with the thorns laced together over the seam.
 -- Vertex coloured, in the plant's own frame: x along the hinge, y across it.
 -- The open and shut shapes are built once; only the moving moments are rebuilt.
 -- ============================================================================
 
 local OPEN, WARN, SNAP, HOLD, OPENING, EMPTY, DEAD = 0, 1, 2, 3, 4, 5, 6
 
-local Mat = CreateMaterial("tbmg_carnivorous_plant_v1", "UnlitGeneric", {
+local Mat = CreateMaterial("tbmg_carnivorous_plant_v2", "UnlitGeneric", {
     ["$basetexture"] = "color/white",
     ["$vertexcolor"] = "1",
     ["$nocull"]      = "1",
 })
 
-local R        = 72                  -- radius lying open
-local SHUT_LEN = 48                  -- half length of the pod along the hinge
-local SHUT_W   = 36                  -- how far each leaf bulges
-local SHUT_H   = 112
-local COLS, ROWS = 18, 8             -- along the hinge, hinge to rim
-local SPIKES   = 13                  -- on each leaf
+local R        = 92                  -- radius lying open
+local SHUT_LEN = 56                  -- half length of the pod along the hinge
+local SHUT_W   = 44                  -- how far each lobe bulges
+local SHUT_H   = 108
+local COLS, ROWS = 32, 11            -- round the rim, hinge to rim
+local SPIKES   = 15                  -- on each lobe
 
 local sin, cos, sqrt, max, min, pi = math.sin, math.cos, math.sqrt, math.max, math.min, math.pi
-local atan2 = math.atan2
+local atan2, abs, floor = math.atan2, math.abs, math.floor
 
 local SUN = { 0.35, 0.25, 0.9 }
 
 local function lerp(t, a, b) return a + (b - a) * t end
 
---- one point of a leaf: side s (+1 / -1), u along the hinge (-1..1), v hinge to rim (0..1), c = how shut
+--- the same "random" number every time for the same pair
+local function Hash(a, b)
+    local v = sin(a * 12.9898 + b * 78.233) * 43758.5453
+    return v - floor(v)
+end
+
+--- one point of a lobe: side s (+1 / -1), u round the rim (-1..1), v hinge to rim (0..1), c = how shut
 local function LeafPoint(s, u, v, c)
-    local half = sqrt(max(0, 1 - u * u))
-    local ox, oy, oz = R * u, s * (1.5 + R * v * half), 2 + 8 * v * v
+    local phi = u * pi / 2
+    local sp, cp = sin(phi), max(0, cos(phi))
+    -- open: a half disc, with a notch where the two lobes part at each end
+    local ox = lerp(v ^ 0.7, R * 0.70 * u, R * 0.95 * sp)
+    local oy = s * (0.3 + R * v * (0.09 + 0.91 * cp ^ 0.75))
+    local oz = 3 + 10 * v ^ 3 - 1.0 * max(0, 1 - v * 6)
     if c <= 0 then return ox, oy, oz end
-    local x = SHUT_LEN * u * (1 - 0.08 * v)
-    local y = s * (1 + SHUT_W * sin(pi * v * 0.95) * half ^ 0.7)
-    local z = 2 + SHUT_H * v * half ^ 0.55
+    -- shut: half an egg, its rim meeting the other lobe's down the middle
+    local x = SHUT_LEN * sp * lerp(v, 0.74, 1) + SHUT_LEN * 0.16 * sp * sin(pi * v)
+    local y = s * (1 + SHUT_W * sin(pi * (0.11 + 0.83 * v)) * cp ^ 0.55)
+    local z = 2 + SHUT_H * cp ^ 0.5 * v ^ 0.85
     -- swing up round the hinge
     local ay, az = s * oy, s * y
     local r = lerp(c, sqrt(ay * ay + oz * oz), sqrt(az * az + z * z))
@@ -46,7 +58,7 @@ end
 
 local function Shade(nx, ny, nz)
     local d = nx * SUN[1] + ny * SUN[2] + nz * SUN[3]
-    return 0.62 + 0.38 * math.abs(d)
+    return 0.60 + 0.40 * abs(d)
 end
 
 local function Tri(out, a, b, c)
@@ -59,25 +71,41 @@ local function V(x, y, z, r, g, b, shade)
     return { x, y, z, min(255, r * shade), min(255, g * shade), min(255, b * shade) }
 end
 
---- inside: rose-red at the hinge warming to gold-green at the lip
-local function InnerColour(v)
-    if v < 0.55 then
-        local t = v / 0.55
-        return lerp(t, 118, 178), lerp(t, 22, 58), lerp(t, 34, 40)
+-- inside of a lobe, hinge to rim: { v, r, g, b }
+local INNER = {
+    { 0.00, 92, 70, 28 }, { 0.10, 140, 112, 42 }, { 0.45, 166, 134, 52 }, { 0.68, 158, 130, 46 },
+    { 0.78, 188, 126, 44 }, { 0.86, 140, 52, 28 }, { 0.93, 172, 96, 40 }, { 1.00, 128, 32, 22 },
+}
+-- outside
+local OUTER = {
+    { 0.00, 44, 50, 20 }, { 0.35, 74, 88, 30 }, { 0.70, 98, 104, 34 }, { 0.80, 112, 66, 28 }, { 1.00, 128, 28, 24 },
+}
+
+local function Ramp(t, v)
+    for k = 2, #t do
+        local b = t[k]
+        if v <= b[1] then
+            local a = t[k - 1]
+            local f = (v - a[1]) / (b[1] - a[1])
+            return lerp(f, a[2], b[2]), lerp(f, a[3], b[3]), lerp(f, a[4], b[4])
+        end
     end
-    local t = min(1, (v - 0.55) / 0.35)
-    return lerp(t, 178, 150), lerp(t, 58, 152), lerp(t, 40, 46)
+    local b = t[#t]
+    return b[2], b[3], b[4]
 end
 
-local function Leaf(out, s, c, bulge)
+--- the points of a lobe and which way each faces (toward the inside of the trap)
+local function Surface(s, c)
     local pts, nrm = {}, {}
     for i = 0, COLS do
-        -- closer columns toward the ends, so the outline stays round
-        local u = -cos(pi * i / COLS)
+        local u = -1 + 2 * i / COLS
         pts[i] = {}
         for j = 0, ROWS do
             local v = j / ROWS
-            pts[i][j] = { LeafPoint(s, u, v, c) }
+            local x, y, z = LeafPoint(s, u, v, c)
+            -- creases running out from the middle, flattening out as it swells shut
+            z = z + (1 - c) * sin(i * 2.4 + Hash(i, 3) * 2) * 1.5 * v
+            pts[i][j] = { x, y, z }
         end
     end
     for i = 0, COLS do
@@ -90,13 +118,18 @@ local function Leaf(out, s, c, bulge)
             local nx, ny, nz = s * (uy * vz - uz * vy), s * (uz * vx - ux * vz), s * (ux * vy - uy * vx)
             local len = sqrt(nx * nx + ny * ny + nz * nz)
             if len < 1e-6 then nx, ny, nz, len = 0, -s * c, 1 - c, 1 end
-            nrm[i][j] = { nx / len, ny / len, nz / len }                -- toward the inside of the trap
+            nrm[i][j] = { nx / len, ny / len, nz / len }
         end
     end
+    return pts, nrm
+end
+
+local function Leaf(out, s, c, bulge)
+    local pts, nrm = Surface(s, c)
 
     if bulge and bulge.s == s then                                      -- a fist or a foot from inside
         for i = 0, COLS do
-            local u = -cos(pi * i / COLS)
+            local u = -1 + 2 * i / COLS
             for j = 0, ROWS do
                 local v = j / ROWS
                 local d = (u - bulge.u) ^ 2 + (v - bulge.v) ^ 2
@@ -112,15 +145,17 @@ local function Leaf(out, s, c, bulge)
         local function P(i, j)
             local p, n = pts[i][j], nrm[i][j]
             local v = j / ROWS
-            local r, g, b
+            local shade = Shade(n[1], n[2], n[3]) * (0.90 + 0.20 * Hash(i + surface * 40, j))
             if inner then
-                r, g, b = InnerColour(v)
-                if i % 3 == 0 and j < ROWS then r, g, b = r * 0.78, g * 0.74, b * 0.78 end   -- veins
-                return V(p[1], p[2], p[3], r, g, b, Shade(n[1], n[2], n[3]))
+                local r, g, b = Ramp(INNER, v)
+                if i % 4 == 2 and v < 0.8 then r, g, b = r * 0.74, g * 0.68, b * 0.72 end       -- veins
+                return V(p[1], p[2], p[3], r, g, b, shade)
             end
-            r, g, b = lerp(v, 58, 104), lerp(v, 86, 128), lerp(v, 32, 40)
-            if i % 3 == 0 then r, g, b = r * 0.8, g * 0.8, b * 0.8 end
-            return V(p[1] - n[1] * 2.6, p[2] - n[2] * 2.6, p[3] - n[3] * 2.6, r, g, b, Shade(n[1], n[2], n[3]))
+            local r, g, b = Ramp(OUTER, v)
+            local spot = Hash(i, j * 7)
+            if spot > 0.78 then r, g, b = r * 0.55, g * 0.55, b * 0.6                            -- blotches
+            elseif spot < 0.10 then r, g, b = r * 1.35, g * 1.2, b end
+            return V(p[1] - n[1] * 3.2, p[2] - n[2] * 3.2, p[3] - n[3] * 3.2, r, g, b, shade)
         end
         for i = 0, COLS - 1 do
             for j = 0, ROWS - 1 do
@@ -130,72 +165,104 @@ local function Leaf(out, s, c, bulge)
             end
         end
     end
+
+    -- the fat red lip round the rim
+    local function Lip(i, k)
+        local p, q, n = pts[i][ROWS], pts[i][ROWS - 1], nrm[i][ROWS]
+        local ex, ey, ez = p[1] - q[1], p[2] - q[2], p[3] - q[3]
+        local l = max(1e-6, sqrt(ex * ex + ey * ey + ez * ez))
+        ex, ey, ez = ex / l, ey / l, ez / l
+        local lift, out_ = ({ 2.4, 0.6, -3.6 })[k], ({ -0.5, 3.8, -0.5 })[k]
+        local col = ({ { 152, 44, 28 }, { 168, 56, 30 }, { 86, 26, 20 } })[k]
+        return V(p[1] + n[1] * lift + ex * out_, p[2] + n[2] * lift + ey * out_, p[3] + n[3] * lift + ez * out_,
+            col[1], col[2], col[3], Shade(n[1], n[2], n[3]))
+    end
+    for i = 0, COLS - 1 do
+        for k = 1, 2 do
+            local a, b, d, e = Lip(i, k), Lip(i + 1, k), Lip(i + 1, k + 1), Lip(i, k + 1)
+            Tri(out, a, b, d)
+            Tri(out, a, d, e)
+        end
+    end
 end
 
---- a tapering spike from p along d
-local function Spike(out, px, py, pz, dx, dy, dz, len, rad, base, tip)
+--- a thorn from p: a thick root heading along d, then a thinner end bending toward e
+local function Thorn(out, px, py, pz, dx, dy, dz, ex, ey, ez, len, rad)
     local l = sqrt(dx * dx + dy * dy + dz * dz)
     dx, dy, dz = dx / l, dy / l, dz / l
+    l = sqrt(ex * ex + ey * ey + ez * ez)
+    ex, ey, ez = ex / l, ey / l, ez / l
     local ax, ay, az = -dy, dx, 0                                       -- any two directions across it
     if ax * ax + ay * ay < 1e-4 then ax, ay, az = 1, 0, 0 end
     l = sqrt(ax * ax + ay * ay + az * az)
     ax, ay, az = ax / l, ay / l, az / l
     local bx, by, bz = dy * az - dz * ay, dz * ax - dx * az, dx * ay - dy * ax
-    local top = V(px + dx * len, py + dy * len, pz + dz * len, tip[1], tip[2], tip[3], 1)
-    local function Ring(k)
+    local mx, my, mz = px + dx * len * 0.55, py + dy * len * 0.55, pz + dz * len * 0.55
+    local tx, ty, tz = mx + ex * len * 0.45, my + ey * len * 0.45, mz + ez * len * 0.45
+    local function Ring(k, cx, cy, cz, rr, r, g, b)
         local t = k / 5 * pi * 2
         local nx, ny, nz = ax * cos(t) + bx * sin(t), ay * cos(t) + by * sin(t), az * cos(t) + bz * sin(t)
-        return V(px + nx * rad, py + ny * rad, pz + nz * rad, base[1], base[2], base[3], Shade(nx, ny, nz))
+        return V(cx + nx * rr, cy + ny * rr, cz + nz * rr, r, g, b, Shade(nx, ny, nz))
     end
-    for k = 0, 4 do Tri(out, Ring(k), Ring(k + 1), top) end
+    local tip = V(tx, ty, tz, 176, 120, 66, 1)
+    for k = 0, 4 do
+        local a, b = Ring(k, px, py, pz, rad, 96, 24, 20), Ring(k + 1, px, py, pz, rad, 96, 24, 20)
+        local c, d = Ring(k + 1, mx, my, mz, rad * 0.55, 156, 42, 28), Ring(k, mx, my, mz, rad * 0.55, 156, 42, 28)
+        Tri(out, a, b, c)
+        Tri(out, a, c, d)
+        Tri(out, d, c, tip)
+    end
 end
-
-local SPIKE_BASE, SPIKE_TIP = { 112, 30, 30 }, { 222, 178, 120 }
-local HAIR_BASE, HAIR_TIP = { 188, 90, 70 }, { 245, 215, 170 }
 
 local function Teeth(out, s, c)
     for k = 0, SPIKES - 1 do
-        -- the two leaves' spikes are staggered so they lace together
-        local t = pi * (k + (s > 0 and 0.32 or 0.68)) / SPIKES
-        local u = -cos(t)
-        local x, y, z = LeafPoint(s, u, 0.985, c)
-        local ox, oy, oz = x / R * 0.9, s * sin(t) * 0.9, 0.55        -- open: out and up
-        local sx, sy, sz = u * 0.25, -s * 0.8, 0.62                    -- shut: across the top
-        Spike(out, x, y, z, lerp(c, ox, sx), lerp(c, oy, sy), lerp(c, oz, sz), 23 - 6 * math.abs(u) ^ 3, 2.7, SPIKE_BASE, SPIKE_TIP)
+        -- the two lobes' thorns are staggered so they lace together
+        local u = -1 + 2 * (k + (s > 0 and 0.30 or 0.70)) / SPIKES
+        u = u * 0.95
+        local x, y, z = LeafPoint(s, u, 0.99, c)
+        local phi = u * pi / 2
+        local len = (42 - 8 * abs(u) ^ 3) * (0.86 + 0.28 * Hash(k, s)) * (1 + 0.45 * c)   -- reaching further once shut
+        -- open: straight out from the rim, lifting at the end
+        local ox, oy, oz = sin(phi) * 0.9, s * cos(phi), 0.48
+        -- shut: across the seam to the other side, splayed along the pod's curve
+        local sx, sy, sz = sin(phi) * 0.62, -s * 0.78, cos(phi) * 0.52
+        local dx, dy, dz = lerp(c, ox, sx), lerp(c, oy, sy), lerp(c, oz, sz)
+        Thorn(out, x, y, z, dx, dy, dz, lerp(c, ox * 0.6, sx), lerp(c, oy * 0.6, sy), lerp(c, 0.95, sz - 0.34), len, 3.5)
     end
     for k = -1, 1 do                                                   -- the trigger hairs inside
-        local x, y, z = LeafPoint(s, k * 0.36, 0.5 + (k == 0 and 0.1 or 0), c)
-        Spike(out, x, y, z, 0, -s * c, 1 - c * 0.8, 9, 1.0, HAIR_BASE, HAIR_TIP)
+        local x, y, z = LeafPoint(s, k * 0.4, 0.5 + (k == 0 and 0.1 or 0), c)
+        Thorn(out, x, y, z, 0, -s * c, 1 - c * 0.8, 0, -s * c, 1 - c * 0.8, 10, 1.1)
     end
 end
 
---- the small leaves it grows out of
-local function Rosette(out)
-    for k = 0, 8 do
-        local a = k / 9 * pi * 2 + 0.2
-        local ca, sa = cos(a), sin(a)
-        local long = 92 + 9 * (k % 3)
-        local function P(d, w, z, g)
-            return V(ca * d - sa * w, sa * d + ca * w, z, 46 + g * 0.3, 74 + g, 30, 1)
-        end
-        local root, l, r, mid, tip = P(0, 0, 1.6, 0), P(long * 0.62, 13, 0.8, 12), P(long * 0.62, -13, 0.8, 12),
-            P(long * 0.62, 0, 2.8, 30), P(long, 0, 1.4, 22)
-        Tri(out, root, l, mid)
-        Tri(out, root, mid, r)
-        Tri(out, mid, l, tip)
-        Tri(out, mid, tip, r)
+--- one small dry leaf: a flat diamond at (x, y, z), turned by a and tipped by t
+local function Fleck(out, x, y, z, a, t, size, k)
+    local ca, sa, ct, st = cos(a), sin(a), cos(t), sin(t)
+    local function P(f, w) return V(x + ca * f * ct - sa * w, y + sa * f * ct + ca * w, z + f * st, 176 + 40 * k, 150 + 30 * k, 34, 0.95) end
+    local nose, tail, l, r = P(size, 0), P(-size, 0), P(0, size * 0.42), P(0, -size * 0.42)
+    Tri(out, nose, l, tail)
+    Tri(out, nose, tail, r)
+end
+
+--- fallen leaves lying on the open pad
+local function Litter(out, c)
+    if c > 0.4 then return end
+    for k = 1, 14 do
+        local s = k % 2 == 0 and 1 or -1
+        local x, y, z = LeafPoint(s, Hash(k, 1) * 1.6 - 0.8, 0.15 + Hash(k, 2) * 0.65, c)
+        Fleck(out, x, y, z + 2.2, Hash(k, 3) * 6.3, 0, 2.6 + Hash(k, 4) * 2.4, Hash(k, 5))
     end
 end
 
---- the thick root the two leaves hinge on, sitting in the soil
+--- the knuckle of root the lobes hinge on, sitting in the soil
 local function Base(out)
     local N = 12
     local function P(i, ring)
         local a = i / N * pi * 2
-        local rx, ry, z = 0, 0, 7
-        if ring == 1 then rx, ry, z = 40, 9, 4.5 elseif ring == 2 then rx, ry, z = 52, 15, -0.5 end
+        local rx, ry, z = 0, 0, 1.4
+        if ring == 1 then rx, ry, z = 46, 10, 0.8 elseif ring == 2 then rx, ry, z = 62, 18, -0.5 end
         local k = 1 - ring * 0.2
-        return V(cos(a) * rx, sin(a) * ry, z, 74 * k, 96 * k, 34 * k, 1)
+        return V(cos(a) * rx, sin(a) * ry, z, 84 * k, 66 * k, 30 * k, 1)
     end
     for i = 0, N - 1 do
         Tri(out, P(i, 0), P(i, 1), P(i + 1, 1))
@@ -207,11 +274,26 @@ end
 --- every triangle of the plant, `c` shut (0..1), with an optional punch bulge
 local function BuildPlant(c, bulge)
     local out = {}
-    Rosette(out)
     Base(out)
     for s = -1, 1, 2 do
         Leaf(out, s, c, bulge)
         Teeth(out, s, c)
+    end
+    Litter(out, c)
+    return out
+end
+
+--- the leaves thrown up by the snap, `t` seconds after it
+local function Burst(t)
+    local out = {}
+    for k = 1, 22 do
+        local a, out_ = Hash(k, 11) * 6.3, 30 + Hash(k, 12) * 90
+        local up = 150 + Hash(k, 13) * 130
+        local z = 40 + up * t - 190 * t * t
+        if z > 2 then
+            Fleck(out, cos(a) * (24 + out_ * t), sin(a) * (24 + out_ * t), z, a + t * 7 * (Hash(k, 14) - 0.5),
+                sin(t * 9 + k) * 1.2, 3 + Hash(k, 15) * 2.5, Hash(k, 16))
+        end
     end
     return out
 end
@@ -242,7 +324,7 @@ local function Cached(c)
 end
 
 function ENT:Initialize()
-    self:SetRenderBounds(Vector(-120, -120, -10), Vector(120, 120, 150))
+    self:SetRenderBounds(Vector(-160, -160, -10), Vector(160, 160, 220))
 end
 
 --- how shut it is now, and how it is shaking
@@ -277,13 +359,14 @@ function ENT:Draw()
     local pos, ang = self:GetPos(), self:GetAngles()
 
     -- the camera of whoever is inside looks here (see the Venus Flytrap's view)
-    self.LastHeadPos = pos + Vector(0, 0, 52)
+    self.LastHeadPos = pos + Vector(0, 0, 58)
+    self.CamDist = 215
 
     local bulge
     local age = now - self:GetLastBumpTime()
     if state == HOLD and age >= 0 and age < 0.22 then
         local seq = self:GetBumpSeq()
-        bulge = { s = seq % 2 == 0 and 1 or -1, u = ((seq * 37) % 11) / 11 - 0.45, v = 0.3 + ((seq * 53) % 7) / 14,
+        bulge = { s = seq % 2 == 0 and 1 or -1, u = ((seq * 37) % 11) / 11 - 0.45, v = 0.35 + ((seq * 53) % 7) / 16,
                   k = 1 - age / 0.22 }
         jx, jy = jx + math.Rand(-1.5, 1.5), jy + math.Rand(-1.5, 1.5)
     end
@@ -307,6 +390,15 @@ function ENT:Draw()
         mesh.End()
     else
         Cached(c >= 1 and 1 or 0):Draw()
+    end
+    local since = now - self:GetStateStart()
+    if (state == HOLD or state == EMPTY) and since < 1.3 then
+        local tris = Burst(since)
+        if #tris > 0 then
+            mesh.Begin(MATERIAL_TRIANGLES, #tris / 3)
+            Emit(tris)
+            mesh.End()
+        end
     end
     cam.PopModelMatrix()
     render.SetColorModulation(1, 1, 1)

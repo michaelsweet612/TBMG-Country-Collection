@@ -3,7 +3,7 @@ import os
 import struct
 import sys
 import numpy as np
-from catalog import VEHICLES
+from catalog import VEHICLES, EXTRAS
 import build
 
 
@@ -46,6 +46,21 @@ def phy_pieces(path):
     return out
 
 
+def stale_colours():
+    """Models whose colour slots are not the ones their design uses now."""
+    out = []
+    for v in [fn() for fn in VEHICLES.values()] + [fn() for fn in EXTRAS.values()] + [build.parts.wheel_model(s) for s in build.parts.WHEELS]:
+        meshes = [v.m] + list(v.bars or []) + ([v.bull] if v.bull else []) + ([build.static_wheels(v)] if v.wheels else [])
+        want = {(int(t[3][0][0] * 16), int(t[3][0][1] * 16)) for m in meshes for t in m.tris if t[0] in ("pal", "chrome", "glow")}
+        d = open(os.path.join(build.MODEL_OUT, v.key + ".vvd"), "rb").read()
+        n, start = struct.unpack_from("<i", d, 16)[0], struct.unpack_from("<i", d, 56)[0]
+        uv = np.frombuffer(d, np.float32, offset=start, count=n * 12).reshape(n, 12)[:, 10:12] * 16 - 0.5
+        have = {(int(round(a)), int(round(b))) for a, b in uv if abs(a - round(a)) < 0.002 and abs(b - round(b)) < 0.002}
+        if want - have:
+            out.append(v.key)
+    return out
+
+
 if __name__ == "__main__":
     bad = 0
     for key in sys.argv[1:] or VEHICLES:
@@ -66,4 +81,8 @@ if __name__ == "__main__":
             print("    mesh", lo, hi, "\n    design", pts.min(0), pts.max(0))
         if not phys_ok:
             print("    phys", plo, phi, "\n    design", hull.min(0), hull.max(0))
+    stale = stale_colours()
+    if stale:
+        print("WRONG COLOURS (model built with another paint sheet, rebuild it):", ", ".join(stale))
+    bad += len(stale)
     print("problems:", bad)

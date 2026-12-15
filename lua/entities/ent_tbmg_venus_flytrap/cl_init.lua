@@ -1561,7 +1561,8 @@ hook.Add("CalcView", "TBMG_VenusFlytrapLockedThirdPerson", function(ply, pos, an
 
     -- Positioned slightly low-3/4 in front so the steeply downward-leaning head hides most of the interior
     -- while letting the player slightly peek between the curved shark teeth at their avatar inside!
-    local desiredCam = headPos + fwd * 116 + right * 38 + Vector(0, 0, -4)
+    local back = trap.CamDist or 116                -- a bigger trap asks to be seen from further off
+    local desiredCam = headPos + fwd * back + right * 38 + Vector(0, 0, -4)
     local tr = util.TraceLine({
         start  = headPos,
         endpos = desiredCam,

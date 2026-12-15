@@ -301,6 +301,7 @@ def main():
         if os.path.isdir(root) and not os.listdir(root):
             os.rmdir(root)
     write_lua(vehicles)
+    PAL.save()
     print("palette colours:", len(PAL.colors))
 
 

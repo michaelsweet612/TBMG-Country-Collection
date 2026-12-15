@@ -11,15 +11,15 @@ include("shared.lua")
 local OPEN, WARN, SNAP, HOLD, OPENING, EMPTY, DEAD = 0, 1, 2, 3, 4, 5, 6
 
 local STRUGGLES_NEEDED = 10
-local TRIGGER_RADIUS   = 52          -- how near the middle somebody has to stand
+local TRIGGER_RADIUS   = 66          -- how near the middle somebody has to stand
 local WARN_TIME        = 0.8         -- the trembling before it closes
 local SNAP_TIME        = 0.2
 local OPEN_TIME        = 1.2
 local REARM            = 2.0         -- it will not close again this soon after opening
-local EXIT_DIST        = 104         -- where an escaping victim lands, clear of the leaves
+local EXIT_DIST        = 140         -- where an escaping victim lands, clear of the leaves
 
-local OPEN_MINS, OPEN_MAXS = Vector(-70, -70, 0), Vector(70, 70, 8)
-local SHUT_MINS, SHUT_MAXS = Vector(-46, -36, 0), Vector(46, 36, 112)
+local OPEN_MINS, OPEN_MAXS = Vector(-92, -92, 0), Vector(92, 92, 10)
+local SHUT_MINS, SHUT_MAXS = Vector(-60, -44, 0), Vector(60, 44, 112)
 
 function ENT:SpawnFunction(ply, tr, ClassName)
     if not tr.Hit then return end
@@ -67,7 +67,7 @@ function ENT:Initialize()
     self:SetBumpSeq(0)
     self:SetLastBumpTime(0)
     self:SetTrappedVictim(NULL)
-    self:SetAimYaw(self:GetAngles().y + 90)
+    self:SetAimYaw(self:GetAngles().y)            -- looks at the laced seam, end on
     self:SnapToFloor()
     timer.Simple(0, function()
         if IsValid(self) and not self.IsDead then self:SnapToFloor() end

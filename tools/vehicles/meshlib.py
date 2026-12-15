@@ -2,7 +2,7 @@
 
 Design space: +Y = nose, +X = right, +Z = up, z = 0 is the road, units are Source units (inches).
 """
-import math, os, struct
+import json, math, os, struct
 import numpy as np
 from PIL import Image, ImageDraw, ImageFont
 
@@ -197,7 +197,17 @@ MATDIR = "models/tbmg/vehicles"
 
 class Palette:
     CELL, N = 16, 16
-    def __init__(self): self.colors = []
+    # Compiled models point at a color by its slot on the sheet, so a color must never change slot:
+    # the order is kept in palette.json, and new colors are only ever added at the end.
+    FILE = os.path.join(os.path.dirname(os.path.abspath(__file__)), "palette.json")
+    def __init__(self):
+        self.colors = []
+        if os.path.isfile(self.FILE):
+            with open(self.FILE) as f:
+                self.colors = [tuple(c) for c in json.load(f)]
+    def save(self):
+        with open(self.FILE, "w", newline="\n") as f:
+            f.write(json.dumps([list(c) for c in self.colors]) + "\n")
     def mat(self, rgb, glow=False, shiny=False):
         rgb = tuple(int(v) for v in rgb)
         if rgb not in self.colors: self.colors.append(rgb)
