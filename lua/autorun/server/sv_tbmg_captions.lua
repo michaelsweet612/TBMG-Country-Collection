@@ -1,6 +1,7 @@
 --[[===========================================================================
-    Closed captions for sounds: every gun, the gear, the police voices, and the
-    creatures whose noises had no caption of their own.
+    Closed captions for the addon's own sounds: its guns and gear, its police
+    voices, and its creatures whose noises had no caption of their own. The
+    game's own guns and sounds already have captions, so they are left alone.
 
     One place listens to every sound the server plays and names the ones it
     knows, so a new gun or gadget is captioned as soon as it makes a noise.
@@ -16,17 +17,15 @@ local C = TBMG_CAPTIONS
 local CV_GUNS = CreateConVar("tbmg_captions_guns", "1", bit.bor(FCVAR_ARCHIVE, FCVAR_REPLICATED),
     "Show Closed Captions for gunfire, reloads and weapon gear (1 = on [default], 0 = off).", 0, 1)
 
+-- the addon's own guns: the only ones that get gun captions
 local GUNS = {
     weapon_mcpd_glock = "Glock", weapon_mcpd_rifle = "SWAT rifle", weapon_mcpd_beanbag = "Beanbag shotgun",
-    weapon_mcpd_taser = "Taser", weapon_pistol = "Pistol", weapon_357 = "Revolver", weapon_smg1 = "SMG",
-    weapon_ar2 = "Pulse rifle", weapon_shotgun = "Shotgun", weapon_rpg = "Rocket launcher", weapon_crossbow = "Crossbow",
-    weapon_frag = "Grenade", weapon_slam = "Explosive",
+    weapon_mcpd_taser = "Taser",
 }
 
 local SHOT = {
-    weapon_mcpd_glock = "[Glock gunshot]", weapon_mcpd_rifle = "[SWAT rifle gunfire]", weapon_pistol = "[Pistol gunshot]",
-    weapon_357 = "[Revolver BANG]", weapon_smg1 = "[SMG gunfire]", weapon_ar2 = "[Pulse rifle gunfire]",
-    weapon_shotgun = "[Shotgun blast]", weapon_mcpd_beanbag = "[Beanbag shotgun blast]",
+    weapon_mcpd_glock = "[Glock gunshot]", weapon_mcpd_rifle = "[SWAT rifle gunfire]",
+    weapon_mcpd_beanbag = "[Beanbag shotgun blast]",
 }
 
 -- who hears each kind, how far away, how often at most, in what color, and which setting turns it off
@@ -180,6 +179,25 @@ local function GunOf(ent)
     return nil
 end
 
+local OUR_CLASSES = { "^weapon_mcpd_", "^weapon_tbmg_", "^ent_tbmg_", "^ent_mcpd_", "^ent_zelda_", "^ent_barnacle", "^ent_angel", "^tbmg_" }
+
+local function OurClass(ent)
+    local class = ent:GetClass()
+    for _, pattern in ipairs(OUR_CLASSES) do
+        if string.find(class, pattern) then return true end
+    end
+    return false
+end
+
+--- is this the addon's own thing making the noise: its entity, its police, or somebody with its gun
+local function Ours(ent)
+    if not IsValid(ent) then return false end
+    if OurClass(ent) or ent.IsMCPDUnit or ent.TBMG_Riot or ent.TBMG_Ballistic or ent:GetNWBool("TBMG_Cuffed", false) then return true end
+    local wep = GunOf(ent)
+    return wep ~= nil and OurClass(wep)
+end
+C.Ours = Ours
+
 --- what a creature is called, or nil if `ent` is not one of the addon's
 local function CreatureName(ent)
     if not IsValid(ent) or ent:IsPlayer() or string.sub(ent:GetClass(), 1, 4) ~= "ent_" then return nil end
@@ -217,11 +235,16 @@ hook.Add("EntityEmitSound", "TBMG_Captions", function(data)
     if not data or (data.Volume or 1) <= 0.05 then return end
     local sound = data.SoundName
     if not sound then return end
+    -- the game's own sounds are played by script name ("Weapon_Pistol.Reload") and have captions already
+    local asked = data.OriginalSoundName
+    if asked and not string.find(asked, "[/\\]") then return end
     sound = string.lower(string.gsub(sound, "\\", "/"))
     local hit = Match(sound)
     if not hit then return end
 
     local ent = data.Entity
+    -- only our own: a gun sound needs one of our guns; players are otherwise ours (the addon played it on them)
+    if not Ours(ent) and not (IsValid(ent) and ent:IsPlayer() and not string.find(sound, "weapons/", 1, true)) then return end
     local pos = data.Pos or (IsValid(ent) and ent:GetPos()) or nil
 
     if hit.kind == "monster" then
@@ -244,16 +267,10 @@ hook.Add("EntityEmitSound", "TBMG_Captions", function(data)
     C.Say(text, hit.kind, pos)
 end)
 
--- gunfire by the weapon that fired, which also covers the game's own guns
+-- gunfire from the addon's guns, by the weapon that fired
 hook.Add("EntityFireBullets", "TBMG_Captions_Gunfire", function(ent, data)
     local wep = GunOf(ent)
-    local text
-    if wep then
-        text = SHOT[wep:GetClass()] or "[Gunshot]"
-    elseif IsValid(ent) and ent:IsNPC() then
-        text = "[Gunfire]"
-    else
-        return                                   -- traps and map effects
-    end
+    local text = wep and SHOT[wep:GetClass()]
+    if not text then return end
     C.Say(text, "shot", data and data.Src or ent:GetPos())
 end)
