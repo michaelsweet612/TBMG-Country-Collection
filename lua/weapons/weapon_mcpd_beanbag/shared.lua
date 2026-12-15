@@ -210,12 +210,7 @@ if SERVER then
 
         ent:SetNWFloat("MCPD_BeanbagDazeUntil", 0)
         if ent:IsPlayer() then
-            -- Only restore speeds if player is not currently tased!
-            if not (MCPD_TASER and MCPD_TASER.IsEntityTased and MCPD_TASER.IsEntityTased(ent)) then
-                if st.savedWalk then ent:SetWalkSpeed(st.savedWalk) end
-                if st.savedRun  then ent:SetRunSpeed(st.savedRun) end
-                if st.savedJump then ent:SetJumpPower(st.savedJump) end
-            end
+            TBMG_SLOW.Clear(ent, "beanbag")
         elseif ent:IsNPC() then
             ent.MCPD_BeanbagDazedUntil = nil
             if ent:Health() > 0 then
@@ -280,18 +275,9 @@ if SERVER then
                 local dur = BEANBAG_STAGGER_PLY
                 local st = ACTIVE_DAZED[target]
                 if not st then
-                    st = {
-                        endTime   = now + dur,
-                        savedWalk = target:GetWalkSpeed(),
-                        savedRun  = target:GetRunSpeed(),
-                        savedJump = target:GetJumpPower(),
-                    }
+                    st = { endTime = now + dur }
                     ACTIVE_DAZED[target] = st
-                    if not (MCPD_TASER and MCPD_TASER.IsEntityTased and MCPD_TASER.IsEntityTased(target)) then
-                        target:SetWalkSpeed(math.min(st.savedWalk, 65))
-                        target:SetRunSpeed(math.min(st.savedRun, 75))
-                        target:SetJumpPower(0)
-                    end
+                    TBMG_SLOW.Apply(target, "beanbag", 65, 75, 0)
                 else
                     st.endTime = math.max(st.endTime, now + dur)
                 end

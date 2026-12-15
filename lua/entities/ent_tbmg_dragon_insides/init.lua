@@ -10,8 +10,8 @@ local RIDE_TIME = { 2.4, 1.8 }
 --- Walk, jump and look as something a fifth your size (or go back to normal).
 local function Shrink(ply, on)
     if on then
-        ply.TBMG_Big = ply.TBMG_Big or { walk = ply:GetWalkSpeed(), run = ply:GetRunSpeed(), jump = ply:GetJumpPower(),
-            step = ply:GetStepSize() }
+        local walk, run, jump = TBMG_SLOW.Normal(ply)
+        ply.TBMG_Big = ply.TBMG_Big or { walk = walk, run = run, jump = jump, step = ply:GetStepSize() }
         ply:SetModelScale(I.TINY, 0)
         ply:SetHull(Vector(-3.2, -3.2, 0), Vector(3.2, 3.2, 14.4))
         ply:SetHullDuck(Vector(-3.2, -3.2, 0), Vector(3.2, 3.2, 7.2))

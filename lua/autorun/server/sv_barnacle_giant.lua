@@ -344,9 +344,9 @@ end
 local function SaveAndLockWeapons(ply, state)
     state.savedWeapons = {}
     state.savedAmmo    = {}
-    state.savedWalk    = ply:GetWalkSpeed()
-    state.savedRun     = ply:GetRunSpeed()
-    state.savedJump    = ply:GetJumpPower()
+    state.savedWalk    = TBMG_SLOW.Normal(ply)
+    state.savedRun     = select(2, TBMG_SLOW.Normal(ply))
+    state.savedJump    = select(3, TBMG_SLOW.Normal(ply))
     state.didLockWeps  = ShouldLockWeapons()
 
     local activeWep = ply:GetActiveWeapon()

@@ -327,9 +327,7 @@ if SERVER then
         ResetEntityTaseBones(ent)
 
         if ent:IsPlayer() then
-            if st.savedWalk then ent:SetWalkSpeed(st.savedWalk) end
-            if st.savedRun  then ent:SetRunSpeed(st.savedRun) end
-            if st.savedJump then ent:SetJumpPower(st.savedJump) end
+            TBMG_SLOW.Clear(ent, "taser")
             ent:Freeze(false)
         elseif ent:IsNPC() then
             -- Brief realistic post-tase recovery stagger (~1.5s) before resuming normal AI
@@ -359,14 +357,7 @@ if SERVER then
                 attacker  = attacker,
                 wep       = wep,
             }
-            if ent:IsPlayer() then
-                st.savedWalk = ent:GetWalkSpeed()
-                st.savedRun  = ent:GetRunSpeed()
-                st.savedJump = ent:GetJumpPower()
-                ent:SetWalkSpeed(20)
-                ent:SetRunSpeed(20)
-                ent:SetJumpPower(0)
-            end
+            if ent:IsPlayer() then TBMG_SLOW.Apply(ent, "taser", 20, 20, 0) end
             ACTIVE_TASED[ent] = st
         else
             st.endTime  = math.max(st.endTime, now + dur)
