@@ -234,7 +234,10 @@ local CONFIG = {
     -- Strike 2 (0*): "Final warning!" + baton smack again
     -- Strike 3 (1*, NO combat): Surrender / Bribe ($5,000) popup!
     BugBumpRadius           = 54,     -- Must physically get right in their face to annoy them
-    BugTriggerSeconds       = 4.5,    -- Seconds of actively bugging them per strike
+    BugTriggerSeconds       = 1.0,    -- Seconds of actively bugging them per whack
+    AnnoyWhacks             = 15,     -- whacks from one officer before that officer opens fire
+    WhackCooldown           = 1.1,    -- seconds between whacks
+    AnnoyForgetSeconds      = 120.0,  -- an officer forgets after you leave them alone this long
     StrikeDecaySeconds      = 28.0,   -- Strikes reset cleanly if you leave them alone
     GunfireTroubleRadius    = 72,     -- Only shooting RIGHT NEXT TO an officer (~1 character length laying down) triggers a warning (distant shooting ignored!)
     BribeCost               = 5000,   -- $5,000 to bribe officer

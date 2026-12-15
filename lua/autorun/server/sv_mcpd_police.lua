@@ -933,6 +933,7 @@ local function ReleaseFromPrison(ply, wasBribeOrWin)
         if w then
             w.stars             = 0
             w.strikes           = 0
+            w.whacks = nil
             w.bugSeconds        = 0
             w.surrenderOpen     = false
             w.swatSurrenderUsed = false
@@ -1063,6 +1064,7 @@ local function SendPlayerToPrison(ply, offense)
     if w then
         w.stars              = 0
         w.strikes            = 0
+        w.whacks = nil
         w.bugSeconds         = 0
         w.surrenderOpen      = false
         w.swatStandoffActive = false
@@ -1145,6 +1147,7 @@ net.Receive("MCPD_SurrenderChoice", function(_, ply)
         end
         w.stars             = 0
         w.strikes           = 0
+        w.whacks = nil
         w.bugSeconds        = 0
         w.falseReportActive = false
         w.graceUntil        = CurTime() + 10.0
@@ -1186,6 +1189,7 @@ net.Receive("MCPD_SurrenderChoice", function(_, ply)
         end
         w.stars             = 0
         w.strikes           = 0
+        w.whacks = nil
         w.bugSeconds        = 0
         w.falseReportActive = false
         w.graceUntil        = CurTime() + 12.0
@@ -1203,6 +1207,7 @@ net.Receive("MCPD_SurrenderChoice", function(_, ply)
         if ok then
             w.stars             = 0
             w.strikes           = 0
+            w.whacks = nil
             w.bugSeconds        = 0
             w.falseReportActive = false
             w.graceUntil        = CurTime() + 10.0
@@ -1657,6 +1662,7 @@ net.Receive("MCPD_OfficerAction", function(_, ply)
             local ok, rem, label = ChargeCopPayment(ply, tipCost, payMethod, "MCPD DONATION")
             if ok then
                 w.strikes    = 0
+                w.whacks = nil
                 w.bugSeconds = 0
                 w.graceUntil = CurTime() + 12.0
                 PlayOfficerVoice(officer, CONFIG.Sounds.chuckle)
@@ -4244,6 +4250,7 @@ SetWantedLevel = function(ent, newStars, isFlashing, customCaption, skipOverwatc
             BreakSwatStandoff(ent, "cleared")
         end
         w.strikes            = 0
+        w.whacks = nil
         w.bugSeconds         = 0
         w.surrenderOpen      = false
         w.swatSurrenderUsed  = false
@@ -4713,6 +4720,36 @@ local function ApplyOfficerStrike(ply, officer, offenseType)
     local w = GetWantedState(ply)
     local now = CurTime()
     if w.stars >= 2 or w.surrenderOpen or now < (w.graceUntil or 0) then return end
+
+    -- Being a pest: THIS officer keeps count. Fifteen baton whacks, then they have had it and open fire.
+    -- (no citation; on-duty police never get here, so they are never whacked)
+    if offenseType == "annoying" then
+        local limit = CONFIG.AnnoyWhacks or 15
+        w.whacks = w.whacks or setmetatable({}, { __mode = "k" })
+        local mine = w.whacks[officer] or { n = 0, last = 0 }
+        w.whacks[officer] = mine
+        if now - mine.last >= (CONFIG.AnnoyForgetSeconds or 120.0) then mine.n = 0 end
+        if now - mine.last < (CONFIG.WhackCooldown or 1.1) then return end
+        mine.n, mine.last = mine.n + 1, now
+
+        if mine.n < limit then
+            if mine.n == limit - 1 then PlayOfficerVoice(officer, CONFIG.Sounds.strike2_voice) end
+            DoBatonSmack(officer, oState, ply, (mine.n % 4 == 1) and CONFIG.Sounds.strike1_voice or nil)
+            return
+        end
+
+        DoBatonSmack(officer, oState, ply, nil)
+        w.whacks[officer] = nil
+        w.offense = "annoying"
+        PlayOfficerVoice(officer, CONFIG.Sounds.thats_it)
+        RecordCrime(ply, "annoying", 1)
+        SetWantedLevel(ply, 2, true, "MCPD Officer: THAT'S IT! Open fire!", true)
+        officer:AddEntityRelationship(ply, D_HT, 99)
+        officer:SetEnemy(ply)
+        officer:UpdateEnemyMemory(ply, ply:GetPos())
+        return
+    end
+
     if now < (w.lastStrikeTime or 0) + 2.4 then return end
 
     w.lastStrikeTime = now
@@ -4733,12 +4770,8 @@ local function ApplyOfficerStrike(ply, officer, offenseType)
         DoBatonSmack(officer, oState, ply, nil)
 
     else
-        -- Strike 3: 1 Star (NO combat!) -> 50/50 chance of "$5 Breathing Too Closely" if annoying!
+        -- Strike 3 (gunfire / hurting a civilian): 1 Star, NO combat, citation popup
         local finalOffense = w.offense or "annoying"
-        if finalOffense == "annoying" and math.random() < 0.50 then
-            finalOffense = "breathing"
-            w.offense = "breathing"
-        end
 
         w.surrenderOfficer = officer
         w.surrenderOpen    = true
@@ -6195,6 +6228,7 @@ local function UpdateWantedAndPrison(now)
 
                 if ent:GetNWBool("MCPD_PlayerOnDuty", false) then
                     w.strikes    = 0
+                    w.whacks = nil
                     w.bugSeconds = 0
                     if w.pullOverActive then ClearPullOverState(ent) end
                     continue
