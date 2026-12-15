@@ -1,6 +1,6 @@
 """Paint the dark blue MCPD patrol uniform onto the metrocop's own texture (same method as swat.py).
 
-Navy shirt and trousers, black gloves, belt and boots (with a yellow line along the side), and the head left the original grey. The shoulder patch, rank chevrons and badge are drawn
+Navy shirt, black trousers with a yellow stripe down each outer leg, black gloves and shoes, and the head left the original grey. The shoulder patch, rank chevrons and badge are drawn
 on top by cl_tbmg_vest.lua / cl_tbmg_swat_gear.lua.
 
 Run:  python officer.py
@@ -11,6 +11,7 @@ from PIL import Image
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, HERE)
+import hl2mdl
 import swat
 from build import write_vtf
 
@@ -24,7 +25,18 @@ _paint = swat.paint
 
 
 YELLOW = np.array((238, 196, 40), float)
+TROUSER = np.array((20, 21, 25), float)
 SHOE = 5.4                                                              # how high the black shoe comes
+STRIPE = 1.0                                                           # width of the yellow stripe down each leg
+
+_model = hl2mdl.Model("models/police")
+_names = [n.replace("ValveBiped.", "") for n, _ in _model.bones]
+
+
+# how wide the leg is (half width) at a few heights, and where its middle sits; measured off the model
+LEG_Z    = np.array((0.0, 6.0, 15.0, 18.0, 24.0, 34.0))
+LEG_HALF = np.array((2.6, 2.2, 2.6, 3.3, 3.6, 3.9))
+LEG_MID, LEG_Y = 4.05, -0.5
 
 
 def paint(kind, P, J, lum):
@@ -34,16 +46,18 @@ def paint(kind, P, J, lum):
         return col
     col = _paint(kind, P, J, lum)
     if kind in ("leg", "foot"):
-        # navy trousers all the way down to the ankle, then low black shoes with a yellow line along each side
+        # black trousers with a yellow stripe down the outside of each leg, and black shoes
         side = "L" if P[:, 0].mean() > 0 else "R"
-        thigh = J[f"Bip01_{side}_Thigh"]
-        x, z = P[:, 0], P[:, 2]
-        cuff = (z >= SHOE) & (z < 14.6)
-        col[cuff] = NAVY * 0.8
+        x, y, z = P[:, 0], P[:, 1], P[:, 2]
+        shade = np.clip(col.mean(axis=1) / 30.0, 0.55, 1.7)[:, None]    # keep the folds and pockets
+        col = TROUSER * shade
         col[z < SHOE] = swat.BOOT
         col[z < 1.2] = swat.SOLE
-        wide = np.abs(x - thigh[0])
-        col[(z < SHOE - 0.6) & (z > 1.3) & (np.abs(z - 2.9) < 0.4) & (wide > 1.3)] = YELLOW
+        outward = 1 if side == "L" else -1
+        beyond = (x - outward * LEG_MID) * outward                      # how far out from the middle of the leg
+        reach = np.interp(z, LEG_Z, LEG_HALF)
+        stripe = ((z >= SHOE + 0.4) & (z < 33.0) & (beyond > reach - STRIPE) & (np.abs(y - LEG_Y) < 2.0))
+        col[stripe] = YELLOW
     return col
 
 
