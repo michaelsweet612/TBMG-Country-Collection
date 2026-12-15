@@ -426,6 +426,7 @@ TBMG_SAVED_CONVARS = {
     tbmg_npc_ammo_drops           = true,
     tbmg_captions_dialogue        = true,
     tbmg_captions_creatures       = true,
+    tbmg_captions_guns            = true,
     tbmg_chat_money               = true,
     tbmg_chat_guides              = true,
     tbmg_chat_events              = true,

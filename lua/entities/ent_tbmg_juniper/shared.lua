@@ -11,6 +11,20 @@ ENT.Spawnable   = true
 ENT.AdminOnly   = false
 ENT.RenderGroup = RENDERGROUP_OPAQUE
 
+-- what the closed captions call her, and how they word what happens inside her
+ENT.CaptionName  = "Juniper"
+ENT.CaptionColor = "110,230,210"
+ENT.Captions = {
+    splash = "[Splash into Juniper's tummy]",
+    bubble = "[Juniper's tummy gurgling]",
+    sizzle = "[Juniper's tummy bubbling]",
+    chew   = "[Juniper's tummy churning around you]",
+    digest = "[Juniper's belly rumbling]",
+    gag    = "[Juniper hiccups]",
+    spit   = "[Juniper hiccups you up into her throat]",
+    final  = "[Juniper's belly goes quiet. You were digested]",
+}
+
 -- what she is doing
 JUNIPER_IDLE, JUNIPER_CHASE, JUNIPER_HOLD, JUNIPER_GULP, JUNIPER_STOMP, JUNIPER_PIN = 0, 1, 2, 3, 4, 5
 JUNIPER_SIT, JUNIPER_THROAT, JUNIPER_SPIT, JUNIPER_POTION, JUNIPER_TALK, JUNIPER_DOWN = 6, 7, 8, 9, 10, 11

@@ -152,6 +152,7 @@ end)
 
 local function GetBarnacleCaptionName(barnacle)
     if not IsValid(barnacle) then return "Barnacle" end
+    if barnacle.CaptionName then return barnacle.CaptionName end
     if barnacle.IsHydraBoss then return "Hydra Plant Barnacle" end
     if barnacle.IsHostileFurry then return "Hostile Furry" end
     if barnacle.IsCivilianGobbler then return "Civilian Gobbler" end
@@ -159,11 +160,22 @@ local function GetBarnacleCaptionName(barnacle)
     if barnacle.IsSandBarnacle then return "Sand Barnacle" end
     if barnacle.IsCeilingLikeLike then return "Ceiling Like Like" end
     if barnacle.IsZeldaLikeLike then return "Like Like" end
+    -- anything else that borrows a stomach goes by its own name (Angel is not a plant)
+    local name = barnacle.PrintName
+    if isstring(name) and name ~= "" then return name end
     return "Plant Barnacle"
 end
 
+--- a creature may word its own captions (ENT.Captions); the rest use the barnacle's wording
+local function Caption(barnacle, key, text)
+    local own = IsValid(barnacle) and barnacle.Captions
+    return own and own[key] or text
+end
+
 local function GetBarnacleCaptionColor(barnacle, urgent)
-    if IsValid(barnacle) and barnacle.IsSandBarnacle then
+    if IsValid(barnacle) and barnacle.CaptionColor then
+        return barnacle.CaptionColor
+    elseif IsValid(barnacle) and barnacle.IsSandBarnacle then
         return urgent and "255,145,80" or "240,210,140"
     elseif IsValid(barnacle) and barnacle.IsCeilingLikeLike then
         return urgent and "255,115,95" or "255,185,75"
@@ -210,6 +222,8 @@ function BARNACLE_GIANT.EmitCaption(originOrEnt, text, duration, radius, colorSt
     end
 
     if #recipients == 0 then return end
+    -- so the automatic sound captions (sv_tbmg_captions.lua) do not say it twice
+    for _, ply in ipairs(recipients) do ply.TBMG_ExplicitCaption = CurTime() end
 
     net.Start("BarnacleGiant_Caption")
         net.WriteString(text)
@@ -490,7 +504,7 @@ function BARNACLE_GIANT.EnterEatenState(ply, barnacle, stomachEnt, slotOffset)
         ply:EmitSound(CONFIG.Sounds.acid_loop, 64, 100, 0.50, CHAN_STATIC)
         local cName = GetBarnacleCaptionName(barnacle)
         local cCol  = GetBarnacleCaptionColor(barnacle, false)
-        BARNACLE_GIANT.EmitCaption(ply, "[Splash into " .. cName .. " stomach acid]", 2.6, 0, cCol, "stomach_splash", 1.5, ply)
+        BARNACLE_GIANT.EmitCaption(ply, Caption(barnacle, "splash", "[Splash into " .. cName .. " stomach acid]"), 2.6, 0, cCol, "stomach_splash", 1.5, ply)
     end
 
     if state.didLockWeps and ply:HasWeapon("weapon_fists") then
@@ -547,7 +561,7 @@ function BARNACLE_GIANT.ReleaseVictim(ply, escapedByPunch, diedInside)
             if escapedByPunch and IsValid(barnacle) then
                 barnacle:EmitSound(BARNACLE_GIANT.PickRandom(CONFIG.Sounds.bark), 90, 92, 1.0, CHAN_VOICE)
                 local cName = GetBarnacleCaptionName(barnacle)
-                BARNACLE_GIANT.EmitCaption(barnacle, "[" .. cName .. " spits victim out]", 2.6, 1100, GetBarnacleCaptionColor(barnacle, true), "spit_out", 0.6)
+                BARNACLE_GIANT.EmitCaption(barnacle, Caption(barnacle, "spit", "[" .. cName .. " spits victim out]"), 2.6, 1100, GetBarnacleCaptionColor(barnacle, true), "spit_out", 0.6)
                 if barnacle.OnVictimEscaped then barnacle:OnVictimEscaped(ply) end
             end
         else
@@ -893,7 +907,7 @@ hook.Add("KeyPress", "BarnacleGiant_PunchEscapeQTE", function(ply, key)
         if state.punches % 3 == 0 or frac >= 0.8 then
             state.barnacle:EmitSound(BARNACLE_GIANT.PickRandom(CONFIG.Sounds.bark), 88, math.random(88, 106), 0.9, CHAN_VOICE)
             local cName = GetBarnacleCaptionName(state.barnacle)
-            BARNACLE_GIANT.EmitCaption(state.barnacle, "[" .. cName .. " gagging sound]", 2.2, 1000, GetBarnacleCaptionColor(state.barnacle, true), "gagging", 1.5)
+            BARNACLE_GIANT.EmitCaption(state.barnacle, Caption(state.barnacle, "gag", "[" .. cName .. " gagging sound]"), 2.2, 1000, GetBarnacleCaptionColor(state.barnacle, true), "gagging", 1.5)
         end
         if state.barnacle.OnVictimPunch then
             state.barnacle:OnVictimPunch(ply, state.punches, maxP)
@@ -938,6 +952,7 @@ hook.Add("PlayerSpawn", "BarnacleGiant_ClearDigestedBanner", function(ply)
         net.Start("BarnacleGiant_Digested")
             net.WriteBool(false)
             net.WriteBool(false)
+            net.WriteString("")
         net.Send(ply)
     end
 end)
@@ -994,7 +1009,8 @@ hook.Add("Think", "BarnacleGiant_SwallowThink", function()
                 local pool = isGurgle and CONFIG.Sounds.acid_gurgle or CONFIG.Sounds.acid_sizzle
                 ply:EmitSound(BARNACLE_GIANT.PickRandom(pool), 78, math.random(92, 108), 0.78, CHAN_AUTO)
                 local cName = GetBarnacleCaptionName(state.barnacle)
-                local acidTxt = isGurgle and ("[" .. cName .. " stomach acid bubbling]") or ("[" .. cName .. " stomach acid sizzling]")
+                local acidTxt = isGurgle and Caption(state.barnacle, "bubble", "[" .. cName .. " stomach acid bubbling]")
+                    or Caption(state.barnacle, "sizzle", "[" .. cName .. " stomach acid sizzling]")
                 BARNACLE_GIANT.EmitCaption(ply, acidTxt, 2.4, 0, GetBarnacleCaptionColor(state.barnacle, false), "acid_amb", 4.2, ply)
             end
 
@@ -1029,8 +1045,8 @@ hook.Add("Think", "BarnacleGiant_SwallowThink", function()
                 ply:EmitSound(BARNACLE_GIANT.PickRandom(CONFIG.Sounds.digest), 84, math.random(92, 105), 0.9, CHAN_AUTO)
                 local cName = GetBarnacleCaptionName(state.barnacle)
                 local cCol  = GetBarnacleCaptionColor(state.barnacle, true)
-                BARNACLE_GIANT.EmitCaption(ply, "[" .. cName .. " digesting & chewing sound]", 2.6, 0, cCol, "digest_ply", 2.0, ply)
-                BARNACLE_GIANT.EmitCaption(state.barnacle, "[" .. cName .. " digesting sound]", 2.4, 1000, GetBarnacleCaptionColor(state.barnacle, false), "digest_out", 2.5, nil, ply)
+                BARNACLE_GIANT.EmitCaption(ply, Caption(state.barnacle, "chew", "[" .. cName .. " digesting & chewing sound]"), 2.6, 0, cCol, "digest_ply", 2.0, ply)
+                BARNACLE_GIANT.EmitCaption(state.barnacle, Caption(state.barnacle, "digest", "[" .. cName .. " digesting sound]"), 2.4, 1000, GetBarnacleCaptionColor(state.barnacle, false), "digest_out", 2.5, nil, ply)
 
                 net.Start("BarnacleGiant_ChewPulse")
                 net.Send(ply)
@@ -1054,12 +1070,14 @@ hook.Add("Think", "BarnacleGiant_SwallowThink", function()
                     net.Start("BarnacleGiant_Digested")
                         net.WriteBool(true)
                         net.WriteBool(wasSand)
+                        net.WriteString(IsValid(captor) and captor.CaptionName
+                            or "the " .. (IsValid(captor) and GetBarnacleCaptionName(captor) or "Barnacle"))
                     net.Send(ply)
 
                     if IsValid(captor) then
                         captor:EmitSound(BARNACLE_GIANT.PickRandom(CONFIG.Sounds.gulp), 90, 88, 1.0, CHAN_AUTO)
                         local cName = GetBarnacleCaptionName(captor)
-                        BARNACLE_GIANT.EmitCaption(captor, "[" .. cName .. " final gulp — prey digested]", 2.8, 1100, GetBarnacleCaptionColor(captor, true), "digested_gulp", 1.0)
+                        BARNACLE_GIANT.EmitCaption(captor, Caption(captor, "final", "[" .. cName .. " final gulp — prey digested]"), 2.8, 1100, GetBarnacleCaptionColor(captor, true), "digested_gulp", 1.0)
                         if captor.OnVictimFullyDigested then captor:OnVictimFullyDigested(true) end
                     end
                     BARNACLE_GIANT.ReleaseVictim(ply, false, true)
@@ -1198,7 +1216,7 @@ hook.Add("Think", "BarnacleGiant_SwallowThink", function()
                 if not isHydraCaptor or math.random() < 0.28 then
                     state.barnacle:EmitSound(BARNACLE_GIANT.PickRandom(CONFIG.Sounds.crunch), 86, math.random(90, 106), 0.9, CHAN_AUTO)
                     local cName = GetBarnacleCaptionName(state.barnacle)
-                    BARNACLE_GIANT.EmitCaption(state.barnacle, "[" .. cName .. " digesting sound]", 2.4, 950, GetBarnacleCaptionColor(state.barnacle, false), "digest_npc", 3.5)
+                    BARNACLE_GIANT.EmitCaption(state.barnacle, Caption(state.barnacle, "digest", "[" .. cName .. " digesting sound]"), 2.4, 950, GetBarnacleCaptionColor(state.barnacle, false), "digest_npc", 3.5)
                 end
             end
         else
@@ -1215,7 +1233,7 @@ hook.Add("Think", "BarnacleGiant_SwallowThink", function()
                     if IsValid(captor) then
                         captor:EmitSound(BARNACLE_GIANT.PickRandom(CONFIG.Sounds.gulp), 88, 86, 0.95, CHAN_AUTO)
                         local cName = GetBarnacleCaptionName(captor)
-                        BARNACLE_GIANT.EmitCaption(captor, "[" .. cName .. " gulp — prey digested]", 2.6, 1000, GetBarnacleCaptionColor(captor, false), "digested_npc", 2.0)
+                        BARNACLE_GIANT.EmitCaption(captor, Caption(captor, "final", "[" .. cName .. " gulp — prey digested]"), 2.6, 1000, GetBarnacleCaptionColor(captor, false), "digested_npc", 2.0)
                         if captor.OnVictimFullyDigested then captor:OnVictimFullyDigested(wasLarge) end
                     end
                     BARNACLE_GIANT.ReleaseNPCVictim(npc, true)

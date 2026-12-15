@@ -83,6 +83,13 @@ function ENT:Say(ply, line)
     end
 end
 
+--- a closed caption for something she just did, heard round her
+function ENT:Heard(text, key)
+    if BARNACLE_GIANT and BARNACLE_GIANT.EmitCaption then
+        BARNACLE_GIANT.EmitCaption(self, text, 2.4, 1100, self.CaptionColor, "juniper_" .. (key or text), 1.0)
+    end
+end
+
 local function Alive(e)
     if not IsValid(e) then return false end
     if e:IsPlayer() then return e:Alive() end
@@ -175,6 +182,7 @@ function ENT:TriggerStruggleBump(ply)
     self:SetLastBumpTime(now)
     self:SetStruggleCount(self:GetStruggleCount() + 1)
     self:EmitSound("physics/rubber/rubber_tire_impact_soft" .. math.random(1, 3) .. ".wav", 80, math.random(100, 120), 0.8, CHAN_AUTO)
+    self:Heard(act == JUNIPER_THROAT and "[Muffled squirming in Juniper's throat]" or "[Somebody squirming against Juniper]", "squirm")
     if self:GetStruggleCount() < need then return end
 
     local victim = self.Caught
@@ -223,6 +231,7 @@ function ENT:OnTakeDamage(dmg)
         self:Enter(JUNIPER_DOWN)
         self:SetSolid(SOLID_NONE)
         self:EmitSound("npc/antlion_guard/antlion_guard_die1.wav", 80, 140, 0.7)
+        self:Heard("[Juniper flops over, knocked out]")
         timer.Simple(5, function() if IsValid(self) then self:Remove() end end)
     end
 end
@@ -258,6 +267,7 @@ function ENT:OnVictimEscaped(ply)
         ply:SetNoDraw(true)
         self:Enter(JUNIPER_THROAT)
         self:EmitSound("npc/barnacle/barnacle_gulp2.wav", 80, 80)
+        self:Heard("[Juniper chokes: somebody is stuck in her throat]")
         self:Say(ply, "Hrk! You're stuck in my throat! Wiggle!")
     end)
 end
@@ -440,6 +450,7 @@ function ENT:Think()
                 if math.random() < 0.6 and self:Capture(foe) then
                     self:Enter(JUNIPER_HOLD)
                     self:EmitSound("npc/barnacle/barnacle_tongue_pull1.wav", 80, 90)
+                    self:Heard("[Juniper snatches somebody up]")
                     if foe:IsPlayer() and TBMG_SendGuide then
                         TBMG_SendGuide(foe, "[Juniper] She's got you! Mash [CLICK], [E] or [SPACE] to squirm free!")
                     end
@@ -455,6 +466,7 @@ function ENT:Think()
             local spot = self:LocalToWorld(JUNIPER_FOOT)
             self:EmitSound("physics/concrete/boulder_impact_hard" .. math.random(1, 4) .. ".wav", 85, 90)
             util.ScreenShake(spot, 6, 8, 0.6, 500)
+            self:Heard("[BOOM: Juniper stomps]")
             if foe and Free(foe) and foe:GetPos():Distance(spot) < 90 and self:Capture(foe) then
                 self:Enter(JUNIPER_PIN)
                 self.LastStruggle = now
@@ -471,6 +483,7 @@ function ENT:Think()
             self.NextLick = now + 1.7
             self:SetLickAt(now)
             self:EmitSound("npc/barnacle/barnacle_digesting" .. math.random(1, 2) .. ".wav", 68, 130, 0.6)
+            self:Heard("[Juniper slurps: a big friendly lick]", "lick")
         end
         if t >= HOLD_TIME then
             if caught:IsPlayer() and not (BARNACLE_GIANT and BARNACLE_GIANT.IsPlayerEatingEnabled()) then
@@ -480,6 +493,7 @@ function ENT:Think()
             else
                 self:Enter(JUNIPER_GULP)
                 self:EmitSound("npc/barnacle/barnacle_gulp1.wav", 85, 85)
+                self:Heard("[Juniper swallows: GULP]")
             end
         end
     elseif act == JUNIPER_GULP then
@@ -498,6 +512,7 @@ function ENT:Think()
             self:Enter(JUNIPER_SIT)
             self:EmitSound("physics/body/body_medium_impact_soft" .. math.random(1, 7) .. ".wav", 85, 70)
             util.ScreenShake(self:GetPos(), 8, 8, 0.7, 500)
+            self:Heard("[WHUMP: Juniper sits down]")
             self:Say(caught:IsPlayer() and caught or nil, "Comfy. Stay put a while.")
         end
     elseif act == JUNIPER_SIT then
@@ -521,6 +536,7 @@ function ENT:Think()
             self:LetGo(self:SafeSpot(c), self:GetForward() * 320 + Vector(0, 0, 200))
             self:Forgive(c)
             self:EmitSound("npc/barnacle/barnacle_bark1.wav", 85, 80)
+            self:Heard("[BLECH: Juniper coughs somebody up]")
             if c:IsPlayer() then self:Say(c, "Bleh! There. Good as new.") end
         end
         if t >= 1.2 then self:Enter(JUNIPER_IDLE) end
@@ -532,6 +548,7 @@ function ENT:Think()
             ply:SetModelScale(0.2, 1.4)
             self:EmitSound("ambient/water/water_splash1.wav", 70, 140, 0.7)
             self:EmitSound("items/suitchargeok1.wav", 70, 140, 0.6)
+            self:Heard("[Potion pouring and fizzing]")
         end
         if t >= 3.6 and t < 4.4 then
             local up = math.Clamp((t - 3.6) / 0.8, 0, 1)

@@ -64,6 +64,7 @@ local EatenState = {
 
 local DigestedDeath     = false
 local DigestedWasSand   = false
+local DigestedBy      = ""
 
 -- ============================================================================
 -- NETWORK RECEIVERS
@@ -109,6 +110,7 @@ end)
 net.Receive("BarnacleGiant_Digested", function()
     DigestedDeath   = net.ReadBool()
     DigestedWasSand = net.ReadBool()
+    DigestedBy      = net.ReadString()
     if DigestedDeath then
         EatenState.isEaten   = false
         EatenState.isChewing = false
@@ -198,7 +200,7 @@ hook.Add("HUDPaint", "BarnacleGiant_HL2SideHintAndDeath", function()
 
     -- 1. HL2-styled Digestion Death Notice (clears automatically on respawn!)
     if DigestedDeath and not lp:Alive() then
-        local text = DigestedWasSand and "You have been digested by the Sand Barnacle" or "You have been digested by the Barnacle"
+        local text = "You have been digested by " .. ((DigestedBy and DigestedBy ~= "") and DigestedBy or "the Barnacle")
         surface.SetFont("Barnacle_HL2Digested")
         local tw = surface.GetTextSize(text)
         local boxW = math.max(tw + 64, 480)

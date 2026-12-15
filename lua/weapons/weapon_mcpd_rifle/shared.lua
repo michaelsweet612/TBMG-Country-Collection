@@ -223,6 +223,8 @@ if CLIENT then
             if CurTime() - lastPress <= DOUBLE then
                 wep.TBMG_Magnified = not wep.TBMG_Magnified
                 surface.PlaySound("weapons/smg1/switch_single.wav")
+                local cv = GetConVar("tbmg_captions_guns")          -- only your own ears hear this one
+                if gui.AddCaption and (not cv or cv:GetBool()) then gui.AddCaption("<clr:255,215,140>[Magnifier flips]", 1.6, false) end
                 lastPress = -10
             else
                 lastPress = CurTime()

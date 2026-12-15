@@ -486,6 +486,7 @@ local function PopulateTBMGSettings(parentScroll)
 
     OwnerCheckBox(infoForm, "Closed Captions: Spoken NPC Audio (Default ON)", "tbmg_captions_dialogue")
     OwnerCheckBox(infoForm, "Closed Captions: Creature & SFX Audio (Default ON)", "tbmg_captions_creatures")
+    OwnerCheckBox(infoForm, "Closed Captions: Guns & Weapon Gear (Default ON)", "tbmg_captions_guns")
     infoForm:ControlHelp("Closed Captions are strictly for real NPC voices & sound effects — NPC audio never spams Chat.")
 
     OwnerCheckBox(infoForm, "Chat: Money, Rewards & Purchases (Default ON)", "tbmg_chat_money")
