@@ -2,8 +2,9 @@
     Background systems: everything this mod does by itself, with nothing of
     yours spawned (ambient traffic, random wanted people, emergency dispatch,
     road crews, the bitcoin market...). Each has a switch in Hold-C -> TBMG
-    Settings -> "Background systems", saved with the other settings. All are on
-    to begin with, so nothing changes until you turn one off.
+    Settings -> "Background systems", saved with the other settings. Most are on
+    to begin with; ambient traffic, parked car suspension, police radio chatter
+    and the black figure director start off.
 ===========================================================================--]]
 
 if SERVER then AddCSLuaFile() end
@@ -11,14 +12,14 @@ if SERVER then AddCSLuaFile() end
 TBMG_BG = TBMG_BG or {}
 local B = TBMG_BG
 
---- { key, label, what it is }; the console variable is tbmg_bg_<key>
+--- { key, label, what it is, starts on? }; the console variable is tbmg_bg_<key>
 B.List = {
-    { "traffic",        "Ambient traffic",                       "Cars that fill the roads by themselves (also see tbmg_traffic_mode)." },
-    { "parked",         "Parked car suspension",                 "Keeps parked cars sitting on springs; one check per car, every tick." },
+    { "traffic",        "Ambient traffic",                       "Cars that fill the roads by themselves (also see tbmg_traffic_mode).", false },
+    { "parked",         "Parked car suspension",                 "Keeps parked cars sitting on springs; one check per car, every tick.", false },
     { "wanted",         "Random wanted people",                  "Wanted suspects turning up on their own." },
-    { "police_chatter", "Police radio chatter and body reports", "Ambient radio calls, and officers scanning for bodies." },
+    { "police_chatter", "Police radio chatter and body reports", "Ambient radio calls, and officers scanning for bodies.", false },
     { "emergency",      "Ambulance, fire and coroner dispatch",  "Emergency services answering things on their own." },
-    { "figures",        "Black figure and task director",        "The figure's director and the task poll." },
+    { "figures",        "Black figure and task director",        "The figure's director and the task poll.", false },
     { "dot",            "Road crews (DOT)",                      "DOT trucks being sent out to jobs, and workers looking for work." },
     { "cleanup",        "Cleanup crews",                         "Crews sent to clear wrecks and bodies." },
     { "detective",      "Detective jobs",                        "Detectives working cases." },
@@ -33,7 +34,7 @@ B.CV = B.CV or {}
 TBMG_SAVED_CONVARS = TBMG_SAVED_CONVARS or {}
 for _, item in ipairs(B.List) do
     local name = "tbmg_bg_" .. item[1]
-    B.CV[item[1]] = GetConVar(name) or CreateConVar(name, "1", bit.bor(FCVAR_ARCHIVE, FCVAR_REPLICATED), item[2])
+    B.CV[item[1]] = GetConVar(name) or CreateConVar(name, item[4] == false and "0" or "1", bit.bor(FCVAR_ARCHIVE, FCVAR_REPLICATED), item[2])
     TBMG_SAVED_CONVARS[name] = true
 end
 

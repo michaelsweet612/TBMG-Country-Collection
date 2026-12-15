@@ -18,7 +18,7 @@ Hold **C** and open **TBMG Settings**. Only the server owner (or the host in sin
 
 If you don't want creatures eating you, there's a switch for that too. It's in the context menu.
 
-There's also a section called **Background systems**. These are the things the mod does on its own even when you haven't spawned anything, like ambient traffic, random wanted people, road crews, the bitcoin market and so on. Each one has its own switch, so if the game is running badly, turn things off until it gets better. There are also two buttons to flip all of them at once. From the console you can use `tbmg_background_off` and `tbmg_background_on`.
+There's also a section called **Background systems**. These are the things the mod does on its own even when you haven't spawned anything, like ambient traffic, random wanted people, road crews, the bitcoin market and so on. Each one has its own switch, so if the game is running badly, turn things off until it gets better. Ambient traffic, parked car suspension, police radio chatter and the black figure director start turned off, so switch those on if you want them. There are also two buttons to flip all of them at once. From the console you can use `tbmg_background_off` and `tbmg_background_on`.
 
 ## What's in it
 

@@ -166,7 +166,7 @@ local function PopulateTBMGSettings(parentScroll)
     bgForm:Dock(TOP)
     bgForm:DockMargin(4, 4, 4, 8)
     bgForm:SetName("Background systems (turn off to save performance)")
-    bgForm:ControlHelp("Things the mod does on its own even when you have not spawned anything. All are on to begin with. Turn off whatever you do not want running.")
+    bgForm:ControlHelp("Things the mod does on its own even when you have not spawned anything. Most are on to begin with; ambient traffic, parked car suspension, police radio chatter and the black figure director start off. Turn on or off whatever you want.")
     local bgBoxes = {}
     for _, item in ipairs(TBMG_BG and TBMG_BG.List or {}) do
         bgBoxes[#bgBoxes + 1] = { OwnerCheckBox(bgForm, item[2], "tbmg_bg_" .. item[1]), item[1] }
