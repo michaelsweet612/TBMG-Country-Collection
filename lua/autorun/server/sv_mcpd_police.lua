@@ -7099,9 +7099,19 @@ local function UpdateSmartOfficerBehaviors(now)
                                 rec.lastSay = now
                                 local faceAng = (ply:GetPos() - npcPos):Angle()
                                 npc:SetAngles(Angle(0, faceAng.y, 0))
-                                local snd = (rec.secs >= 3.5) and CONFIG.Sounds.strike2_voice or (CONFIG.Sounds.move_along or CONFIG.Sounds.strike1_voice)
-                                PlayOfficerVoice(npc, snd)
-                                if TBMG_NotifyEvent then TBMG_NotifyEvent(ply, "[MCPD Officer] Move along! Don't point that weapon at me!") end
+                                if ply:GetNWBool("MCPD_PlayerOnDuty", false) then
+                                    -- one of their own: just "Watch it."
+                                    PlayOfficerVoice(npc, "npc/metropolice/vo/watchit.wav")
+                                    if TBMG_NotifyEvent then TBMG_NotifyEvent(ply, "[MCPD Officer] Watch it.") end
+                                else
+                                    -- a civilian: "Watch it." and then "Move along."
+                                    PlayOfficerVoice(npc, "npc/metropolice/vo/watchit.wav")
+                                    local along = (rec.secs >= 3.5) and CONFIG.Sounds.strike2_voice or (CONFIG.Sounds.move_along or CONFIG.Sounds.strike1_voice)
+                                    timer.Simple(1.1, function()
+                                        if IsValid(npc) and npc:Health() > 0 then PlayOfficerVoice(npc, along) end
+                                    end)
+                                    if TBMG_NotifyEvent then TBMG_NotifyEvent(ply, "[MCPD Officer] Watch it. Move along.") end
+                                end
                             end
                         elseif state.gunAimWarn[ply] then
                             state.gunAimWarn[ply].secs = math.max(0, state.gunAimWarn[ply].secs - 0.5)

@@ -513,15 +513,9 @@ function V.Build(style, shape)
     if st.front then texts[#texts + 1] = { text = st.front, pos = Vector(Flat(1), 0, st.frontZ or 2.8), ang = Angle(0, 90, 90), scale = st.frontScale } end
     if st.back then texts[#texts + 1] = { text = st.back, pos = Vector(Flat(-1), 0, 2.8), ang = Angle(0, -90, 90), scale = st.backScale } end
     if st.nameTag then
-        local y = -fit.strapY * 0.8                                  -- the wearer's right
-        local best
-        for z = 4.6, 7.2, 0.4 do
-            for dy = -2.4, 2.4, 1.2 do
-                local x = SurfaceX(fit, z, y + dy, 1, grow)
-                if not best or x > best then best = x end
-            end
-        end
-        texts[#texts + 1] = { nameTag = true, pos = Vector(best + 0.3, y, 5.9), ang = Angle(0, 90, 90) }
+        -- just the first name, very small, in the same lettering as the MCPD just under it (no tag)
+        local scale = (st.frontScale or 0.09) * 0.46
+        texts[#texts + 1] = { nameTag = true, pos = Vector(Flat(1), 0, (st.frontZ or 2.8) + 2.75), ang = Angle(0, 90, 90), scale = scale }
     end
     Part("Spine2", nil, verts, texts)
 
@@ -617,14 +611,13 @@ function V.Wear(ent, styleKey, getBone, fullBright, noText)
             for _, t in ipairs(noText and {} or part.texts) do
                 local tPos, tAng = LocalToWorld(t.pos, t.ang, pos, ang)
                 if t.nameTag then
-                    local lines, wide = NameTag(ent:GetNWString("MCPD_NameTag", ""))
-                    if lines then
-                        local half = #lines * 17
-                        cam.Start3D2D(tPos, tAng, min(0.042, 6.0 / (wide + 14)))
-                            draw.RoundedBox(6, -wide / 2 - 7, -half - 2, wide + 14, half * 2 + 4, TAG_BACK)
-                            for i, line in ipairs(lines) do
-                                draw.SimpleText(line, "TBMG_Vest_Font", 0, -half + 17 + (i - 1) * 34, TAG_INK, TEXT_ALIGN_CENTER, TEXT_ALIGN_CENTER)
-                            end
+                    -- the first line of the name, which is the first name
+                    local first = string.match(ent:GetNWString("MCPD_NameTag", ""), "^[^\n]*") or ""
+                    if first ~= "" then
+                        surface.SetFont("TBMG_Vest_Font")
+                        local wide = surface.GetTextSize(first)
+                        cam.Start3D2D(tPos, tAng, min(t.scale, 10.5 / max(1, wide)))
+                            draw.SimpleText(first, "TBMG_Vest_Font", 0, 0, st.ink, TEXT_ALIGN_CENTER, TEXT_ALIGN_CENTER)
                         cam.End3D2D()
                     end
                 else
