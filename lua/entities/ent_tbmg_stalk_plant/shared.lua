@@ -7,7 +7,7 @@ ENT.Base        = "ent_tbmg_carnivorous_plant"
 ENT.PrintName   = "Carnivorous Stalk"
 ENT.Author      = "TbMg's Country Collection"
 ENT.Category    = "TbMg's Country Collection"
-ENT.Spawnable   = true
+ENT.Spawnable   = false
 ENT.AdminOnly   = false
 ENT.RenderGroup = RENDERGROUP_OPAQUE
 

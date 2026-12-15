@@ -7,7 +7,7 @@ ENT.Base        = "base_anim"
 ENT.PrintName   = "Juniper the Dragon"
 ENT.Author      = "TbMg's Country Collection"
 ENT.Category    = "TbMg's Country Collection"
-ENT.Spawnable   = true
+ENT.Spawnable   = false
 ENT.AdminOnly   = false
 ENT.RenderGroup = RENDERGROUP_OPAQUE
 
