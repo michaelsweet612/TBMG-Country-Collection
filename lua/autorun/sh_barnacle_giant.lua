@@ -366,6 +366,7 @@ TBMG_SAVED_CONVARS = {
     tbmg_civ_friendly_greetings   = true,
     tbmg_civ_open_carry           = true,
     tbmg_gang_red_shootouts       = true,
+    tbmg_mcpd_ballistic           = true,
     tbmg_sketchy_police_aggro     = true,
     tbmg_shops_free               = true,
     tbmg_c4_alerts_police         = true,

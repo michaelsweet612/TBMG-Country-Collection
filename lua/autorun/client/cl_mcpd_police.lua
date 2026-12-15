@@ -406,6 +406,7 @@ local function PopulateTBMGSettings(parentScroll)
     OwnerCheckBox(lifeDrop, "Friendly Civilian Greetings ('Hi!')", "tbmg_civ_friendly_greetings")
     OwnerCheckBox(lifeDrop, "Civilians Sometimes Open Carry (Legal)", "tbmg_civ_open_carry")
     OwnerCheckBox(lifeDrop, "Red Gang Starts Shootouts (MCPD & Green Gang)", "tbmg_gang_red_shootouts")
+    OwnerCheckBox(lifeDrop, "Ballistic Shield SWAT At 5+ Stars", "tbmg_mcpd_ballistic")
     OwnerCheckBox(lifeDrop, "Police Flag Sketchy Gun & Shop Dealers on Sight", "tbmg_sketchy_police_aggro")
 
     OwnerCheckBox(civForm, "5% Random False Police Calls (Silly Accusations — Default OFF)", "tbmg_civ_random_call_cops")
@@ -800,7 +801,7 @@ hook.Add("PostDrawOpaqueRenderables", "MCPD_DrawRankStripesAndHolsters", functio
             elseif ent:GetNWBool("MCPD_IsSWAT", false) then
                 -- SWAT: the rifle is slung across the back whenever something else is in their hands.
                 -- (Helmet, pads and leg holster are in cl_tbmg_swat_gear.lua.)
-                if activeCls ~= "weapon_mcpd_rifle" and activeCls ~= "weapon_smg1" and not ent:GetNWBool("TBMG_Riot", false) then
+                if activeCls ~= "weapon_mcpd_rifle" and activeCls ~= "weapon_smg1" and not ent:GetNWBool("TBMG_Riot", false) and not ent:GetNWBool("TBMG_Ballistic", false) then
                     local spine2 = ent:LookupBone("ValveBiped.Bip01_Spine2")
                     if spine2 then
                         local sm = ent:GetBoneMatrix(spine2)

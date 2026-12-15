@@ -462,6 +462,9 @@ local function Write(ent, ids, old, posed)
     end
 end
 
+-- the riot shields pose the same left arm (cl_tbmg_riot.lua)
+G.ArmIds, G.ReadAll, G.WriteBones, G.Turned = ArmIds, ReadAll, Write, Turned
+
 --- Move the left arm of `ent` onto the rifle whose grip space is `gunMatrix`
 local function Apply(ent, gunMatrix, scale, t, onlyNear, view)
     local ids = ArmIds(ent)
