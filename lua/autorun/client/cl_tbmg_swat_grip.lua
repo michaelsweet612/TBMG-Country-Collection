@@ -530,8 +530,9 @@ end
 function G.Watch(ent)
     if ent.TBMG_Gripping then return end
     ent.TBMG_Gripping = ent:AddCallback("BuildBonePositions", function(e)
+        if e:IsDormant() then return end
         local far = e:GetPos():DistToSqr(EyePos())
-        if far > 4000 * 4000 then return end
+        if far > 2800 * 2800 then return end
         local wep = e.GetActiveWeapon and e:GetActiveWeapon()
         if not IsValid(wep) then return end
         local spec = G.AIM[wep:GetClass()]

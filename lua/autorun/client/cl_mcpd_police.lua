@@ -764,6 +764,16 @@ local function HasAnyLivingMCPD()
     return false
 end
 
+--- a bone's number, looked up once per model instead of every frame
+function TBMG_CachedBone(ent, name)
+    local ids = ent.TBMG_BoneIds
+    local model = ent:GetModel()
+    if not ids or ids.model ~= model then ids = { model = model } ent.TBMG_BoneIds = ids end
+    local id = ids[name]
+    if id == nil then id = ent:LookupBone(name) or false ids[name] = id end
+    return id or nil
+end
+
 hook.Add("PostDrawOpaqueRenderables", "MCPD_DrawRankStripesAndHolsters", function(bDepth, bSkybox)
     if bSkybox then return end
 
@@ -791,7 +801,7 @@ hook.Add("PostDrawOpaqueRenderables", "MCPD_DrawRankStripesAndHolsters", functio
                 -- Undercover MCPD Officer: plain civilian clothes with pistol holstered upright & flush OUTSIDE right hip!
                 -- (`w_pistol.mdl` barrel=+X, grip=-Z, thin=+Y; `Bip01_R_Thigh` down=+X, fwd=+Y, outside=-Z -> Angle(8, 0, -90)!)
                 if activeCls ~= "weapon_pistol" and activeCls ~= "weapon_smg1" and activeCls ~= "weapon_mcpd_rifle" then
-                    local rThigh = ent:LookupBone("ValveBiped.Bip01_R_Thigh")
+                    local rThigh = TBMG_CachedBone(ent, "ValveBiped.Bip01_R_Thigh")
                     if rThigh then
                         local tm = ent:GetBoneMatrix(rThigh)
                         if tm and tm:GetTranslation():LengthSqr() > 1 then
@@ -803,7 +813,7 @@ hook.Add("PostDrawOpaqueRenderables", "MCPD_DrawRankStripesAndHolsters", functio
                 -- SWAT: the rifle is slung across the back whenever something else is in their hands.
                 -- (Helmet, pads and leg holster are in cl_tbmg_swat_gear.lua.)
                 if activeCls ~= "weapon_mcpd_rifle" and activeCls ~= "weapon_smg1" and not ent:GetNWBool("TBMG_Riot", false) and not ent:GetNWBool("TBMG_Ballistic", false) then
-                    local spine2 = ent:LookupBone("ValveBiped.Bip01_Spine2")
+                    local spine2 = TBMG_CachedBone(ent, "ValveBiped.Bip01_Spine2")
                     if spine2 then
                         local sm = ent:GetBoneMatrix(spine2)
                         if sm and sm:GetTranslation():LengthSqr() > 1 then
@@ -814,7 +824,7 @@ hook.Add("PostDrawOpaqueRenderables", "MCPD_DrawRankStripesAndHolsters", functio
             elseif not ent:GetNWBool("MCPD_IsJuggernaut", false) and not ent:GetNWBool("MCPD_IsParkingOfficer", false) then
                 local holdingSMG = (activeCls == "weapon_smg1" or activeCls == "weapon_mcpd_rifle")
                 if not holdingSMG then
-                    local spine2 = ent:LookupBone("ValveBiped.Bip01_Spine2")
+                    local spine2 = TBMG_CachedBone(ent, "ValveBiped.Bip01_Spine2")
                     if spine2 then
                         local sm = ent:GetBoneMatrix(spine2)
                         if sm and sm:GetTranslation():LengthSqr() > 1 then
@@ -824,7 +834,7 @@ hook.Add("PostDrawOpaqueRenderables", "MCPD_DrawRankStripesAndHolsters", functio
                 end
 
                 if ent:GetNWBool("MCPD_HasManhack", true) then
-                    local waistBone = ent:LookupBone("ValveBiped.Bip01_Spine")
+                    local waistBone = TBMG_CachedBone(ent, "ValveBiped.Bip01_Spine")
                     if waistBone then
                         local wm = ent:GetBoneMatrix(waistBone)
                         if wm and wm:GetTranslation():LengthSqr() > 1 then
@@ -844,7 +854,7 @@ hook.Add("PostDrawOpaqueRenderables", "MCPD_DrawRankStripesAndHolsters", functio
             if IsValid(ent) and not ent:IsDormant() and ent:GetNWBool("MCPD_Alive", true) then
                 if ent:GetNWBool("MCPD_IsJuggernaut", false) then
                     -- Heavy Bolted Ballistic Chest Plate + Back Plate
-                    local sp2 = ent:LookupBone("ValveBiped.Bip01_Spine2")
+                    local sp2 = TBMG_CachedBone(ent, "ValveBiped.Bip01_Spine2")
                     if sp2 then
                         local sm = ent:GetBoneMatrix(sp2)
                         if sm and sm:GetTranslation():LengthSqr() > 1 then
@@ -855,7 +865,7 @@ hook.Add("PostDrawOpaqueRenderables", "MCPD_DrawRankStripesAndHolsters", functio
                     end
                     -- Oversized Steel Shoulder Pauldrons + Alternating Red/Blue Police Shoulder Beacons!
                     for idxArm, armBoneName in ipairs({ "ValveBiped.Bip01_L_UpperArm", "ValveBiped.Bip01_R_UpperArm" }) do
-                        local armBone = ent:LookupBone(armBoneName)
+                        local armBone = TBMG_CachedBone(ent, armBoneName)
                         if armBone then
                             local m = ent:GetBoneMatrix(armBone)
                             if m and m:GetTranslation():LengthSqr() > 1 then
@@ -871,7 +881,7 @@ hook.Add("PostDrawOpaqueRenderables", "MCPD_DrawRankStripesAndHolsters", functio
                     end
                 elseif ent:GetNWBool("MCPD_IsUndercover", false) then
                     -- Undercover Officer: ONLY a snug dark hip holster sleeve outside right hip (ZERO police stripes/badges/baton!)
-                    local rThigh = ent:LookupBone("ValveBiped.Bip01_R_Thigh")
+                    local rThigh = TBMG_CachedBone(ent, "ValveBiped.Bip01_R_Thigh")
                     if rThigh then
                         local tm = ent:GetBoneMatrix(rThigh)
                         if tm and tm:GetTranslation():LengthSqr() > 1 then
@@ -881,7 +891,7 @@ hook.Add("PostDrawOpaqueRenderables", "MCPD_DrawRankStripesAndHolsters", functio
                 elseif ent:GetNWBool("MCPD_IsParkingOfficer", false) then
                     -- the vest itself is drawn by cl_tbmg_vest.lua
                     -- Handheld Electronic Parking Ticket PDA in Right Hand!
-                    local rHand = ent:LookupBone("ValveBiped.Bip01_R_Hand")
+                    local rHand = TBMG_CachedBone(ent, "ValveBiped.Bip01_R_Hand")
                     if rHand then
                         local hm = ent:GetBoneMatrix(rHand)
                         if hm and hm:GetTranslation():LengthSqr() > 1 then
@@ -893,7 +903,7 @@ hook.Add("PostDrawOpaqueRenderables", "MCPD_DrawRankStripesAndHolsters", functio
                 elseif ent:GetNWBool("MCPD_IsAreaGuard", false) then
                     -- MCPD Area Guard: amber/yellow checkpoint guard stripes on both shoulders!
                     for _, armBoneName in ipairs({ "ValveBiped.Bip01_L_UpperArm", "ValveBiped.Bip01_R_UpperArm" }) do
-                        local armBone = ent:LookupBone(armBoneName)
+                        local armBone = TBMG_CachedBone(ent, armBoneName)
                         if armBone then
                             local m = ent:GetBoneMatrix(armBone)
                             if m and m:GetTranslation():LengthSqr() > 1 then
@@ -906,7 +916,7 @@ hook.Add("PostDrawOpaqueRenderables", "MCPD_DrawRankStripesAndHolsters", functio
                 else
                     local rank = math.Clamp(ent:GetNWInt("MCPDRank", 1), 1, 3)
                     for _, armBoneName in ipairs({ "ValveBiped.Bip01_L_UpperArm", "ValveBiped.Bip01_R_UpperArm" }) do
-                        local armBone = ent:LookupBone(armBoneName)
+                        local armBone = TBMG_CachedBone(ent, armBoneName)
                         if armBone then
                             local m = ent:GetBoneMatrix(armBone)
                             if m and m:GetTranslation():LengthSqr() > 1 then

@@ -205,6 +205,8 @@ local function A(v) return { v.x, v.y, v.z } end
 
 --- Bend the left arm so the hand is on the grip behind the shield
 local function HoldShield(ent)
+    -- the arm is only worth bending where it can be seen
+    if ent:IsDormant() or ent:GetPos():DistToSqr(EyePos()) > 2400 * 2400 then return end
     local kind = KindOf(ent)
     local G = TBMG_SWATGRIP
     if not (kind and G and G.ArmIds) then return end
@@ -238,6 +240,10 @@ end
 
 -- ------------------------------------------------------------------ drawing
 
+-- build the shields' meshes quietly after the map loads instead of in the middle of the first line coming into view
+timer.Simple(9, function() pcall(Built, "riot") end)
+timer.Simple(10.5, function() pcall(Built, "ballistic") end)
+
 local officers = {}
 timer.Create("TBMG_Riot_Find", 0.5, 0, function()
     local list_ = {}
@@ -258,8 +264,14 @@ local function Each(part, mat, eye)
             local m = Matrix()
             m:Translate(npc:GetPos())
             m:Rotate(Angle(0, npc:GetAngles().y, 0))
-            local light = render.GetLightColor(npc:GetPos() + Vector(0, 0, 50))
-            local k = math.Clamp(0.45 + (light.x + light.y + light.z) * 0.4, 0.45, 1.15)
+            local lit = npc.TBMG_ShieldLit
+            local now = RealTime()
+            if not lit or now > lit.t then
+                local light = render.GetLightColor(npc:GetPos() + Vector(0, 0, 50))
+                lit = { t = now + 0.3 + (npc:EntIndex() % 5) * 0.04, k = math.Clamp(0.45 + (light.x + light.y + light.z) * 0.4, 0.45, 1.15) }
+                npc.TBMG_ShieldLit = lit
+            end
+            local k = lit.k
             render.SetColorModulation(k, k, k)
             cam.PushModelMatrix(m)
             Built(kind)[part]:Draw()

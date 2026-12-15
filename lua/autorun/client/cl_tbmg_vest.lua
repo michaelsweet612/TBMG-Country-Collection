@@ -552,7 +552,14 @@ end
 -- ============================================================================
 
 local function BoneOf(ent, name)
-    local bone = ent:LookupBone(name)
+    -- bone numbers do not change: look each one up once per model, not every frame for every part
+    local ids = ent.TBMG_VestBones
+    if not ids or ids.model ~= ent:GetModel() then
+        ids = { model = ent:GetModel() }
+        ent.TBMG_VestBones = ids
+    end
+    local bone = ids[name]
+    if bone == nil then bone = ent:LookupBone(name) or false ids[name] = bone end
     local m = bone and ent:GetBoneMatrix(bone)
     if m and m:GetTranslation():LengthSqr() > 1 then return m:GetTranslation(), m:GetAngles() end
 end
@@ -585,7 +592,14 @@ function V.Wear(ent, styleKey, getBone, fullBright, noText)
 
             local r, g, b = 1, 1, 1
             if not fullBright then
-                local light = render.GetLightColor(pos)
+                -- the light on somebody hardly changes from one frame to the next: look it up a few times a second
+                local lit = ent.TBMG_VestLit
+                local now = RealTime()
+                if not lit or now > lit.t then
+                    lit = { t = now + 0.25 + (ent:EntIndex() % 5) * 0.03, c = render.GetLightColor(ent:GetPos() + Vector(0, 0, 40)) }
+                    ent.TBMG_VestLit = lit
+                end
+                local light = lit.c
                 local base, floorAt = st.tactical and 0.36 or 0.55, st.tactical and 0.3 or 0.5     -- black kit goes dark at night
                 r, g, b = math.Clamp(base + light.x * 0.6, floorAt, 1.1), math.Clamp(base + light.y * 0.6, floorAt, 1.1), math.Clamp(base + 0.01 + light.z * 0.6, floorAt, 1.1)
             end
@@ -664,9 +678,22 @@ hook.Add("PostDrawOpaqueRenderables", "TBMG_Vests", function(_, sky)
             local to = npc:GetPos() - eye
             local d2 = to:LengthSqr()
             -- skip anyone behind the camera, and the lettering on anyone too far off to read it
-            if d2 < 9000000 and (d2 < 250 * 250 or to:Dot(look) > 0) then
+            if d2 < 2600 * 2600 and (d2 < 250 * 250 or to:Dot(look) > 0) then
                 V.Wear(npc, w[2], nil, nil, d2 > 1100 * 1100)
             end
         end
     end
 end)
+
+-- Building a set of gear is the slow part (thousands of vertices worked out in Lua), and it used to happen the moment
+-- the first officer of each kind came into view, which was a stall every time SWAT or the riot line first spawned.
+-- So it is done quietly a little while after the map loads, one set at a time.
+local WARM = {
+    { "officer", "police" }, { "swat", "police" }, { "parking", "police" },
+    { "officer", "male" }, { "swat", "male" }, { "ems", "male" }, { "fire", "male" }, { "dot", "male" }, { "builder", "male" },
+}
+for n, set in ipairs(WARM) do
+    timer.Simple(5 + n * 0.8, function()
+        if TBMG_VEST_FIT and V.STYLES and V.STYLES[set[1]] then pcall(V.Build, set[1], set[2]) end
+    end)
+end
