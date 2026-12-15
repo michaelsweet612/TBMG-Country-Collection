@@ -77,6 +77,7 @@ SWEP.HoldType        = "revolver"
 local TASER_CLIP_SIZE     = 2
 local TASER_MAX_RANGE     = 420   -- ~25 ft real-life Axon X2 Smart Cartridge reach
 local TASER_TETHER_MAX    = 485   -- Max wire tether distance before wires snap free
+local TASER_SLACK         = 130   -- get this much further off than where you were hit and the prongs pull out
 local TASER_SHOCK_DUR     = 5.0   -- Authentic real-life 5-second Axon NMI cycle!
 local TASER_MAX_RESHOCKS  = 1     -- one more burst down the wires; it uses up the second of the two shots
 local TASER_RELOAD_DUR    = 2.95  -- Full Ready-or-Not two-handed right-turn cartridge swap duration
@@ -540,7 +541,11 @@ if SERVER then
                     local gone = not IsValid(owner) or not (IsValid(ent) or ent == game.GetWorld())
                         or (IsValid(ent) and ((ent:IsPlayer() and not ent:Alive()) or (ent:IsNPC() and ent:Health() <= 0)))
                         or (IsValid(owner) and owner:IsNPC() and now > (bay.shockEnd or 0) + 1.0)
-                        or (IsValid(owner) and IsValid(ent) and owner:GetPos():DistToSqr(ent:GetPos()) > TASER_TETHER_MAX * TASER_TETHER_MAX)
+                    local pulled = not gone and IsValid(owner) and IsValid(ent) and owner:GetPos():Distance(ent:GetPos()) > (bay.snapAt or TASER_TETHER_MAX)
+                    if pulled then
+                        gone = true
+                        wep:EmitSound("physics/metal/metal_chainlink_impact_soft1.wav", 68, 155, 0.65, CHAN_AUTO)
+                    end
                     if gone then
                         wep:DetachBay(b, true)
                         changed = true
@@ -865,6 +870,7 @@ if SERVER then
                 lnormB       = lnormB,
                 shockEnd     = now + TASER_SHOCK_DUR,
                 reShocksLeft = TASER_MAX_RESHOCKS,
+                snapAt       = math.min(TASER_TETHER_MAX, shootPos:Distance(trA.Hit and trA.HitPos or trB.HitPos) + TASER_SLACK),
             }
             if bayIdx == 1 then self:SetBay1State(1) else self:SetBay2State(1) end
 
@@ -1067,7 +1073,6 @@ function SWEP:Think()
     self._Bays = self._Bays or {}
     local changed = false
     local ownerPos = owner:GetShootPos()
-    local maxD2 = TASER_TETHER_MAX * TASER_TETHER_MAX
 
     for b = 1, 2 do
         local bay = self._Bays[b]
@@ -1080,7 +1085,8 @@ function SWEP:Think()
                 broken = true
             else
                 local pWorld = ent:IsWorld() and bay.lposA or ent:GetPos()
-                if ownerPos:DistToSqr(pWorld) > maxD2 then
+                local far = bay.snapAt or TASER_TETHER_MAX
+                if ownerPos:DistToSqr(pWorld) > far * far then
                     broken = true
                     self:EmitSound("physics/metal/metal_chainlink_impact_soft1.wav", 68, 155, 0.65, CHAN_AUTO)
                 end
