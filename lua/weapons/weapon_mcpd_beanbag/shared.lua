@@ -34,7 +34,7 @@ game.AddAmmoType({
 
 SWEP.PrintName          = "Beanbag Shotgun"
 SWEP.Author             = "TbMg's Country Collection"
-SWEP.Instructions       = "LMB: Fire Less-Lethal 12ga Beanbag Round (Heavy Knockback & Stagger)  |  R: Reload Shells  |  RMB: Shove / Ready"
+SWEP.Instructions       = "LMB: Fire Less-Lethal 12ga Beanbag Round (Heavy Knockback & Stagger)  |  R: Reload Shells  |  RMB: Aim"
 SWEP.Category           = "TbMg Weapons"
 SWEP.Spawnable          = true
 SWEP.AdminOnly          = false
@@ -413,7 +413,7 @@ if SERVER then
         end
 
         -- Subtle realistic drag-stabilized sock spread
-        local spread = isPly and 0.016 or 0.032
+        local spread = isPly and (self:IsAiming() and 0.007 or 0.016) or 0.032
         shotDir = (shotDir + Vector(math.Rand(-spread, spread), math.Rand(-spread, spread), math.Rand(-spread, spread))):GetNormalized()
 
         if isPly then owner:LagCompensation(true) end
@@ -481,43 +481,36 @@ function SWEP:PrimaryAttack()
     end
 end
 
-function SWEP:SecondaryAttack()
-    -- Tactical muzzle-shove / warning bump for close-quarters spacing!
+-- the right button is for aiming (held), not for shoving
+function SWEP:SecondaryAttack() end
+
+-- aiming tightens the shot a little
+function SWEP:IsAiming()
     local owner = self:GetOwner()
-    if not IsValid(owner) or not owner:IsPlayer() then return end
-    local now = CurTime()
-    if now < self:GetNextSecondaryFire() then return end
-    self:SetNextSecondaryFire(now + 0.85)
-    self:SetReloading(false)
+    return IsValid(owner) and owner:IsPlayer() and owner:KeyDown(IN_ATTACK2) and not self:GetReloading()
+end
 
-    self:EmitSound("weapons/iceaxe/iceaxe_swing1.wav", 74, 118, 0.75, CHAN_WEAPON)
-    owner:ViewPunch(Angle(-2.2, 1.4, -1.8))
+function SWEP:TranslateFOV(fov)
+    return fov - (fov * 0.28) * (self.TBMG_Aim or 0)
+end
 
-    if SERVER then
-        local tr = util.TraceHull({
-            start  = owner:GetShootPos(),
-            endpos = owner:GetShootPos() + owner:GetAimVector() * 76,
-            mins   = Vector(-8, -8, -8),
-            maxs   = Vector( 8,  8,  8),
-            filter = { owner, self },
-            mask   = MASK_SHOT,
-        })
-        if tr.Hit and IsValid(tr.Entity) and not tr.Entity:IsWorld() then
-            local ent = tr.Entity
-            ent:EmitSound("physics/body/body_medium_impact_hard" .. math.random(1, 5) .. ".wav", 78, 96, 0.85, CHAN_AUTO)
-            local dir = owner:GetAimVector()
-            dir.z = 0
-            if dir:LengthSqr() > 0.001 then dir:Normalize() end
-            if ent:IsPlayer() or ent:IsNPC() then
-                ent:SetVelocity(dir * 260 + Vector(0, 0, 110))
-                if ent:IsNPC() then
-                    ent:SetSchedule(SCHED_FLINCH_PHYSICS)
-                end
-            else
-                local phys = ent:GetPhysicsObject()
-                if IsValid(phys) then phys:ApplyForceOffset(dir * 6500, tr.HitPos) end
-            end
-        end
+function SWEP:AdjustMouseSensitivity()
+    local a = self.TBMG_Aim or 0
+    return a > 0 and (1 - 0.35 * a) or nil
+end
+
+if CLIENT then
+    -- raise the gun to the middle of the screen while the right button is held
+    function SWEP:GetViewModelPosition(pos, ang)
+        local dt = FrameTime()
+        self.TBMG_Aim = math.Approach(self.TBMG_Aim or 0, self:IsAiming() and 1 or 0, dt / 0.2)
+        local t = self.TBMG_Aim
+        t = t * t * (3 - 2 * t)
+        self.BobScale = 1 - 0.85 * t
+        self.SwayScale = 1 - 0.85 * t
+        if t <= 0 then return pos, ang end
+        pos = pos + ang:Right() * (-4.2 * t) + ang:Up() * (1.4 * t) + ang:Forward() * (-1.5 * t)
+        return pos, ang
     end
 end
 
