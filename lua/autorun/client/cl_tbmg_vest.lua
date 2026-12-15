@@ -58,6 +58,9 @@ V.STYLES = {
         front = "EMS", ink = Color(20, 30, 78), frontScale = 0.11,
         backpack = { 196, 30, 36 },
     },
+    civilian = {                                     -- the plain vest anybody can wear (Armor: Civilian Vest)
+        body = { 92, 98, 84 }, trim = { 64, 68, 58 }, stripe = { 92, 98, 84 }, strap = { 56, 60, 52 }, plain = true,
+    },
     fire = {
         coat = true, helmet = { 240, 190, 22 }, shield = { 176, 26, 30 }, strap = { 26, 26, 30 }, tank = { 186, 192, 202 },
         ink = WHITE_INK,
@@ -660,6 +663,13 @@ timer.Create("TBMG_Vest_Wearers", 0.5, 0, function()
             if style then list[#list + 1] = { npc, style } end
         end
     end
+    -- people wearing a vest they picked up (Suit 2)
+    for _, ply in ipairs(player.GetAll()) do
+        local style = ply:GetNWString("TBMG_Suit2Style", "")
+        if style ~= "" and V.STYLES[style] and ply:Alive() and ply:GetNWInt("TBMG_Suit2", 0) > 0 then
+            list[#list + 1] = { ply, style }
+        end
+    end
     wearers = list
 end)
 
@@ -668,7 +678,8 @@ hook.Add("PostDrawOpaqueRenderables", "TBMG_Vests", function(_, sky)
     local eye, look = EyePos(), EyeAngles():Forward()
     for _, w in ipairs(wearers) do
         local npc = w[1]
-        if IsValid(npc) and not npc:IsDormant() and not npc:GetNoDraw() and npc:GetNWBool("MCPD_Alive", true) then
+        local own = npc == LocalPlayer() and not npc:ShouldDrawLocalPlayer()                      -- your own chest in first person
+        if IsValid(npc) and not own and not npc:IsDormant() and not npc:GetNoDraw() and npc:GetNWBool("MCPD_Alive", true) then
             local to = npc:GetPos() - eye
             local d2 = to:LengthSqr()
             -- skip anyone behind the camera, and the lettering on anyone too far off to read it
@@ -684,7 +695,7 @@ end)
 -- So it is done quietly a little while after the map loads, one set at a time.
 local WARM = {
     { "officer", "police" }, { "swat", "police" }, { "parking", "police" },
-    { "officer", "male" }, { "swat", "male" }, { "ems", "male" }, { "fire", "male" }, { "dot", "male" }, { "builder", "male" },
+    { "officer", "male" }, { "civilian", "male" }, { "swat", "male" }, { "ems", "male" }, { "fire", "male" }, { "dot", "male" }, { "builder", "male" },
 }
 for n, set in ipairs(WARM) do
     timer.Simple(5 + n * 0.8, function()
