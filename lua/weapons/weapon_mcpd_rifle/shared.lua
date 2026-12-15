@@ -85,7 +85,7 @@ end
 
 local HEAT_SHOT, HEAT_COOL = 0.4, 2.5                      -- spread gained per round, and lost per second
 
-local RELOAD_TIME = 2.4                                   -- matches TBMG_SWATGRIP.RELOAD_TIME
+local RELOAD_TIME = 1.35                                  -- matches TBMG_SWATGRIP.RELOAD_TIME
 
 local function Reloading(self)
     local start = self.GetReloadStart and self:GetReloadStart() or 0
@@ -104,7 +104,7 @@ function SWEP:PrimaryAttack(npcShootPos, npcShootDir)
             self:SetNextPrimaryFire(CurTime() + 0.25)
             self:Reload()
         else
-            self:EmitSound("weapons/smg1/smg1_reload.wav", 74, 90)
+            self:EmitSound("weapons/smg1/smg1_reload.wav", 74, 150)
             self:SetClip1(self.Primary.ClipSize)
             self:SetNextPrimaryFire(CurTime() + 1.6)
         end
@@ -184,7 +184,7 @@ function SWEP:Reload()
     self:SetReloadStart(CurTime())
     self:SetNextPrimaryFire(CurTime() + RELOAD_TIME)
     owner:SetAnimation(PLAYER_RELOAD)
-    self:EmitSound("weapons/smg1/smg1_reload.wav", 72, 90)
+    self:EmitSound("weapons/smg1/smg1_reload.wav", 72, 150)
 end
 
 function SWEP:Think()

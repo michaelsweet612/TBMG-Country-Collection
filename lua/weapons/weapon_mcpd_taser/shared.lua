@@ -1745,6 +1745,26 @@ if CLIENT then
     local AIM_SHIFT = { right = -2.3, up = 0.7, forward = 1.4 }
     local AIM_ZOOM  = 0.82
 
+
+    --- Raise the gun until its own sights sit right in front of the eye: the view model is moved (hands and all) so that
+    --- `sight`, a point in the gun's own space, lands on the eye and the gun points exactly where you look.
+    local function AimedViewModel(wep, a, pos, ang, sight)
+        local LI = wep._AimLI
+        if not LI or a <= 0 then return pos, ang end
+        local G = Matrix()
+        G:Translate(EyePos())
+        G:Rotate(ang)
+        G:Translate(-sight)
+        local V = G * LI
+        return LerpVector(a, pos, V:GetTranslation()), LerpAngle(a, ang, V:GetAngles())
+    end
+
+    --- remember where the view model sits relative to the gun, so the move above knows what to do
+    local function RememberGun(wep, vm, gunMat)
+        local inv = gunMat:GetInverseTR() or gunMat:GetInverse()
+        if inv then wep._AimLI = inv * vm:GetWorldTransformMatrix() end
+    end
+
     local function AimOf(wep)
         local now = RealTime()
         local dt = math.min(now - (wep.TBMG_AimAt or now), 0.1)
@@ -1803,10 +1823,6 @@ if CLIENT then
     function SWEP:GetViewModelPosition(pos, ang)
         local now = CurTime()
         local aim = AimOf(self)
-        if aim > 0 then
-            pos = pos + ang:Right() * (AIM_SHIFT.right * aim) + ang:Up() * (AIM_SHIFT.up * aim) + ang:Forward() * (AIM_SHIFT.forward * aim)
-        end
-
         -- Natural relaxed pistol/Taser viewmodel height (c_357's default magnum stance sits too high!)
         pos = pos
             - ang:Up()      * 1.35
@@ -1821,6 +1837,10 @@ if CLIENT then
             pos = pos - ang:Forward() * (0.95 * kick) + ang:Up() * (0.35 * kick)
         end
 
+        -- aiming: lift it to the face so the rear notch and front dot line up in front of the eye
+        if aim > 0 then
+            pos, ang = AimedViewModel(self, aim, pos, ang, Vector(-10.2, 0, 2.18))
+        end
         return pos, ang
     end
 
@@ -2211,6 +2231,7 @@ if CLIENT then
         local pyMat = vm:GetBoneMatrix(pyBone)
         if not pyMat then return end
 
+        RememberGun(self, vm, pyMat * VM_TASER_OFFSET)
         local rel      = GetReloadAnimState(self)
         local taserMat = BuildReloadTaserMatrix(pyMat, rel)
 

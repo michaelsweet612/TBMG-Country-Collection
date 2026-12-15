@@ -320,7 +320,8 @@ end
 
 -- ---------------------------------------------------------------- reloading
 
-G.RELOAD_TIME = 2.4
+G.RELOAD_TIME = 1.35            -- a trained officer's quick magazine change
+local PACE = 2.4 / G.RELOAD_TIME     -- the moves below are laid out over 2.4 s; they are played this much faster
 
 local function Ease(t) t = max(0, min(1, t)) return t * t * (3 - 2 * t) end
 
@@ -357,9 +358,10 @@ end
 --- The muzzle never tips up, and everything is level again when it ends.
 function G.Reload(t)
     if not t or t < 0 or t >= G.RELOAD_TIME then return 0, V(0, 0, 0), { 0, 0, 0, 0, 0 }, 0, 0 end
+    t = t * PACE
     local e = Ease(t / 0.3) * (1 - Ease((t - 2.0) / 0.4))
-    local jolt = (t > 1.92 and t < 2.02) and sin((t - 1.92) / 0.1 * pi) * 0.5 or 0
-    local lift = { 4.5 * e, 3.6 * e + jolt, 10 * e, 20 * e, 16 * e }
+    local jolt = (t > 1.92 and t < 2.02) and sin((t - 1.92) / 0.1 * pi) * 0.25 or 0
+    local lift = { 2.5 * e, 1.8 * e + jolt, 5 * e, 9 * e, 7 * e }       -- the gun comes up only a little, like a real mag change
     local u = Ease(t / 0.28) * (1 - Ease((t - 2.04) / 0.34))
     local slap = Ease((t - 1.70) / 0.14)
     local drop = 0

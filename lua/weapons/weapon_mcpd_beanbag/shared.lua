@@ -500,7 +500,28 @@ function SWEP:AdjustMouseSensitivity()
 end
 
 if CLIENT then
-    -- raise the gun to the middle of the screen while the right button is held
+    --- Raise the gun until its own sights sit right in front of the eye: the view model is moved (hands and all) so that
+    --- `sight`, a point in the gun's own space, lands on the eye and the gun points exactly where you look.
+    function SWEP:AimedViewModel(a, pos, ang, sight)
+        local wep = self
+        local LI = wep._AimLI
+        if not LI or a <= 0 then return pos, ang end
+        local G = Matrix()
+        G:Translate(EyePos())
+        G:Rotate(ang)
+        G:Translate(-sight)
+        local V = G * LI
+        return LerpVector(a, pos, V:GetTranslation()), LerpAngle(a, ang, V:GetAngles())
+    end
+
+    --- remember where the view model sits relative to the gun, so the move above knows what to do
+    function SWEP:RememberGun(vm, gunMat)
+        local wep = self
+        local inv = gunMat:GetInverseTR() or gunMat:GetInverse()
+        if inv then wep._AimLI = inv * vm:GetWorldTransformMatrix() end
+    end
+
+    -- raise the gun to the face while the right button is held, so you look down the sights
     function SWEP:GetViewModelPosition(pos, ang)
         local dt = FrameTime()
         self.TBMG_Aim = math.Approach(self.TBMG_Aim or 0, self:IsAiming() and 1 or 0, dt / 0.2)
@@ -509,8 +530,12 @@ if CLIENT then
         self.BobScale = 1 - 0.85 * t
         self.SwayScale = 1 - 0.85 * t
         if t <= 0 then return pos, ang end
-        pos = pos + ang:Right() * (-4.2 * t) + ang:Up() * (1.4 * t) + ang:Forward() * (-1.5 * t)
-        return pos, ang
+        return self:AimedViewModel(t, pos, ang, Vector(-15.7, 0, 2.4))      -- the eye, a few inches behind the rear ghost ring
+    end
+
+    -- the little crosshair goes away once you are looking down the sights
+    function SWEP:DoDrawCrosshair()
+        return (self.TBMG_Aim or 0) > 0.55
     end
 end
 
@@ -1073,6 +1098,7 @@ if CLIENT then
         if not rawGunMat then return end
 
         local gunMat = rawGunMat * VM_GUN_TO_BEANBAG
+        self:RememberGun(vm, gunMat)
 
         -- Measure exact 1-to-1 live pump slide travel from HL2 ValveBiped.Pump bone!
         local pumpSlideX = 0
