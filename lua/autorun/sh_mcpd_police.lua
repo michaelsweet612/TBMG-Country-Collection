@@ -406,6 +406,22 @@ function MCPD_POLICE.IsCivilWarActive()
     return GetGlobalBool("MCPD_CivilWarActive", false)
 end
 
+-- a whole line of shields at once (sv_tbmg_riot.lua makes the officers)
+list.Set("NPC", "tbmg_riot_line", {
+    Name         = "MCPD Riot Control (Shield Line)",
+    Class        = "ent_tbmg_riot_line",
+    Category     = CONFIG.Category,
+    SubCategory  = "4. MCPD",
+    OnFloor      = true,
+    NoDrop       = true,
+    Offset       = 0,
+    IconOverride = "entities/tbmg_riot_line.png",
+})
+if CLIENT then
+    language.Add("tbmg_riot_line", "MCPD Riot Control")
+    language.Add("ent_tbmg_riot_line", "MCPD Riot Control")
+end
+
 for rankNum = 1, 8 do
     local info = CONFIG.Ranks[rankNum]
     local entry = {

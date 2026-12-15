@@ -800,7 +800,7 @@ hook.Add("PostDrawOpaqueRenderables", "MCPD_DrawRankStripesAndHolsters", functio
             elseif ent:GetNWBool("MCPD_IsSWAT", false) then
                 -- SWAT: the rifle is slung across the back whenever something else is in their hands.
                 -- (Helmet, pads and leg holster are in cl_tbmg_swat_gear.lua.)
-                if activeCls ~= "weapon_mcpd_rifle" and activeCls ~= "weapon_smg1" then
+                if activeCls ~= "weapon_mcpd_rifle" and activeCls ~= "weapon_smg1" and not ent:GetNWBool("TBMG_Riot", false) then
                     local spine2 = ent:LookupBone("ValveBiped.Bip01_Spine2")
                     if spine2 then
                         local sm = ent:GetBoneMatrix(spine2)
