@@ -9,7 +9,7 @@ ENT.Author    = "TbMg's Country Collection"
 ENT.Category  = "TbMg's Country Collection"
 ENT.Spawnable = false
 ENT.AdminOnly = false
-ENT.Style     = "officer"
+ENT.Tier      = "light"                -- which armour this is (autorun/sh_tbmg_armor.lua)
 ENT.RenderGroup = RENDERGROUP_OPAQUE
 
 function ENT:SetupDataTables()

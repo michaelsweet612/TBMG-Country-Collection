@@ -1,9 +1,10 @@
 --[[===========================================================================
-    "Suit 2": a second armour bar that comes from wearing a vest.
-    Spawn an Armor: MCPD Vest or Armor: Civilian Vest (Entities tab), walk up and
-    press E. You wear it (it shows on you) and the SUIT 2 box appears next to
-    SUIT on the HUD at 100. It soaks up damage before your normal suit does. When
-    it's used up it breaks, falls off you, and the box goes away.
+    "Suit 2": a second armour bar that comes from wearing armour.
+    Spawn one from the Entities tab (Armor: Light, Medium, Medium II or Heavy),
+    walk up and press E. You wear it (it shows on you) and the SUIT 2 box appears
+    next to SUIT on the HUD, full. It soaks up damage before your normal suit
+    does. When it's used up it breaks, falls off you, and the box goes away.
+    Heavier armour has more in it: 100, 150, 200 and 300.
 ===========================================================================--]]
 
 if SERVER then AddCSLuaFile() end
@@ -11,14 +12,21 @@ if SERVER then AddCSLuaFile() end
 TBMG_ARMOR = TBMG_ARMOR or {}
 local A = TBMG_ARMOR
 
-A.MAX     = 100
-A.ABSORB  = 0.8                   -- how much of each hit the vest takes (the same share the HL2 suit takes)
+A.ABSORB  = 0.9                   -- how much of each hit the armour takes; you feel the other tenth
 
--- style key (the gear in cl_tbmg_vest.lua) -> the entity you pick up
+-- tier -> the entity you pick up, how much it holds, and which gear it looks like (cl_tbmg_vest.lua)
 A.VESTS = {
-    officer  = { class = "ent_tbmg_armor_mcpd",     label = "MCPD Vest" },
-    civilian = { class = "ent_tbmg_armor_civilian", label = "Civilian Vest" },
+    light   = { class = "ent_tbmg_armor_light",   label = "Light Armor",     max = 100, style = "civilian" },
+    medium  = { class = "ent_tbmg_armor_medium",  label = "Medium Armor",    max = 150, style = "officer" },
+    medium2 = { class = "ent_tbmg_armor_medium2", label = "Medium Armor II", max = 200, style = "plate" },
+    heavy   = { class = "ent_tbmg_armor_heavy",   label = "Heavy Armor",     max = 300, style = "heavy" },
 }
+
+--- how much a full set of this tier holds
+function A.MaxOf(tier)
+    local v = A.VESTS[tier]
+    return v and v.max or 100
+end
 
 --- how much Suit 2 somebody has left (0 when they are not wearing a vest)
 function A.Get(ply)
@@ -26,6 +34,12 @@ function A.Get(ply)
     return ply:GetNWInt("TBMG_Suit2", 0)
 end
 
+--- which tier they are wearing ("" for none)
 function A.Style(ply)
     return IsValid(ply) and ply:GetNWString("TBMG_Suit2Style", "") or ""
+end
+
+--- how much their armour held when it was new
+function A.Max(ply)
+    return IsValid(ply) and ply:GetNWInt("TBMG_Suit2Max", 100) or 100
 end

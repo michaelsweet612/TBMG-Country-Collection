@@ -22,7 +22,8 @@ end
 function ENT:Draw()
     local V = TBMG_VEST
     local dummy = V and self:Person()
-    if not dummy then return end
+    local info = dummy and TBMG_ARMOR.VESTS[self.Tier]
+    if not info then return end
     local now = CurTime()
     local ang, pos = self:GetAngles(), self:GetPos()
     if not self:GetBroken() then
@@ -34,7 +35,7 @@ function ENT:Draw()
     dummy:SetupBones()
     local broken = self:GetBroken()
     if broken then render.SetBlend(math.Clamp((self:GetDieAt() - now) / 1.5, 0.15, 1)) end
-    V.Wear(dummy, self.Style, nil, nil, false)
+    V.Wear(dummy, info.style, nil, nil, false)
     if broken then render.SetBlend(1) end
 end
 

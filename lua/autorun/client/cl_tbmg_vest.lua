@@ -61,6 +61,14 @@ V.STYLES = {
     civilian = {                                     -- the plain vest anybody can wear (Armor: Civilian Vest)
         body = { 92, 98, 84 }, trim = { 64, 68, 58 }, stripe = { 92, 98, 84 }, strap = { 56, 60, 52 }, plain = true,
     },
+    plate = {                                        -- Medium Armor II: heavier plates, no lettering
+        body = { 60, 64, 68 }, trim = { 40, 44, 48 }, stripe = { 60, 64, 68 }, strap = { 44, 48, 52 }, thick = 0.55, plain = true,
+    },
+    heavy = {                                        -- Heavy Armor: full tactical kit, thick plates
+        body = { 38, 42, 36 }, trim = { 26, 30, 26 }, stripe = { 38, 42, 36 }, strap = { 30, 34, 30 }, thick = 0.9, plain = true,
+        front = "ARMOR", back = "ARMOR", ink = Color(196, 199, 204), frontScale = 0.05, backScale = 0.12, frontZ = 3.9,
+        tactical = true,
+    },
     fire = {
         coat = true, helmet = { 240, 190, 22 }, shield = { 176, 26, 30 }, strap = { 26, 26, 30 }, tank = { 186, 192, 202 },
         ink = WHITE_INK,
@@ -665,9 +673,9 @@ timer.Create("TBMG_Vest_Wearers", 0.5, 0, function()
     end
     -- people wearing a vest they picked up (Suit 2)
     for _, ply in ipairs(player.GetAll()) do
-        local style = ply:GetNWString("TBMG_Suit2Style", "")
-        if style ~= "" and V.STYLES[style] and ply:Alive() and ply:GetNWInt("TBMG_Suit2", 0) > 0 then
-            list[#list + 1] = { ply, style }
+        local tier = TBMG_ARMOR and TBMG_ARMOR.VESTS[ply:GetNWString("TBMG_Suit2Style", "")]
+        if tier and V.STYLES[tier.style] and ply:Alive() and ply:GetNWInt("TBMG_Suit2", 0) > 0 then
+            list[#list + 1] = { ply, tier.style }
         end
     end
     wearers = list
@@ -695,7 +703,7 @@ end)
 -- So it is done quietly a little while after the map loads, one set at a time.
 local WARM = {
     { "officer", "police" }, { "swat", "police" }, { "parking", "police" },
-    { "officer", "male" }, { "civilian", "male" }, { "swat", "male" }, { "ems", "male" }, { "fire", "male" }, { "dot", "male" }, { "builder", "male" },
+    { "officer", "male" }, { "civilian", "male" }, { "plate", "male" }, { "heavy", "male" }, { "swat", "male" }, { "ems", "male" }, { "fire", "male" }, { "dot", "male" }, { "builder", "male" },
 }
 for n, set in ipairs(WARM) do
     timer.Simple(5 + n * 0.8, function()

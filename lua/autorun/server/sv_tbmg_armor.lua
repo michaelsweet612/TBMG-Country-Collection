@@ -7,11 +7,12 @@ local A = TBMG_ARMOR
 -- what a vest does not stop
 local NOT_SOAKED = bit.bor(DMG_FALL, DMG_DROWN, DMG_DROWNRECOVER or 0, DMG_POISON, DMG_RADIATION, DMG_NERVEGAS, DMG_ACID, DMG_PARALYZE or 0)
 
---- put a fresh vest on somebody
-function A.Put(ply, style)
-    if not (IsValid(ply) and ply:IsPlayer() and ply:Alive()) or not A.VESTS[style] then return false end
-    ply:SetNWInt("TBMG_Suit2", A.MAX)
-    ply:SetNWString("TBMG_Suit2Style", style)
+--- put a fresh set of armour (a tier: light, medium, medium2, heavy) on somebody
+function A.Put(ply, tier)
+    if not (IsValid(ply) and ply:IsPlayer() and ply:Alive()) or not A.VESTS[tier] then return false end
+    ply:SetNWInt("TBMG_Suit2", A.MaxOf(tier))
+    ply:SetNWInt("TBMG_Suit2Max", A.MaxOf(tier))
+    ply:SetNWString("TBMG_Suit2Style", tier)
     ply:EmitSound("items/ammo_pickup.wav", 70, 90)
     return true
 end
@@ -20,6 +21,7 @@ end
 function A.Clear(ply)
     if not IsValid(ply) then return end
     ply:SetNWInt("TBMG_Suit2", 0)
+    ply:SetNWInt("TBMG_Suit2Max", 0)
     ply:SetNWString("TBMG_Suit2Style", "")
 end
 
@@ -30,7 +32,7 @@ function A.Break(ply)
     local info = A.VESTS[style]
     if not info then return end
     ply:EmitSound("physics/metal/metal_box_break1.wav", 74, 120)
-    if ply.ChatPrint then ply:ChatPrint("Your vest is torn up. It falls off.") end
+    if ply.ChatPrint then ply:ChatPrint("Your armor is torn up. It falls off.") end
     local vest = ents.Create(info.class)
     if not IsValid(vest) then return end
     vest:SetPos(ply:GetPos() + Vector(0, 0, 44))

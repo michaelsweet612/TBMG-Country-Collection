@@ -1,4 +1,4 @@
-"""Spawn icons for the two armor vests (materials/entities/ent_tbmg_armor_*.png)."""
+"""Spawn icons for the four armor tiers (materials/entities/ent_tbmg_armor_*.png)."""
 import os
 from PIL import Image, ImageDraw, ImageFont, ImageFilter
 
@@ -15,7 +15,7 @@ def font(size):
     return ImageFont.load_default()
 
 
-def vest(body, trim, strap, text, ink, path):
+def vest(body, trim, strap, text, ink, path, plates=0, pads=False):
     S = 512
     img = Image.new("RGB", (S, S))
     px = img.load()
@@ -41,6 +41,13 @@ def vest(body, trim, strap, text, ink, path):
     d.line([(cx - 120, 250), (cx + 120, 250)], fill=trim, width=6)               # velcro seam
     for dx in (-70, 0, 70):                                                       # pouches
         d.rounded_rectangle([cx + dx - 28, 296, cx + dx + 28, 352], 8, fill=trim)
+    if plates:                                                                    # armour plates over the chest
+        for i in range(plates):
+            y0 = 180 + i * 64
+            d.rounded_rectangle([cx - 74, y0, cx + 74, y0 + 52], 10, fill=tuple(min(255, c + 22) for c in body), outline=trim, width=3)
+    if pads:                                                                      # shoulder pads
+        d.rounded_rectangle([cx - 150, 118, cx - 70, 168], 14, fill=trim, outline=strap, width=3)
+        d.rounded_rectangle([cx + 70, 118, cx + 150, 168], 14, fill=trim, outline=strap, width=3)
     if text:
         f = font(54)
         w = d.textlength(text, font=f)
@@ -49,6 +56,8 @@ def vest(body, trim, strap, text, ink, path):
 
 
 os.makedirs(OUT, exist_ok=True)
-vest((24, 25, 30), (46, 48, 56), (36, 38, 46), "MCPD", (242, 248, 255), os.path.join(OUT, "ent_tbmg_armor_mcpd.png"))
-vest((92, 98, 84), (64, 68, 58), (56, 60, 52), "", (0, 0, 0), os.path.join(OUT, "ent_tbmg_armor_civilian.png"))
+vest((92, 98, 84), (64, 68, 58), (56, 60, 52), "", (0, 0, 0), os.path.join(OUT, "ent_tbmg_armor_light.png"))
+vest((24, 25, 30), (46, 48, 56), (36, 38, 46), "MCPD", (242, 248, 255), os.path.join(OUT, "ent_tbmg_armor_medium.png"))
+vest((60, 64, 68), (40, 44, 48), (44, 48, 52), "", (0, 0, 0), os.path.join(OUT, "ent_tbmg_armor_medium2.png"), plates=2)
+vest((38, 42, 36), (26, 30, 26), (30, 34, 30), "HEAVY", (196, 199, 204), os.path.join(OUT, "ent_tbmg_armor_heavy.png"), plates=2, pads=True)
 print("icons written to", OUT)

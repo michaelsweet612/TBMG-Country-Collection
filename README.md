@@ -31,7 +31,7 @@ The main part. Officers patrol, answer calls, and react to what you do. You get 
 - Prison, bail, bribes, a rap sheet that tracks what you actually did, and an iPad terminal you can carry around.
 - Weapons: Glock, SWAT rifle (with a magnifier on right click twice), taser, beanbag shotgun, scanner, surrender and handcuffs.
 - Closed captions for the mod's own guns, sounds and creatures.
-- Armor vests. Spawn an **Armor: MCPD Vest** or **Armor: Civilian Vest** from the Entities tab and press E on it. You wear it (other people can see it on you) and a **SUIT 2** box shows up next to your normal SUIT at 100. It soaks up hits first, and when it's used up it breaks, falls off and the box goes away.
+- Armor. Spawn **Armor: Light**, **Medium**, **Medium II** or **Heavy** from the Entities tab and press E on it. They hold 100, 150, 200 and 300. You wear it (other people can see it on you) and a **SUIT 2** box shows up next to your normal SUIT. It takes 90% of every hit before your suit does, and when it's used up it breaks, falls off and the box goes away.
 
 ### Traffic and vehicles
 

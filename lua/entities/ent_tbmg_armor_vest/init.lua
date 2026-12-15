@@ -43,10 +43,10 @@ end
 function ENT:Use(ply)
     if self:GetBroken() or not (IsValid(ply) and ply:IsPlayer() and ply:Alive()) then return end
     if TBMG_ARMOR.Get(ply) > 0 then
-        ply:ChatPrint("You already have a vest on.")
+        ply:ChatPrint("You already have armor on.")
         return
     end
-    if TBMG_ARMOR.Put(ply, self.Style) then self:Remove() end
+    if TBMG_ARMOR.Put(ply, self.Tier) then self:Remove() end
 end
 
 function ENT:Think()

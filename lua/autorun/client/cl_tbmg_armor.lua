@@ -33,7 +33,7 @@ hook.Add("HUDPaint", "TBMG_Suit2_Draw", function()
     local x, y, w, h = Scale(273), Scale(432), Scale(108), Scale(36)
     draw.RoundedBox(math.max(4, Scale(4)), x, y, w, h, BG)
 
-    local color = (value <= 25 or CurTime() < flashUntil) and LOW or FG
+    local color = (value <= A.Max(ply) * 0.25 or CurTime() < flashUntil) and LOW or FG
     surface.SetFont("TBMG_Suit2_Label")
     surface.SetTextColor(color.r, color.g, color.b, color.a)
     surface.SetTextPos(x + Scale(8), y + Scale(20))
