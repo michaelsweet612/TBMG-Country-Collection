@@ -799,6 +799,7 @@ end)
 
 local nextWantedSpawnThink = 0
 hook.Add("Think", "MCPD_RandomWantedAutoSpawner", function()
+    if TBMG_BG and not TBMG_BG.On("wanted") then return end
     local now = CurTime()
     if now < nextWantedSpawnThink then return end
     nextWantedSpawnThink = now + 9.0

@@ -1257,6 +1257,7 @@ local nextScanTick  = 0
 local nextStateTick = 0
 
 hook.Add("Think", "MCPD_CivilianAssistAI", function()
+    if TBMG_BG and not TBMG_BG.On("civ_assist") then return end
     if TBMG_IsAIDisabled and TBMG_IsAIDisabled() then return end
     local now = CurTime()
 

@@ -246,6 +246,7 @@ timer.Simple(10.5, function() pcall(Built, "ballistic") end)
 
 local officers = {}
 timer.Create("TBMG_Riot_Find", 0.5, 0, function()
+    if TBMG_BG and not TBMG_BG.On("gear") then officers = {} return end
     local list_ = {}
     for _, npc in ipairs(ents.FindByClass("npc_metropolice")) do
         if KindOf(npc) then

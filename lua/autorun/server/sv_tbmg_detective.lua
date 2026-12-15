@@ -488,6 +488,7 @@ local function Think(job)
 end
 
 timer.Create("TBMG_DetectiveThink", 0.3, 0, function()
+    if TBMG_BG and not TBMG_BG.On("detective") then return end
     if TBMG_IsAIDisabled and TBMG_IsAIDisabled() then return end
 
     for i = #Jobs, 1, -1 do

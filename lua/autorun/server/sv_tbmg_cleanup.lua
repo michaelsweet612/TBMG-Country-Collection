@@ -663,4 +663,7 @@ function C.Dispatch()
     end
 end
 
-timer.Create("TBMG_Clean_Dispatch", 2, 0, C.Dispatch)
+timer.Create("TBMG_Clean_Dispatch", 2, 0, function()
+    if TBMG_BG and not TBMG_BG.On("cleanup") then return end
+    C.Dispatch()
+end)

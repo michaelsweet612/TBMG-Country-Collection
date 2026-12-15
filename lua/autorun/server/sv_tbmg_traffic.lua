@@ -861,6 +861,7 @@ local function HoldParked(ent, phys, dt)
 end
 
 hook.Add("Tick", "TBMG_ParkedSprings", function()
+    if TBMG_BG and not TBMG_BG.On("parked") then return end
     local now = CurTime()
     local dt  = engine.TickInterval()
     for ent in pairs(sprungEnts) do
@@ -1550,6 +1551,7 @@ end)
 
 local nextTrafficTick = 0
 hook.Add("Think", "TBMG_GlobalTrafficManager", function()
+    if TBMG_BG and not TBMG_BG.On("traffic") then return end
     local now = CurTime()
     if now < nextTrafficTick then return end
     nextTrafficTick = now + 2.2

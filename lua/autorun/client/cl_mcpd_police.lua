@@ -161,6 +161,26 @@ local function PopulateTBMGSettings(parentScroll)
     ownerBanner:SetTextColor(Color(115, 225, 155))
     ownerBanner:SetText("Server Owner Controls — Changes auto-save across rejoins & restarts.")
 
+    -- Background systems: everything the mod does by itself, each with its own switch
+    local bgForm = vgui.Create("DForm", parentScroll)
+    bgForm:Dock(TOP)
+    bgForm:DockMargin(4, 4, 4, 8)
+    bgForm:SetName("Background systems (turn off to save performance)")
+    bgForm:ControlHelp("Things the mod does on its own even when you have not spawned anything. All are on to begin with. Turn off whatever you do not want running.")
+    local bgBoxes = {}
+    for _, item in ipairs(TBMG_BG and TBMG_BG.List or {}) do
+        bgBoxes[#bgBoxes + 1] = { OwnerCheckBox(bgForm, item[2], "tbmg_bg_" .. item[1]), item[1] }
+        bgForm:ControlHelp(item[3])
+    end
+    local allOff = bgForm:Button("Turn ALL background systems OFF")
+    allOff.DoClick = function()
+        for _, b in ipairs(bgBoxes) do if IsValid(b[1]) then b[1]:SetValue(0) end end
+    end
+    local allOn = bgForm:Button("Turn ALL background systems ON")
+    allOn.DoClick = function()
+        for _, b in ipairs(bgBoxes) do if IsValid(b[1]) then b[1]:SetValue(1) end end
+    end
+
     -- Section 0: Sandbox & AI Controls
     local sandboxForm = vgui.Create("DForm", parentScroll)
     sandboxForm:Dock(TOP)
@@ -776,6 +796,7 @@ end
 
 hook.Add("PostDrawOpaqueRenderables", "MCPD_DrawRankStripesAndHolsters", function(bDepth, bSkybox)
     if bSkybox then return end
+    if TBMG_BG and not TBMG_BG.On("gear") then return end
 
     -- only officers you can actually see get their little extras (stripes, holsters, slung rifle)
     local units, eye, look = {}, EyePos(), EyeAngles():Forward()

@@ -659,6 +659,7 @@ end
 
 local wearers = {}
 timer.Create("TBMG_Vest_Wearers", 0.5, 0, function()
+    if TBMG_BG and not TBMG_BG.On("gear") then wearers = {} return end
     local list = {}
     for class, pick in pairs({ npc_metropolice = OfficerStyle, npc_citizen = CitizenStyle }) do
         for _, npc in ipairs(ents.FindByClass(class)) do

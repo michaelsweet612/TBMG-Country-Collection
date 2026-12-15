@@ -309,6 +309,7 @@ local NextTheGSpawn    = 0
 local NextGlitchChat   = 0
 
 hook.Add("Think", "TBMG_Figures_DirectorThink", function()
+    if TBMG_BG and not TBMG_BG.On("figures") then return end
     local now = CurTime()
 
     if TBMG_IsAIDisabled and TBMG_IsAIDisabled() then return end
@@ -663,6 +664,7 @@ end)
 
 local NextGTaskPoll = 0
 hook.Add("Think", "TBMG_GTask_ContinuousPoll", function()
+    if TBMG_BG and not TBMG_BG.On("figures") then return end
     local now = CurTime()
     if now < NextGTaskPoll then return end
     NextGTaskPoll = now + 0.5

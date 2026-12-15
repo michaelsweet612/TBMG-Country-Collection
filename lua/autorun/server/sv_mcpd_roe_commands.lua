@@ -1132,6 +1132,7 @@ end)
 
 local nextAutoBodyScan = 0
 hook.Add("Think", "MCPD_OfficerAutoReportBodies", function()
+    if TBMG_BG and not TBMG_BG.On("police_chatter") then return end
     local now = CurTime()
     if now < nextAutoBodyScan then return end
     nextAutoBodyScan = now + 1.25
@@ -1266,6 +1267,7 @@ local AMBIENT_RADIO_ACTIVE = {
 
 local nextAmbientRadioAt = 0
 hook.Add("Think", "MCPD_AmbientPoliceRadioChatter", function()
+    if TBMG_BG and not TBMG_BG.On("police_chatter") then return end
     local now = CurTime()
     if now < nextAmbientRadioAt then return end
     nextAmbientRadioAt = now + math.Rand(13.0, 22.0)

@@ -86,6 +86,7 @@ local function Check(ent, now)
 end
 
 timer.Create("TBMG_VehicleDamage", STEP, 0, function()
+    if TBMG_BG and not TBMG_BG.On("vehicle_damage") then return end
     local now = CurTime()
     for _, class in ipairs(CLASSES) do
         for _, ent in ipairs(ents.FindByClass(class)) do

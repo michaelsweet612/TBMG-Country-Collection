@@ -174,6 +174,7 @@ function TBMG_BANK.RecordCivilianBitcoinWithdraw(sellerName, withdrawAmount, isR
 end
 
 timer.Create("TBMG_CoinMarketTick", 12.0, 0, function()
+    if TBMG_BG and not TBMG_BG.On("market") then return end
     local cur = math.max(250, tonumber(TBMG_BANK.CoinPrice) or 1250)
     TBMG_BANK.CoinPrevPrice = cur
 

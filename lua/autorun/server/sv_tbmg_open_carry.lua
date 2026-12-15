@@ -123,6 +123,7 @@ end
 
 local nextStrut, nextRoll = 0, 0
 hook.Add("Think", "TBMG_OpenCarry", function()
+    if TBMG_BG and not TBMG_BG.On("open_carry") then return end
     if TBMG_IsAIDisabled and TBMG_IsAIDisabled() then return end
     local now = CurTime()
     if now >= nextStrut then

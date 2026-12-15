@@ -1347,6 +1347,7 @@ end
 local NextBodyTick = 0
 local NextFireTick = 0
 hook.Add("Think", "TBMG_EmergencyServicesAI", function()
+    if TBMG_BG and not TBMG_BG.On("emergency") then return end
     if TBMG_IsAIDisabled and TBMG_IsAIDisabled() then return end
     local now = CurTime()
 

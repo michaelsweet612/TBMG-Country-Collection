@@ -104,7 +104,9 @@ end
 
 -- With the SWAT setting on: a wanted player with SWAT close by is arrested, whatever their stars
 local function IsSwatArrest(ply)
-    if not IsSwatArrestEnabled() or not IsValid(ply) or not ply:IsPlayer() or not ply:Alive() then return false end
+    -- SWAT also arrest, taser first, whoever they have just gone in on (see StartSwatStandoff), setting or not
+    local ordered = IsValid(ply) and (ply.MCPD_SwatTaserUntil or 0) > CurTime()
+    if not (IsSwatArrestEnabled() or ordered) or not IsValid(ply) or not ply:IsPlayer() or not ply:Alive() then return false end
     if ply:GetNWBool("MCPD_PlayerOnDuty", false) then return false end
     local imp = MCPD_POLICE.GetImprisonedTable and MCPD_POLICE.GetImprisonedTable()
     if imp and imp[ply] then return false end
@@ -641,6 +643,9 @@ hook.Add("PlayerDeath", "MCPD_NonLethal_CleanDeadPly", function(ply)
     SetHandcuffedBonePose(ply, false)
 end)
 
+hook.Add("PlayerDeath", "MCPD_NonLethal_ForgetSwatOrder", function(ply) ply.MCPD_SwatTaserUntil = nil end)
+hook.Add("PlayerSpawn", "MCPD_NonLethal_ForgetSwatOrder", function(ply) ply.MCPD_SwatTaserUntil = nil end)
+
 hook.Add("PlayerDisconnected", "MCPD_NonLethal_CleanDiscPly", function(ply)
     LethalOverride[ply] = nil
     SpacePrevDown[ply]  = nil
@@ -766,7 +771,7 @@ hook.Add("Think", "MCPD_NonLethal_MainThink", function()
     local wantedTbl = MCPD_POLICE.GetEntityWantedTable and MCPD_POLICE.GetEntityWantedTable() or {}
     local candidates = {}
 
-    if IsPlayerNonLethalEnabled() or IsSwatArrestEnabled() then
+    do
         for _, ply in ipairs(player.GetAll()) do
             if IsValid(ply) and not ply:GetNWBool("TBMG_Cuffed", false) and MCPD_POLICE.ShouldUseNonLethalOn(ply) then
                 candidates[ply] = true
@@ -825,13 +830,14 @@ hook.Add("Think", "MCPD_NonLethal_MainThink", function()
         -- Start new non-lethal standoff session!
         if not sess then
             local isPly = target:IsPlayer()
+            local swatOrder = isPly and (target.MCPD_SwatTaserUntil or 0) > now          -- SWAT taser first, no warnings
             sess = {
                 target              = target,
                 isPlayer            = isPly,
-                phase               = PHASE_STANDOFF,
+                phase               = swatOrder and PHASE_ESCALATE or PHASE_STANDOFF,
                 startedAt           = now,
                 startPos            = tPos,
-                graceEnd            = now + (isPly and STANDOFF_GRACE_PLY or STANDOFF_GRACE_NPC),
+                graceEnd            = swatOrder and now or (now + (isPly and STANDOFF_GRACE_PLY or STANDOFF_GRACE_NPC)),
                 warnedFinal         = false,
                 officers            = {},
                 resistCount         = 0,
@@ -849,7 +855,11 @@ hook.Add("Think", "MCPD_NonLethal_MainThink", function()
             PlayOfficerLine(leadCop, VOICE_HOLDIT)
             if isPly then
                 target:ChatPrint("[MCPD] Officer: \"MCPD! Put your hands up and don't move! Equip 'Surrender' or comply — non-lethal force ready!\"")
-                SendPlayerHUDState(target, true, PHASE_STANDOFF, 0, REQUIRED_RESIST_PRESSES, 0, "MCPD STANDOFF — SURRENDER OR THEY WILL DEPLOY TASER!")
+                if swatOrder then
+                    SendPlayerHUDState(target, true, PHASE_ESCALATE, 0, REQUIRED_RESIST_PRESSES, 0, "SWAT — TASER! THEY ARE MOVING IN TO ARREST YOU!")
+                else
+                    SendPlayerHUDState(target, true, PHASE_STANDOFF, 0, REQUIRED_RESIST_PRESSES, 0, "MCPD STANDOFF — SURRENDER OR THEY WILL DEPLOY TASER!")
+                end
             end
         end
 

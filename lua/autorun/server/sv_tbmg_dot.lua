@@ -391,7 +391,10 @@ local function Dispatch()
     end
 end
 
-timer.Create("TBMG_DOT_Dispatch", 1, 0, Dispatch)
+timer.Create("TBMG_DOT_Dispatch", 1, 0, function()
+    if TBMG_BG and not TBMG_BG.On("dot") then return end
+    Dispatch()
+end)
 
 -- ============================================================================
 -- SPAWN MENU
@@ -428,6 +431,7 @@ function TBMG_DOT.PostWorker(npc, yaw, side)
 end
 
 timer.Create("TBMG_DOT_Workers", 2.6, 0, function()
+    if TBMG_BG and not TBMG_BG.On("dot") then return end
     for npc in pairs(Workers) do
         if not IsValid(npc) or npc:Health() <= 0 then
             Workers[npc] = nil
