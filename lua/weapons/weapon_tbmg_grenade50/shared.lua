@@ -3,7 +3,7 @@ AddCSLuaFile()
 -- The $50 Grenade, a TbMg Company product. See ent_tbmg_grenade50.
 SWEP.PrintName     = "$50 Grenade"
 SWEP.Author        = "TbMg's Country Collection"
-SWEP.Category      = "TbMg's Country Collection"
+SWEP.Category      = "TbMg Weapons"
 SWEP.Instructions  = "[LMB] Throw.  [RMB] Lob it gently.  It blows up when it hits the ground, and then there are more of them."
 SWEP.Spawnable     = true
 SWEP.AdminOnly     = false

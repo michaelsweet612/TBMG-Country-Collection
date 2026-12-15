@@ -35,7 +35,7 @@ game.AddAmmoType({
 SWEP.PrintName          = "Beanbag Shotgun"
 SWEP.Author             = "TbMg's Country Collection"
 SWEP.Instructions       = "LMB: Fire Less-Lethal 12ga Beanbag Round (Heavy Knockback & Stagger)  |  R: Reload Shells  |  RMB: Shove / Ready"
-SWEP.Category           = "TbMg's Country Collection"
+SWEP.Category           = "TbMg Weapons"
 SWEP.Spawnable          = true
 SWEP.AdminOnly          = false
 

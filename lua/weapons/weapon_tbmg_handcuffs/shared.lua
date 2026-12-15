@@ -15,7 +15,7 @@ AddCSLuaFile()
 SWEP.PrintName          = "Handcuffs"
 SWEP.Author             = "TbMg's Country Collection"
 SWEP.Instructions       = "Stand behind someone and press E. Holding them: Left click = jail, Right click = teleport, R = uncuff, E = let go."
-SWEP.Category           = "TbMg's Country Collection"
+SWEP.Category           = "TbMg Tools"
 SWEP.Spawnable          = true
 SWEP.AdminOnly          = false
 

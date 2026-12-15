@@ -19,7 +19,7 @@ AddCSLuaFile()
 SWEP.PrintName          = "Surrender"
 SWEP.Author             = "TbMg's Country Collection"
 SWEP.Instructions       = "Hold Left Click to raise your hands and surrender to MCPD. Right Click to call out."
-SWEP.Category           = "TbMg's Country Collection"
+SWEP.Category           = "TbMg Tools"
 SWEP.Spawnable          = true
 SWEP.AdminOnly          = false
 
