@@ -771,7 +771,7 @@ hook.Add("Think", "MCPD_NonLethal_MainThink", function()
     local wantedTbl = MCPD_POLICE.GetEntityWantedTable and MCPD_POLICE.GetEntityWantedTable() or {}
     local candidates = {}
 
-    do
+    if true then
         for _, ply in ipairs(player.GetAll()) do
             if IsValid(ply) and not ply:GetNWBool("TBMG_Cuffed", false) and MCPD_POLICE.ShouldUseNonLethalOn(ply) then
                 candidates[ply] = true

@@ -1255,7 +1255,7 @@ StartSwatStandoff = function(ply, swatNpc, isLowStar)
     -- No "would you like to surrender" pop-up: SWAT just go in. They shout once, taser the suspect and move in to
     -- cuff them (the non-lethal arrest in sv_mcpd_nonlethal.lua runs it: taser, close in, handcuff, prison).
     -- Shooting back or getting away still brings the whole force down on them.
-    do
+    if true then
         w.swatSurrenderUsed = true                              -- one order per wanted run; clears with the stars
         ply.MCPD_SwatTaserUntil = CurTime() + 120
         if IsValid(swatNpc) and swatNpc:Health() > 0 then
