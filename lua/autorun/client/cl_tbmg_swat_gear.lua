@@ -312,3 +312,65 @@ function TBMG_SWATGEAR.Build(k, fit, grow, Part, verts)
         Part("Pelvis", hips, belt)
     end
 end
+
+
+--- MCPD shoulder patch on both sleeves, and `chevrons` gold chevrons below it (the officer's rank: 1 to 3, or 0 for none)
+function TBMG_SWATGEAR.Sleeves(k, fit, Part, chevrons)
+    local Quad, Vert = k.Quad, k.Vert
+    local GOLD = { 214, 170, 56 }
+
+    local function Round(tube, z, a, lift)
+        local rings = tube.rings
+        local lo, hi = rings[1], rings[#rings]
+        for i = 1, #rings - 1 do
+            if z >= rings[i].z and z <= rings[i + 1].z then lo, hi = rings[i], rings[i + 1] break end
+        end
+        local t = (hi.z > lo.z) and max(0, min(1, (z - lo.z) / (hi.z - lo.z))) or 0
+        local n = #lo.r
+        local at = (a % (2 * pi)) / (2 * pi) * n
+        local i = floor(at)
+        local f = at - i
+        local function R(ring) return ring.r[i % n + 1] * (1 - f) + ring.r[(i + 1) % n + 1] * f end
+        local r = R(lo) + (R(hi) - R(lo)) * t + lift
+        return { lo.cx + (hi.cx - lo.cx) * t + cos(a) * r, lo.cy + (hi.cy - lo.cy) * t + sin(a) * r, z }
+    end
+
+    for _, s in ipairs({ "L", "R" }) do
+        local arm = fit["arm" .. s]
+        if arm then
+            local mid = s == "L" and pi / 2 or -pi / 2
+            local radius = 3.4
+
+            -- the patch
+            local z0, z1, halfA = -5.5, -0.7, 2.05 / radius
+            local tris, na, nz = {}, 10, 8
+            local function P(i, j)
+                local a = mid + halfA * (i / na * 2 - 1)
+                local p = Round(arm, z0 + (z1 - z0) * j / nz, a, 0.22)
+                return { p[1], p[2], p[3], cos(a), sin(a), 0, 255, 255, 255, i / na, 1 - j / nz }
+            end
+            for i = 0, na - 1 do
+                for j = 0, nz - 1 do Quad(tris, P(i, j), P(i + 1, j), P(i + 1, j + 1), P(i, j + 1)) end
+            end
+            Part(s .. "_UpperArm", arm, tris, nil, Patch())
+
+            -- the rank: gold chevrons pointing up, one under another
+            if chevrons and chevrons > 0 then
+                local gold = {}
+                local steps, wide = 8, 2.1 / radius
+                for c = 1, chevrons do
+                    local base = -6.35 - (c - 1) * 1.12
+                    local function C(i, lift)
+                        local t = i / steps * 2 - 1
+                        local a = mid + wide * t
+                        local z = base + 0.85 * (1 - math.abs(t)) + lift
+                        local p = Round(arm, z, a, 0.14)
+                        return Vert(p, { cos(a), sin(a), 0 }, GOLD)
+                    end
+                    for i = 0, steps - 1 do Quad(gold, C(i, 0), C(i + 1, 0), C(i + 1, 0.5), C(i, 0.5)) end
+                end
+                Part(s .. "_UpperArm", arm, gold)
+            end
+        end
+    end
+end

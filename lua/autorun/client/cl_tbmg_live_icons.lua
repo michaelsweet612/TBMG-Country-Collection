@@ -526,17 +526,8 @@ local function DrawHumanoidCosmetics(npcMdl, origin, cosmeticType, extra)
         end
         local wp, wa = GetBoneTransform(npcMdl, "ValveBiped.Bip01_Spine")
         if wp then DrawBoneProp("models/manhack.mdl", wp, wa, Vector(-1.8, 0.4, -7.8), Angle(0, 90, 0), Vector(0.34, 0.34, 0.34), 1, 1, 1) end
-        -- 1 / 2 / 3 Gold Rank Stripes on both upper arms!
-        for _, armBoneName in ipairs({ "ValveBiped.Bip01_L_UpperArm", "ValveBiped.Bip01_R_UpperArm" }) do
-            local aPos, aAng = GetBoneTransform(npcMdl, armBoneName)
-            if aPos then
-                for i = 1, rank do
-                    local armX = 2.8 + (i - 1) * 1.05
-                    DrawBoneCube(aPos, aAng, Vector(armX, 0, 0), Angle(0, 0, 0), Vector(0.055, 0.43, 0.43), 1.0, 0.84, 0.12)
-                end
-            end
-        end
-        if TBMG_VEST then TBMG_VEST.Wear(npcMdl, "officer", GetBoneTransform, true) end
+        -- the rank is the gold chevrons on the sleeve, part of the vest gear
+        if TBMG_VEST then TBMG_VEST.Wear(npcMdl, (rank == 2 or rank == 3) and ("officer" .. rank) or "officer", GetBoneTransform, true) end
 
     elseif cosmeticType == "mcpd_juggernaut" then
         local sp, sa = GetBoneTransform(npcMdl, "ValveBiped.Bip01_Spine2")
@@ -1742,6 +1733,9 @@ local function RenderEntitySpec3D(spec, origin)
         npc:InvalidateBoneCache()
         npc:SetupBones()
         if spec.swatUniform and TBMG_SWAT_Dress then TBMG_SWAT_Dress(npc) end
+        if spec.cosmetic and string.find(spec.cosmetic, "mcpd_rank", 1, true) or spec.cosmetic == "mcpd_parking" or spec.cosmetic == "mcpd_area_guard" then
+            if TBMG_OFFICER_Dress then TBMG_OFFICER_Dress(npc) end
+        end
 
         if spec.materialOverride then
             render.MaterialOverride(spec.materialOverride)

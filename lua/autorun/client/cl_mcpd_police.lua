@@ -934,21 +934,6 @@ hook.Add("PostDrawOpaqueRenderables", "MCPD_DrawRankStripesAndHolsters", functio
                             end
                         end
                     end
-                else
-                    local rank = math.Clamp(ent:GetNWInt("MCPDRank", 1), 1, 3)
-                    for _, armBoneName in ipairs({ "ValveBiped.Bip01_L_UpperArm", "ValveBiped.Bip01_R_UpperArm" }) do
-                        local armBone = TBMG_CachedBone(ent, armBoneName)
-                        if armBone then
-                            local m = ent:GetBoneMatrix(armBone)
-                            if m and m:GetTranslation():LengthSqr() > 1 then
-                                local aPos, aAng = m:GetTranslation(), m:GetAngles()
-                                for i = 1, rank do
-                                    local armX = 2.8 + (i - 1) * 1.05
-                                    DrawAccentPiece(aPos, aAng, Vector(armX, 0, 0), Angle(0, 0, 0), Vector(0.045, 0.42, 0.42), 1.0, 0.84, 0.12)
-                                end
-                            end
-                        end
-                    end
                 end
             end
         end
@@ -1048,6 +1033,55 @@ net.Receive("MCPD_SurrenderPrompt", function()
             draw.RoundedBox(6, 0, 0, w, h, self:IsHovered() and Color(50, 142, 224) or Color(34, 108, 182))
         end
         payBankBtn.DoClick = function() SendSurrenderPayment("pay_breathing", "tbmg_transfer", frame) end
+        return
+    end
+
+    -- Pointing a gun at an officer: a citation. Enough money: pay it, or go to prison. Not enough: the window goes red
+    -- and the only thing left is prison (or the X, which makes you 2 stars).
+    if offense == "gun_point" then
+        local canCash, canBank = cash >= cost, bankBal >= cost
+        local broke = not (canCash or canBank)
+        local frame = vgui.Create("DFrame")
+        frame:SetSize(480, broke and 220 or 270)
+        frame:Center()
+        frame:SetTitle("MCPD — CITATION  |  Closing [X] = 2 Stars!")
+        frame:MakePopup()
+        frame:SetDeleteOnClose(true)
+        AttachRefusalOnClose(frame)
+        if broke then
+            frame.Paint = function(self, w, h)
+                draw.RoundedBox(6, 0, 0, w, h, Color(128, 20, 24))
+                draw.RoundedBoxEx(6, 0, 0, w, 24, Color(86, 10, 14), true, true, false, false)
+            end
+        end
+
+        local info = vgui.Create("DLabel", frame)
+        info:SetPos(18, 34)
+        info:SetSize(444, 100)
+        info:SetWrap(true)
+        info:SetFont("DermaDefaultBold")
+        if broke then info:SetTextColor(Color(255, 232, 232)) end
+        local line = "MCPD Officer: \"Hold it right there!\"\nPointing a gun at an officer is illegal.\nCitation: " .. fmtM(cost) .. " or prison (" .. (duration >= 3600 and (math.floor(duration / 3600) .. " hours") or (math.max(1, math.floor(duration / 60)) .. " minutes")) .. ").\nCash: " .. fmtM(cash) .. "   |   TBMG-Transfer Bank: " .. fmtM(bankBal)
+        if broke then line = line .. "\nYou can't afford it." end
+        info:SetText(line)
+
+        local y = 140
+        local function Button(text, normal, hover, fn)
+            local b = vgui.Create("DButton", frame)
+            b:SetPos(18, y)
+            b:SetSize(444, 46)
+            b:SetFont("DermaDefaultBold")
+            b:SetText(text)
+            b:SetTextColor(Color(255, 255, 255))
+            b.Paint = function(self, w, h) draw.RoundedBox(6, 0, 0, w, h, self:IsHovered() and hover or normal) end
+            b.DoClick = fn
+            y = y + 54
+        end
+        if canCash then Button("PAY " .. fmtM(cost) .. " WITH CASH", Color(34, 125, 60), Color(46, 155, 76), function() SendSurrenderPayment("pay_gunpoint", "cash", frame) end) end
+        if canBank then Button("PAY " .. fmtM(cost) .. " WITH TBMG-TRANSFER", Color(34, 108, 182), Color(50, 142, 224), function() SendSurrenderPayment("pay_gunpoint", "tbmg_transfer", frame) end) end
+        Button("GO TO PRISON", broke and Color(30, 8, 10) or Color(56, 66, 84), broke and Color(60, 14, 18) or Color(80, 92, 114), function()
+            SendSurrenderPayment("go_prison_gunpoint", "cash", frame)
+        end)
         return
     end
 

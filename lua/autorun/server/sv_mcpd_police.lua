@@ -246,6 +246,7 @@ local function NewCrimeLedger()
         gunfire         = 0,
         assaultCop      = 0,
         annoying        = 0,
+        gunPoint        = 0,
         speeding        = 0,
         grandTheftAuto  = 0,
         falseReport     = 0,
@@ -263,6 +264,7 @@ local CRIME_DISPLAY_ORDER = {
     { key = "gunfire",         label = "Unlawful Discharge Near Officer" },
     { key = "grandTheftAuto",  label = "Grand Theft Auto" },
     { key = "speeding",        label = "Reckless Speeding" },
+    { key = "gunPoint",        label = "Pointing a Gun at an Officer" },
     { key = "annoying",        label = "Harassing an Officer" },
     { key = "tomfoolery",      label = "Tomfoolery" },
     { key = "falseReport",     label = "False Police Report" },
@@ -412,6 +414,11 @@ local function ComputeAccumulatedSentence(ply, fallbackOffense)
         local s = c.annoying * (CONFIG.SentenceAnnoying or 120)
         total = total + s
         parts[#parts + 1] = "Harassing Officer (" .. FormatDurationShort(s) .. ")"
+    end
+    if (c.gunPoint or 0) > 0 then
+        local s = c.gunPoint * (CONFIG.SentenceGunPoint or 600)
+        total = total + s
+        parts[#parts + 1] = "Pointing a Gun at an Officer (" .. FormatDurationShort(s) .. ")"
     end
     if (c.speeding or 0) > 0 then
         local s = c.speeding * (CONFIG.SentenceAnnoying or 120)
@@ -1087,6 +1094,36 @@ end
 -- SURRENDER / BRIBE MENU & PRISON GUARD INTERACTION HANDLERS
 -- ============================================================================
 
+-- ============================================================================
+-- POINTING A GUN AT AN OFFICER: watch it, then the baton, then a $6,000 citation (or prison)
+-- ============================================================================
+
+--- who has already had the baton for it: ply -> { hit = true, expire = when it is forgotten }
+GunPointCase = GunPointCase or {}
+
+--- the citation popup. Enough money: pay it or go to prison. Not enough: the window goes red and it is prison or the X.
+function OpenGunPointCitation(ply, officer, state, w)
+    if not IsValid(ply) or not w then return end
+    w.surrenderOpen    = true
+    w.surrenderOfficer = officer
+    w.offense          = "annoying"
+    if IsValid(officer) then
+        local ang = (ply:GetPos() - officer:GetPos()):Angle()
+        officer:SetAngles(Angle(0, ang.y, 0))
+        PlayOfficerVoice(officer, CONFIG.Sounds.surrender_voice)
+    end
+    net.Start("MCPD_SurrenderPrompt")
+        net.WriteString("gun_point")
+        net.WriteUInt(CONFIG.SentenceGunPoint or 600, 32)
+        net.WriteInt(CONFIG.GunPointFine or 6000, 32)
+        net.WriteDouble(GetPlayerCash(ply))
+        net.WriteDouble(GetPlayerBank(ply))
+    net.Send(ply)
+    if TBMG_NotifyEvent then
+        TBMG_NotifyEvent(ply, "[MCPD] Pointing a gun at an officer is illegal. Citation: $" .. string.Comma(CONFIG.GunPointFine or 6000) .. " or prison. (Closing the window with X makes you 2 stars.)")
+    end
+end
+
 net.Receive("MCPD_SurrenderChoice", function(_, ply)
     if not IsValid(ply) or not ply:Alive() then return end
     local choice    = net.ReadString()
@@ -1116,6 +1153,29 @@ net.Receive("MCPD_SurrenderChoice", function(_, ply)
             PlayOfficerVoice(officer, CONFIG.Sounds.calm_clear)
         end
         if TBMG_NotifyMoney then TBMG_NotifyMoney(ply, "[MCPD] Paid " .. FmtCash(fine) .. " fine via " .. label .. ". Remaining " .. label .. ": " .. FmtCash(rem)) end
+
+    elseif choice == "pay_gunpoint" then
+        local fine = CONFIG.GunPointFine or 6000
+        local ok, rem, label = ChargeCopPayment(ply, fine, payMethod, "MCPD CITATION: POINTING A GUN AT AN OFFICER")
+        if ok then
+            w.stars, w.strikes, w.bugSeconds = 0, 0, 0
+            w.falseReportActive = false
+            w.graceUntil = CurTime() + 12.0
+            SyncWantedEntity(ply, "", "", false)
+            if IsValid(officer) and officer:Health() > 0 then PlayOfficerVoice(officer, CONFIG.Sounds.calm_clear) end
+            if TBMG_NotifyMoney then TBMG_NotifyMoney(ply, "[MCPD] Paid the " .. FmtCash(fine) .. " citation via " .. label .. ". Remaining " .. label .. ": " .. FmtCash(rem)) end
+        else
+            if TBMG_NotifyMoney then TBMG_NotifyMoney(ply, "[MCPD] Not enough " .. label .. " (" .. FmtCash(rem) .. " / " .. FmtCash(fine) .. ") for the citation. Off to prison...") end
+            w.crimes = w.crimes or NewCrimeLedger()
+            w.crimes.gunPoint = (w.crimes.gunPoint or 0) + 1
+            SendPlayerToPrison(ply, "annoying")
+        end
+
+    elseif choice == "go_prison_gunpoint" then
+        w.crimes = w.crimes or NewCrimeLedger()
+        w.crimes.gunPoint = (w.crimes.gunPoint or 0) + 1
+        w.falseReportActive = false
+        SendPlayerToPrison(ply, "annoying")
 
     elseif choice == "pay_speeding" then
         local fine = CONFIG.SpeedingFine or 250
@@ -4891,8 +4951,9 @@ InitMCPDUnit = function(npc, rankNum, startArmed)
         npc:CapabilitiesAdd(CAP_WEAPON_RANGE_ATTACK1)
         npc:CapabilitiesAdd(CAP_MOVE_SHOOT)
     else
-        -- Regular HL2 Metrocop / Area Guard appearance (NO black tint on top!)
+        -- Patrol officers, area guards and parking officers: the dark blue MCPD uniform
         npc:SetColor(Color(255, 255, 255))
+        if TBMG_OFFICER_Dress then TBMG_OFFICER_Dress(npc) end
     end
 
     npc:SetMaxHealth(info.health)
@@ -7071,6 +7132,25 @@ local function UpdateSmartOfficerBehaviors(now)
             end
         end
 
+        -- 3a. An officer who has had enough runs over to the player with the baton and hits them with it
+        local rush = state.gunRush
+        if rush then
+            local tgt = rush.ply
+            if not (IsValid(tgt) and tgt:Alive()) or now > rush.untilT or HasAnyCombatWanted() then
+                state.gunRush = nil
+            elseif npcPos:Distance(tgt:GetPos()) <= 100 then
+                state.gunRush = nil
+                npc:StopMoving()
+                DoBatonSmack(npc, state, tgt, nil)
+                local case = GunPointCase[tgt]
+                if case then case.hit = true case.expire = now + 240 end
+                if TBMG_NotifyEvent then TBMG_NotifyEvent(tgt, "[MCPD Officer] Don't point that at an officer. Do it again and it's a $" .. string.Comma(CONFIG.GunPointFine or 6000) .. " citation.") end
+            else
+                npc:SetLastPosition(tgt:GetPos())
+                npc:SetSchedule(SCHED_FORCED_GO_RUN)
+            end
+        end
+
         -- 3. Calm Officer Gun-Pointing Reaction ("Move along!" when player aims a firearm right at them!)
         if not HasAnyCombatWanted() and not IsValid(npc:GetEnemy()) and not state.playingAnim then
             state.gunAimWarn = state.gunAimWarn or {}
@@ -7095,17 +7175,35 @@ local function UpdateSmartOfficerBehaviors(now)
                             local rec = state.gunAimWarn[ply] or { secs = 0, lastSay = 0 }
                             state.gunAimWarn[ply] = rec
                             rec.secs = rec.secs + 0.5
-                            if rec.secs >= 1.0 and now >= (rec.lastSay or 0) + 8.5 then
+                            local onDuty = ply:GetNWBool("MCPD_PlayerOnDuty", false)
+                            local case = GunPointCase[ply]
+                            if case and now > case.expire then case, GunPointCase[ply] = nil, nil end
+                            if not onDuty and case and case.hit and rec.secs >= 4.0 and not w.surrenderOpen then
+                                -- they were hit with the baton for this and are doing it again: the citation
+                                GunPointCase[ply] = nil
+                                rec.secs = 0
+                                OpenGunPointCitation(ply, npc, state, w)
+                            elseif not onDuty and not case and rec.secs >= 6.0 and not state.gunRush then
+                                -- "That's it. I've had enough of you!" and over he comes with the baton
+                                GunPointCase[ply] = { expire = now + 240 }
+                                state.gunRush = { ply = ply, untilT = now + 7 }
+                                rec.secs, rec.lastSay = 0, now
+                                PlayOfficerVoice(npc, CONFIG.Sounds.thats_it)
+                                SetMCPDWeapon(npc, state, "weapon_stunstick", false)
+                                npc:SetLastPosition(ply:GetPos())
+                                npc:SetSchedule(SCHED_FORCED_GO_RUN)
+                                if TBMG_NotifyEvent then TBMG_NotifyEvent(ply, "[MCPD Officer] That's it. I've had enough of you!") end
+                            elseif rec.secs >= 1.0 and now >= (rec.lastSay or 0) + 8.5 then
                                 rec.lastSay = now
                                 local faceAng = (ply:GetPos() - npcPos):Angle()
                                 npc:SetAngles(Angle(0, faceAng.y, 0))
-                                if ply:GetNWBool("MCPD_PlayerOnDuty", false) then
+                                if onDuty then
                                     -- one of their own: just "Watch it."
-                                    PlayOfficerVoice(npc, "npc/metropolice/vo/watchit.wav")
+                                    PlayOfficerVoice(npc, CONFIG.Sounds.watch_it)
                                     if TBMG_NotifyEvent then TBMG_NotifyEvent(ply, "[MCPD Officer] Watch it.") end
                                 else
                                     -- a civilian: "Watch it." and then "Move along."
-                                    PlayOfficerVoice(npc, "npc/metropolice/vo/watchit.wav")
+                                    PlayOfficerVoice(npc, CONFIG.Sounds.watch_it)
                                     local along = (rec.secs >= 3.5) and CONFIG.Sounds.strike2_voice or (CONFIG.Sounds.move_along or CONFIG.Sounds.strike1_voice)
                                     timer.Simple(1.1, function()
                                         if IsValid(npc) and npc:Health() > 0 then PlayOfficerVoice(npc, along) end

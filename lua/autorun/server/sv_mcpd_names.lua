@@ -32,6 +32,20 @@ local function Roll()
     return first .. " " .. last, first .. "\n" .. last
 end
 
+local units = {}     -- the numbers already on somebody's vest
+
+--- what goes on the name tape: a short first name in capitals, or UNIT and a number when the name is too long
+local function VestName(tag)
+    local first = string.match(tag or "", "^[^\n]*") or ""
+    if #first > 0 and #first <= 8 and not string.find(first, " ", 1, true) then return string.upper(first) end
+    for _ = 1, 40 do
+        local n = math.random(100, 999)
+        if not units[n] then units[n] = true return "UNIT " .. n end
+    end
+    return "UNIT " .. math.random(100, 999)
+end
+TBMG_VestName = VestName
+
 local function Taken(name)
     for ent, other in pairs(named) do
         if not IsValid(ent) then
@@ -53,6 +67,7 @@ function TBMG_GiveNameTag(npc)
     named[npc] = name
     npc:SetNWString("MCPD_OfficerName", name)
     npc:SetNWString("MCPD_NameTag", tag)
+    npc:SetNWString("MCPD_VestName", VestName(tag))
 end
 
 --- What Dispatch calls this officer. Detectives and coroners get named here the first time.

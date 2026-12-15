@@ -33,12 +33,12 @@ V.STYLES = {
     officer = {
         body = { 20, 21, 25 }, trim = { 40, 42, 50 }, stripe = { 20, 21, 25 }, strap = { 32, 34, 41 }, plain = true,
         front = "MCPD", back = "MCPD", ink = WHITE_INK, frontScale = 0.095, backScale = 0.12,
-        badge = BADGE, nameTag = true,
+        realBadge = true, nameTag = true, sleeve = 1,                      -- the MCPD patch and one chevron
     },
     parking = {
         body = { 24, 46, 104 }, trim = { 40, 66, 132 }, stripe = { 232, 236, 60 }, strap = { 40, 66, 132 },
         front = "MCPD", back = "PARKING", ink = WHITE_INK, frontScale = 0.085, backScale = 0.085,
-        badge = BADGE, nameTag = true,
+        realBadge = true, nameTag = true, sleeve = 0,
     },
     swat = {
         body = { 33, 34, 38 }, trim = { 23, 24, 27 }, stripe = { 33, 34, 38 }, strap = { 30, 31, 35 }, thick = 0.45, plain = true,
@@ -74,6 +74,14 @@ V.STYLES = {
         ink = WHITE_INK,
     },
 }
+
+-- corporals and sergeants: the same kit with two or three chevrons
+for rank = 2, 3 do
+    local copy = {}
+    for key, value in pairs(V.STYLES.officer) do copy[key] = value end
+    copy.sleeve = rank
+    V.STYLES["officer" .. rank] = copy
+end
 
 V.STYLES.gang_red   = { gang = { 188, 30, 34 } }
 V.STYLES.gang_green = { gang = { 36, 138, 58 } }
@@ -218,6 +226,31 @@ local function Badge(out, fit, grow, col)
         local vb = Vert({ x + 0.25, y + b[1], 5.9 + b[2] }, { Norm(0.6, b[1] * 0.4, b[2] * 0.4) }, col)
         Tri(out, tip, va, vb)
     end
+end
+
+local BadgeMat
+--- the MCPD badge (materials/tbmg/mcpd_badge.png) on a material that takes the same tint as the rest of the kit
+local function BadgeMaterial()
+    if BadgeMat then return BadgeMat end
+    local art = Material("tbmg/mcpd_badge.png", "smooth mips")
+    BadgeMat = CreateMaterial("tbmg_vest_badge_v1", "UnlitGeneric", {
+        ["$basetexture"] = "color/white", ["$vertexcolor"] = "1", ["$alphatest"] = "1", ["$nocull"] = "1",
+    })
+    local tex = art:GetTexture("$basetexture")
+    if tex then BadgeMat:SetTexture("$basetexture", tex) end
+    return BadgeMat
+end
+
+--- a flat badge on the wearer's left chest: returns the little mesh for Part
+local function RealBadge(fit, grow)
+    local y, z = fit.strapY * 1.05, 6.3
+    local x = SurfaceX(fit, z, y, 1, grow) + 0.4
+    local halfW, halfH = 1.0, 1.17                                     -- the picture is 330 x 384
+    local out = {}
+    local function V(dy, dz, u, v) return { x, y + dy, z + dz, 1, 0, 0, 255, 255, 255, u, v } end
+    -- u runs toward the wearer's right (the viewer's left to right), so it falls as y rises
+    Quad(out, V(halfW, -halfH, 0, 1), V(-halfW, -halfH, 1, 1), V(-halfW, halfH, 1, 0), V(halfW, halfH, 0, 0))
+    return out
 end
 
 -- a hard hat: dome, brim (longer over the eyes) and a ridge over the top
@@ -493,6 +526,10 @@ function V.Build(style, shape)
         tankText = back - 3.1 - r - 0.25
     end
     if st.badge then Badge(verts, fit, grow, st.badge) end
+    if st.realBadge then Part("Spine2", nil, RealBadge(fit, grow), nil, BadgeMaterial()) end
+    if st.sleeve and TBMG_SWATGEAR and TBMG_SWATGEAR.Sleeves then
+        TBMG_SWATGEAR.Sleeves({ Vert = Vert, Quad = Quad }, fit, Part, st.sleeve)
+    end
 
     if st.tactical and TBMG_SWATGEAR then
         TBMG_SWATGEAR.Build({ Vert = Vert, Quad = Quad, Blob = Blob, Tape = Tape, RingAt = RingAt, SurfaceX = SurfaceX, Norm = Norm },
@@ -524,7 +561,7 @@ function V.Build(style, shape)
     if st.front then texts[#texts + 1] = { text = st.front, pos = Vector(Flat(1), 0, st.frontZ or 2.8), ang = Angle(0, 90, 90), scale = st.frontScale } end
     if st.back then texts[#texts + 1] = { text = st.back, pos = Vector(Flat(-1), 0, 2.8), ang = Angle(0, -90, 90), scale = st.backScale } end
     if st.nameTag then
-        -- just the first name, very small, in the same lettering as the MCPD just under it (no tag)
+        -- a short name (or a unit number), very small, in the same lettering as the MCPD just under it, like a name tape
         local scale = (st.frontScale or 0.09) * 0.46
         texts[#texts + 1] = { nameTag = true, pos = Vector(Flat(1), 0, (st.frontZ or 2.8) + 2.75), ang = Angle(0, 90, 90), scale = scale }
     end
@@ -622,8 +659,12 @@ function V.Wear(ent, styleKey, getBone, fullBright, noText)
             for _, t in ipairs(noText and {} or part.texts) do
                 local tPos, tAng = LocalToWorld(t.pos, t.ang, pos, ang)
                 if t.nameTag then
-                    -- the first line of the name, which is the first name
-                    local first = string.match(ent:GetNWString("MCPD_NameTag", ""), "^[^\n]*") or ""
+                    -- what the server put on the tape: a short first name, or UNIT and a number when the name is too long
+                    local first = ent:GetNWString("MCPD_VestName", "")
+                    if first == "" then
+                        local name = string.match(ent:GetNWString("MCPD_NameTag", ""), "^[^\n]*") or ""
+                        first = (#name <= 8 and not string.find(name, " ", 1, true)) and string.upper(name) or ("UNIT " .. (ent:EntIndex() % 900 + 100))
+                    end
                     if first ~= "" then
                         surface.SetFont("TBMG_Vest_Font")
                         local wide = surface.GetTextSize(first)
@@ -649,7 +690,8 @@ local function OfficerStyle(npc)
     if npc:GetNWBool("MCPD_IsParkingOfficer", false) then return "parking" end
     if npc:GetNWBool("MCPD_IsSWAT", false) then return "swat" end
     if npc:GetNWBool("MCPD_IsJuggernaut", false) or npc:GetNWBool("MCPD_IsUndercover", false) then return end
-    return "officer"
+    local rank = npc:GetNWInt("MCPDRank", 1)
+    return (rank == 2 or rank == 3) and ("officer" .. rank) or "officer"
 end
 
 local function CitizenStyle(npc)
@@ -702,7 +744,7 @@ end)
 -- the first officer of each kind came into view, which was a stall every time SWAT or the riot line first spawned.
 -- So it is done quietly a little while after the map loads, one set at a time.
 local WARM = {
-    { "officer", "police" }, { "swat", "police" }, { "parking", "police" },
+    { "officer", "police" }, { "officer2", "police" }, { "officer3", "police" }, { "swat", "police" }, { "parking", "police" },
     { "officer", "male" }, { "civilian", "male" }, { "plate", "male" }, { "heavy", "male" }, { "swat", "male" }, { "ems", "male" }, { "fire", "male" }, { "dot", "male" }, { "builder", "male" },
 }
 for n, set in ipairs(WARM) do
