@@ -49,6 +49,15 @@ CreateConVar("tbmg_mcpd_auto_backup",      "0",      bit.bor(FCVAR_ARCHIVE, FCVA
 CreateConVar("tbmg_mcpd_auto_report_bodies", "0",    bit.bor(FCVAR_ARCHIVE, FCVAR_REPLICATED), "Player Police (Default OFF): Automatically report dead bodies you walk near while on duty as an MCPD officer.", 0, 1)
 CreateConVar("tbmg_mcpd_civ_ask_player",   "1",      bit.bor(FCVAR_ARCHIVE, FCVAR_REPLICATED), "Player Police (Default ON): Civilians run up to on-duty players asking for assistance with a Yes/No popup.", 0, 1)
 
+--- what a beanbag or taser shot can hit: an officer's never touches a fellow officer
+function TBMG_ShotFilter(owner, wep)
+    local officer = IsValid(owner) and owner:IsNPC() and (owner.IsMCPDUnit or owner:GetNWBool("IsMCPDUnit", false))
+    return function(e)
+        if e == owner or e == wep then return false end
+        return not (officer and MCPD_POLICE and MCPD_POLICE.IsPolice and MCPD_POLICE.IsPolice(e))
+    end
+end
+
 --- A plain Half-Life 2 Metro Police officer, not one of the addon's police. The mod keeps its hands off them.
 function TBMG_IsStockCop(ent)
     return IsValid(ent) and ent:GetClass() == "npc_metropolice"

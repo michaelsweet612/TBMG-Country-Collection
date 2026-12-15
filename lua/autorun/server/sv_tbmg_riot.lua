@@ -3,8 +3,10 @@
 
     They stand shoulder to shoulder and do not move. They carry only less-lethal
     gear: beanbag shotguns and tasers, plus a baton for anybody who walks right
-    up. The shields stop most of what comes from the front. On-duty players are
-    left alone.
+    up. The shields stop most of what comes from the front.
+
+    Police are never targets, and the line opens a little door to let them by.
+    Civilians keep well away from it.
 ===========================================================================--]]
 
 TBMG_RIOT = TBMG_RIOT or {}
@@ -16,6 +18,7 @@ local ANGRY_RANGE, ANGRY_TIME = 750, 12       -- how far the line answers somebo
 
 local officers = {}                           -- npc -> state
 R.Officers = officers
+R.Lines = R.Lines or {}                       -- each row, for its door
 local handled = {}                            -- target -> when the line may shoot them again
 local struck = {}                             -- target -> when it may swing at them again
 
@@ -56,18 +59,34 @@ function R.Line(pos, yaw, count)
     count = count or COUNT
     local right = Angle(0, yaw, 0):Right()
     local made = {}
+    local line = { at = pos, yaw = yaw, right = right, forward = Angle(0, yaw, 0):Forward(), members = {}, hold = 0 }
+    R.Lines[#R.Lines + 1] = line
     for i = 1, count do
         local at = pos + right * ((i - (count + 1) / 2) * GAP)
         local tr = util.TraceLine({ start = at + Vector(0, 0, 40), endpos = at - Vector(0, 0, 200), mask = MASK_SOLID_BRUSHONLY })
         if tr.Hit then at = tr.HitPos end
         local npc = R.Spawn(at + Vector(0, 0, 2), yaw, i % 2 == 0 and "taser" or "beanbag")
-        if IsValid(npc) then made[#made + 1] = npc end
+        if IsValid(npc) then
+            made[#made + 1] = npc
+            local state = officers[npc]
+            state.home, state.along, state.swing = npc:GetPos(), (npc:GetPos() - pos):Dot(right), 0
+            line.members[#line.members + 1] = npc
+        end
     end
     return made
 end
 
-local function Threat(e)
+--- one of their own: another officer, a soldier or guard on the force, or an on-duty player
+local function Friendly(e)
     if not IsValid(e) then return false end
+    if e.TBMG_Riot then return true end
+    if MCPD_POLICE and MCPD_POLICE.IsPolice then return MCPD_POLICE.IsPolice(e) end
+    if e:IsPlayer() then return e:GetNWBool("MCPD_PlayerOnDuty", false) end
+    return e:GetClass() == "npc_metropolice" or e.IsMCPDUnit == true or e.IsMCPDMilitary == true
+end
+
+local function Threat(e)
+    if not IsValid(e) or Friendly(e) then return false end
     if e:IsPlayer() then
         return e:Alive() and e:GetMoveType() ~= MOVETYPE_NOCLIP and not e:GetNWBool("MCPD_PlayerOnDuty", false)
             and not (TBMG_IgnorePlayers and TBMG_IgnorePlayers()) and not e:GetNWBool("TBMG_InDragon", false)
@@ -103,6 +122,17 @@ local function Baton(npc, state, foe, now)
     if foe:IsPlayer() then foe:ViewPunch(Angle(-8, math.Rand(-6, 6), math.Rand(-4, 4))) end
 end
 
+--- nobody on their own side between the officer and the target
+local function ClearShot(npc, foe)
+    local from, to = npc:GetShootPos(), foe:WorldSpaceCenter()
+    for _, drop in ipairs({ 0, -14 }) do                     -- the second taser prong flies a little low
+        local tr = util.TraceHull({ start = from, endpos = to + Vector(0, 0, drop), mins = Vector(-6, -6, -6),
+            maxs = Vector(6, 6, 6), filter = npc, mask = MASK_SHOT })
+        if IsValid(tr.Entity) and tr.Entity ~= foe and Friendly(tr.Entity) then return false end
+    end
+    return true
+end
+
 local function Shoot(npc, state, foe, now)
     state.nextShot = now + (state.kit == "taser" and 4.5 or 1.6)
     local wep = npc:GetActiveWeapon()
@@ -114,7 +144,8 @@ end
 
 --- somebody has gone for one of them: the whole line takes note
 local function Angered(who)
-    if not (IsValid(who) and (who:IsPlayer() or who:IsNPC())) or who.TBMG_Riot then return end
+    -- a stray round or a shove from a colleague is not an attack
+    if not (IsValid(who) and (who:IsPlayer() or who:IsNPC())) or Friendly(who) then return end
     for _, other in pairs(officers) do other.angry[who] = CurTime() + ANGRY_TIME end
 end
 
@@ -183,7 +214,7 @@ hook.Add("Think", "TBMG_Riot", function()
 
             if foe then
                 local turn = math.NormalizeAngle((foe:GetPos() - pos):Angle().y - state.yaw)
-                npc:SetAngles(Angle(0, state.yaw + math.Clamp(turn, -55, 55), 0))
+                if (state.swing or 0) <= 0 then npc:SetAngles(Angle(0, state.yaw + math.Clamp(turn, -55, 55), 0)) end
                 if best <= BATON then
                     if now >= state.nextBaton and now >= (struck[foe] or 0) then
                         struck[foe] = now + 0.7
@@ -191,15 +222,183 @@ hook.Add("Think", "TBMG_Riot", function()
                         Baton(npc, state, foe, now)
                     end
                 elseif (best <= SHOOT or angry) and math.abs(turn) < 75 then
-                    if now >= state.nextShot and now >= (handled[foe] or 0) and npc:Visible(foe) then
+                    if now >= state.nextShot and now >= (handled[foe] or 0) and npc:Visible(foe) and ClearShot(npc, foe) then
                         handled[foe] = now + 1.0                  -- one officer at a time, not all six at once
                         Shoot(npc, state, foe, now)
                     end
                 else
                     Shout(npc, state, "npc/metropolice/vo/movealong.wav", now)
                 end
-            else
+            elseif (state.swing or 0) <= 0 then
                 npc:SetAngles(Angle(0, state.yaw, 0))
+            end
+        end
+    end
+end)
+
+-- ------------------------------------------------------------------ the door for officers
+
+local DOOR_NEAR = 120         -- how near an officer has to be to the line to be let through
+local DOOR_SWING = 2.4        -- doors per second
+local DOOR_HOLD = 1.0         -- stays open this long after they are clear
+
+--- is this officer trying to get to the other side?
+local function WantsThrough(line, cop, through)
+    if math.abs(through) < 40 then return true end               -- in the doorway
+    local into = line.forward * (through > 0 and -1 or 1)        -- the way across from where they are
+    if cop:GetVelocity():Dot(into) > 25 then return true end
+    if cop:IsPlayer() then
+        return cop:KeyDown(IN_FORWARD) and cop:GetAimVector():Dot(into) > 0.5
+    end
+    if cop.IsMoving and cop:IsMoving() and cop:GetForward():Dot(into) > 0.6 then return true end
+    local foe = cop.GetEnemy and cop:GetEnemy()
+    return IsValid(foe) and (foe:GetPos() - line.at):Dot(line.forward) * through < 0
+end
+
+--- every officer on the force near enough to a line to matter
+local function Colleagues()
+    local out = {}
+    for _, ply in ipairs(player.GetAll()) do
+        if ply:Alive() and Friendly(ply) and ply:GetMoveType() ~= MOVETYPE_NOCLIP then out[#out + 1] = ply end
+    end
+    for _, class in ipairs({ "npc_metropolice", "npc_combine_s" }) do
+        for _, npc in ipairs(ents.FindByClass(class)) do
+            if IsValid(npc) and npc:Health() > 0 and not npc.TBMG_Riot and Friendly(npc) then out[#out + 1] = npc end
+        end
+    end
+    return out
+end
+
+--- is somebody standing where this officer would step back to?
+local function InTheWay(spot)
+    for _, ply in ipairs(player.GetAll()) do
+        if ply:Alive() and ply:GetMoveType() ~= MOVETYPE_NOCLIP then
+            local d = ply:GetPos() - spot
+            if d.x * d.x + d.y * d.y < 34 * 34 and math.abs(d.z) < 70 then return true end
+        end
+    end
+    return false
+end
+
+--- `t` 0 shut .. 1 open: the officer swings back like a door on the neighbor on their outer side
+local function Swing(npc, state, line, side, t)
+    local hinge = state.home + line.right * (side * GAP)
+    local a = t * math.pi / 2
+    npc:SetPos(hinge - line.right * (side * GAP * math.cos(a)) - line.forward * (GAP * math.sin(a)))
+    local inward = (line.right * -side):Angle().y
+    npc:SetAngles(Angle(0, line.yaw + math.NormalizeAngle(inward - line.yaw) * t, 0))
+end
+
+local nextLook, cops, lastSwing = 0, {}, CurTime()
+hook.Add("Think", "TBMG_Riot_Door", function()
+    local now = CurTime()
+    local dt = math.min(0.1, now - lastSwing)
+    lastSwing = now
+    if #R.Lines == 0 then return end
+    if now >= nextLook then
+        nextLook = now + 0.15
+        cops = Colleagues()
+    end
+
+    for i = #R.Lines, 1, -1 do
+        local line = R.Lines[i]
+        local lo, hi, alive = math.huge, -math.huge, 0
+        for _, npc in ipairs(line.members) do
+            local state = officers[npc]
+            if state and IsValid(npc) then
+                lo, hi, alive = math.min(lo, state.along), math.max(hi, state.along), alive + 1
+            end
+        end
+        if alive == 0 then
+            table.remove(R.Lines, i)
+        else
+            -- who wants by, and where along the row
+            local want, busy
+            for _, cop in ipairs(cops) do
+                if IsValid(cop) then
+                    local rel = cop:GetPos() - line.at
+                    local along, through = rel:Dot(line.right), rel:Dot(line.forward)
+                    if along > lo - 40 and along < hi + 40 and math.abs(through) < DOOR_NEAR and math.abs(rel.z) < 80
+                        and WantsThrough(line, cop, through) then
+                        -- doors open between two officers: pick the pair on either side of them
+                        want = want or lo + (math.floor((along - lo) / GAP) + 0.5) * GAP
+                        if line.gap and now < line.hold and math.abs(along - line.gap) <= 25 then busy = true end
+                    end
+                end
+            end
+            if busy then
+                line.hold = now + DOOR_HOLD                     -- somebody is still going through this door
+            elseif want and now >= line.hold - DOOR_HOLD * 0.5 then
+                line.gap, line.hold = want, now + DOOR_HOLD     -- open (or move the door) for them
+            end
+            local open = line.gap and now < line.hold
+
+            -- the two either side of the gap are the door
+            local left, right
+            if open then
+                for _, npc in ipairs(line.members) do
+                    local state = officers[npc]
+                    if state and IsValid(npc) then
+                        if state.along <= line.gap and (not left or state.along > officers[left].along) then left = npc end
+                        if state.along > line.gap and (not right or state.along < officers[right].along) then right = npc end
+                    end
+                end
+            end
+            for _, npc in ipairs(line.members) do
+                local state = officers[npc]
+                if state and IsValid(npc) then
+                    local side = npc == left and -1 or npc == right and 1 or state.side
+                    local goal = (npc == left or npc == right) and 1 or 0
+                    if state.side and side ~= state.side and state.swing > 0 then goal, side = 0, state.side end
+                    if goal == 0 and state.swing > 0 and InTheWay(state.home) then goal = state.swing end     -- never shut on anybody
+                    if side and (state.swing ~= goal) then
+                        state.side = side
+                        state.swing = math.Approach(state.swing, goal, DOOR_SWING * dt)
+                        Swing(npc, state, line, side, state.swing)
+                        if state.swing == 0 then
+                            state.side = nil
+                            npc:SetPos(state.home)
+                        end
+                    end
+                end
+            end
+        end
+    end
+end)
+
+-- ------------------------------------------------------------------ civilians keep clear
+
+local CLEAR = 230             -- nobody sensible stands nearer than this
+
+local function Civilian(e)
+    if not (IsValid(e) and e:GetClass() == "npc_citizen" and e:Health() > 0) then return false end
+    if e.IsMCPDUnit or e.IsEMSParamedic or e.IsFirefighter or e.IsCoronerOfficer or e.IsDetective or e.IsSecurityGuard
+        or e.IsTBMGManaged or e.IsHotdogVendor or e.IsGunDealer or e.IsPropShopDealer
+        or e:GetNWBool("TBMG_DOTWorker", false) then return false end                                           -- at work
+    if e.TBMG_Cuffed or e.TBMG_VenusCaptured or IsValid(e:GetParent()) then return false end                    -- not free to go
+    if BARNACLE_GIANT and BARNACLE_GIANT.IsNPCSwallowed and BARNACLE_GIANT.IsNPCSwallowed(e) then return false end
+    local gang = TBMG_GANGS and TBMG_GANGS.Members and TBMG_GANGS.Members[e]
+    return not (gang and next(gang.angry))                                                                      -- or itching for it
+end
+
+local nextShoo = 0
+hook.Add("Think", "TBMG_Riot_CiviliansKeepClear", function()
+    local now = CurTime()
+    if now < nextShoo or not next(officers) then return end
+    nextShoo = now + 0.5
+    if TBMG_IsAIDisabled and TBMG_IsAIDisabled() then return end
+    for npc in pairs(officers) do
+        if IsValid(npc) and npc:Health() > 0 then
+            for _, e in ipairs(ents.FindInSphere(npc:GetPos(), CLEAR)) do
+                if Civilian(e) and now >= (e.TBMG_RiotShoo or 0) then
+                    e.TBMG_RiotShoo = now + 1.2
+                    local away = e:GetPos() - npc:GetPos()
+                    away.z = 0
+                    if away:LengthSqr() < 1 then away = npc:GetForward() end
+                    away:Normalize()
+                    e:SetLastPosition(e:GetPos() + away * 260)
+                    e:SetSchedule(SCHED_FORCED_GO_RUN)
+                end
             end
         end
     end

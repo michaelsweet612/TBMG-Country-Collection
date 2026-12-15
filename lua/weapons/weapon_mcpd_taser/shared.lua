@@ -797,13 +797,13 @@ if SERVER then
         local trA = util.TraceLine({
             start  = shootPos,
             endpos = shootPos + dirTop * TASER_MAX_RANGE,
-            filter = { owner, self },
+            filter = TBMG_ShotFilter(owner, self),
             mask   = MASK_SHOT,
         })
         local trB = util.TraceLine({
             start  = shootPos,
             endpos = shootPos + dirBot * TASER_MAX_RANGE,
-            filter = { owner, self },
+            filter = TBMG_ShotFilter(owner, self),
             mask   = MASK_SHOT,
         })
         if isPly then owner:LagCompensation(false) end

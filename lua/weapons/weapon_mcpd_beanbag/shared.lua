@@ -422,7 +422,7 @@ if SERVER then
             endpos = shootPos + shotDir * BEANBAG_MAX_RANGE,
             mins   = Vector(-2.5, -2.5, -2.5),
             maxs   = Vector( 2.5,  2.5,  2.5),
-            filter = { owner, self },
+            filter = TBMG_ShotFilter(owner, self),
             mask   = MASK_SHOT,
         })
         if isPly then owner:LagCompensation(false) end
