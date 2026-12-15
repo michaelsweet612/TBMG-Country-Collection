@@ -26,7 +26,7 @@ function ENT:FindSafeChamberPos(fallbackPos)
         end
 
         -- Never overlap another Plant, Sand, Hydra, or Angel stomach
-        for _, cls in ipairs({ "ent_barnacle_stomach", "ent_barnacle_sand_stomach", "ent_barnacle_hydra_stomach", "ent_angel_stomach" }) do
+        for _, cls in ipairs({ "ent_barnacle_stomach", "ent_barnacle_sand_stomach", "ent_barnacle_hydra_stomach", "ent_angel_stomach", "ent_tbmg_dragon_stomach" }) do
             for _, other in ipairs(ents.FindByClass(cls)) do
                 if IsValid(other) and other ~= self and other:GetPos():DistToSqr(center) < (680 * 680) then
                     return false

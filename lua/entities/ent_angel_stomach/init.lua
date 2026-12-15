@@ -29,7 +29,7 @@ function ENT:FindSafeChamberPos(fallbackPos)
             end
         end
 
-        for _, cls in ipairs({ "ent_barnacle_stomach", "ent_barnacle_sand_stomach", "ent_barnacle_hydra_stomach", "ent_angel_stomach" }) do
+        for _, cls in ipairs({ "ent_barnacle_stomach", "ent_barnacle_sand_stomach", "ent_barnacle_hydra_stomach", "ent_angel_stomach", "ent_tbmg_dragon_stomach" }) do
             for _, other in ipairs(ents.FindByClass(cls)) do
                 if IsValid(other) and other ~= self and other:GetPos():DistToSqr(center) < (740 * 740) then
                     return false

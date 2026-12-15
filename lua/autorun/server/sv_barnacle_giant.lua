@@ -707,7 +707,7 @@ end
 local function IsProtectedStomachEntity(ent)
     if not IsValid(ent) then return false end
     local cls = ent:GetClass()
-    return cls == "ent_barnacle_stomach" or cls == "ent_barnacle_sand_stomach" or cls == "ent_barnacle_hydra_stomach" or cls == "ent_angel_stomach" or ent.BG_StomachWall ~= nil or ent:GetNWBool("BG_IsStomachWall", false)
+    return cls == "ent_barnacle_stomach" or cls == "ent_barnacle_sand_stomach" or cls == "ent_barnacle_hydra_stomach" or cls == "ent_angel_stomach" or cls == "ent_tbmg_dragon_stomach" or ent.BG_StomachWall ~= nil or ent:GetNWBool("BG_IsStomachWall", false)
 end
 
 hook.Add("PlayerNoClip", "BarnacleGiant_DisableNoclipWhenEaten", function(ply, desired)

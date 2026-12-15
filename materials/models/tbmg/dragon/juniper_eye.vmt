@@ -1,0 +1,11 @@
+"VertexLitGeneric"
+{
+	"$basetexture" "models/tbmg/dragon/juniper"
+	"$bumpmap" "models/tbmg/dragon/flat_normal"
+	"$halflambert" "1"
+	"$phong" "1"
+	"$phongexponent" "80"
+	"$phongboost" "3.0"
+	"$phongfresnelranges" "[0.6 0.8 1]"
+	"$selfillum" "0"
+}

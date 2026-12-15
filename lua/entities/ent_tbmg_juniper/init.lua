@@ -18,8 +18,9 @@ util.AddNetworkString("TBMG_Juniper_Pick")
 local REACH     = 150         -- close enough to grab or stomp
 local CALM_TIME = 30          -- she forgets a foe after this long without being hit
 local WALK, RUN = 100, 235
-local HOLD_TIME, PIN_STILL, SIT_TIME, THROAT_TIME = 6.0, 3.2, 9.0, 10.0
-local NEED = { [JUNIPER_HOLD] = 8, [JUNIPER_PIN] = 5, [JUNIPER_SIT] = 10, [JUNIPER_THROAT] = 8 }
+local HOLD_TIME, PIN_STILL, SIT_TIME, THROAT_TIME = 6.0, 3.2, 9.0, 8.0
+local NEED = { [JUNIPER_HOLD] = 8, [JUNIPER_PIN] = 5, [JUNIPER_SIT] = 10, [JUNIPER_THROAT] = 14 }
+local THROAT_GRACE = 1.2      -- punches still being thrown in her stomach do not count up here
 
 local TIPS = {
     "A big flat leaf that starts shaking? Jump off. Quick.",
@@ -109,6 +110,11 @@ end
 
 -- ------------------------------------------------------------------ holding somebody
 
+--- a held player watches from in front of her, a little to the side of her holding hand
+function ENT:FaceCamera()
+    self:SetAimYaw(math.NormalizeAngle(self:GetAngles().y - 40))
+end
+
 function ENT:Capture(ent)
     if not Free(ent) or IsValid(self.Caught) then return false end
     if ent:IsPlayer() and ent:InVehicle() then ent:ExitVehicle() end
@@ -125,6 +131,7 @@ function ENT:Capture(ent)
         ent.JunMoveType = ent:GetMoveType()
         ent:SetMoveType(MOVETYPE_NONE)
     end
+    self:FaceCamera()
     return true
 end
 
@@ -177,6 +184,7 @@ function ENT:TriggerStruggleBump(ply)
     if not need or not IsValid(self.Caught) or (ply and self.Caught ~= ply) then return end
     local now = CurTime()
     if now < (self.NextStruggle or 0) then return end
+    if act == JUNIPER_THROAT and self:Elapsed() < THROAT_GRACE then return end
     self.NextStruggle = now + 0.13
     self.LastStruggle = now
     self:SetLastBumpTime(now)
@@ -245,7 +253,7 @@ function ENT:OnVictimPunch() self:SetLastBumpTime(CurTime()) end
 
 function ENT:Stomach()
     if IsValid(self.StomachEnt) then return self.StomachEnt end
-    local stom = ents.Create("ent_angel_stomach")
+    local stom = ents.Create("ent_tbmg_dragon_stomach")
     if not IsValid(stom) then return nil end
     stom:SetPos(stom:FindSafeChamberPos(self:GetPos()))
     stom:Spawn()
@@ -269,6 +277,9 @@ function ENT:OnVictimEscaped(ply)
         self:EmitSound("npc/barnacle/barnacle_gulp2.wav", 80, 80)
         self:Heard("[Juniper chokes: somebody is stuck in her throat]")
         self:Say(ply, "Hrk! You're stuck in my throat! Wiggle!")
+        if TBMG_SendGuide then
+            TBMG_SendGuide(ply, "[Juniper] Stuck in her throat! Mash [CLICK], [E] or [SPACE] or she swallows you back down!")
+        end
     end)
 end
 
@@ -407,11 +418,13 @@ function ENT:Think()
 
     -- somebody she was holding is gone
     local caught = self.Caught
-    if NEED[act] or act == JUNIPER_GULP or act == JUNIPER_POTION then
+    if NEED[act] or act == JUNIPER_GULP or act == JUNIPER_POTION or act == JUNIPER_REGULP then
         if not Alive(caught) then
             self:LetGo()
             self:Enter(JUNIPER_IDLE)
             act, t = JUNIPER_IDLE, 0
+        else
+            self:FaceCamera()
         end
     end
 
@@ -497,9 +510,9 @@ function ENT:Think()
             end
         end
     elseif act == JUNIPER_GULP then
-        local up = math.Clamp(t / 0.8, 0, 1)
+        local up = math.Clamp((t - 0.2) / 0.5, 0, 1)
         caught:SetPos(self:LocalToWorld(LerpVector(up, JUNIPER_HAND, JUNIPER_MOUTH)) - Vector(0, 0, 40))
-        if t >= 0.85 then caught:SetNoDraw(true) end
+        if t >= 0.76 then caught:SetNoDraw(true) end            -- her mouth shuts over them
         if t >= 1.8 then
             self:Forgive(caught)
             if not self:Swallow() then self:LetGo() end
@@ -526,9 +539,20 @@ function ENT:Think()
     elseif act == JUNIPER_THROAT then
         caught:SetPos(self:LocalToWorld(JUNIPER_NECK) - Vector(0, 0, 40))
         if t >= THROAT_TIME then                                    -- too slow: back down they go
+            self:Enter(JUNIPER_REGULP)
             self:Say(caught:IsPlayer() and caught or nil, "Gulp. Back down you go.")
-            self:Enter(JUNIPER_GULP)
-            self:SetStateStart(now - 0.9)
+        end
+    elseif act == JUNIPER_REGULP then
+        caught:SetPos(self:LocalToWorld(JUNIPER_NECK) - Vector(0, 0, 40))
+        if t >= 0.45 and self.Regulped ~= self:GetStateStart() then
+            self.Regulped = self:GetStateStart()
+            self:EmitSound("npc/barnacle/barnacle_gulp2.wav", 85, 75)
+            self:Heard("[GULP: Juniper swallows you back down]")
+        end
+        if t >= 1.35 then
+            self:Forgive(caught)
+            if not self:Swallow() then self:LetGo() end
+            self:Enter(JUNIPER_IDLE)
         end
     elseif act == JUNIPER_SPIT then
         if t >= 0.6 and IsValid(self.Caught) then
@@ -550,9 +574,10 @@ function ENT:Think()
             self:EmitSound("items/suitchargeok1.wav", 70, 140, 0.6)
             self:Heard("[Potion pouring and fizzing]")
         end
-        if t >= 3.6 and t < 4.4 then
-            local up = math.Clamp((t - 3.6) / 0.8, 0, 1)
+        if t >= 3.3 and t < 4.4 then
+            local up = math.Clamp((t - 3.5) / 0.6, 0, 1)
             caught:SetPos(self:LocalToWorld(LerpVector(up, JUNIPER_HAND, JUNIPER_MOUTH)) - Vector(0, 0, 8))
+            if t >= 4.15 then caught:SetNoDraw(true) end
         end
         if t >= 4.4 then
             self.Poured = nil

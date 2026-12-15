@@ -1,12 +1,19 @@
 include("shared.lua")
 
--- Paints the rooms of TBMG_INSIDES. Vertex coloured and unlit, so it looks the same
--- on every map; built once for each visit.
+-- Paints the rooms of TBMG_INSIDES with the living walls of autorun/sh_tbmg_flesh.lua.
+-- Unlit, so it looks the same on every map; built once for each visit.
 
 local I = TBMG_INSIDES
 local sin, cos, min, max, abs, floor, pi = math.sin, math.cos, math.min, math.max, math.abs, math.floor, math.pi
 
 local Flesh = CreateMaterial("tbmg_dragon_flesh_v1", "UnlitGeneric", { ["$basetexture"] = "color/white", ["$vertexcolor"] = "1", ["$nocull"] = "1" })
+local STRANDS = {          -- mucus, well above a shrunken head
+    { from = Vector(52, -58, -152), to = Vector(90, -78, -196), sag = 24, width = 2.4, drip = true },
+    { from = Vector(150, 40, -150), to = Vector(196, 62, -192), sag = 30, width = 2.0, drip = true },
+    { from = Vector(116, -10, -146), to = Vector(140, 22, -150), sag = 44, width = 1.8, drip = true },
+    { from = Vector(34, 62, -160), to = Vector(14, 22, -172), sag = 20, width = 2.2, drip = false },
+}
+
 local Wet = CreateMaterial("tbmg_dragon_wet_v1", "UnlitGeneric", { ["$basetexture"] = "color/white", ["$vertexcolor"] = "1",
     ["$vertexalpha"] = "1", ["$translucent"] = "1", ["$nocull"] = "1" })
 local Glow = Material("sprites/light_glow02_add")
@@ -23,14 +30,18 @@ local function Tri(out, a, b, c)
 end
 
 --- a rumpled sheet: corner o, edges du and dv, pushed along n; colour (r, g, b) darkens in the folds
-local function Sheet(out, o, du, dv, nu, nv, n, amp, ridge, r, g, b, alpha)
+local function Sheet(out, o, du, dv, nu, nv, n, amp, ridge, r, g, b)
+    local flat = abs(n.z) > 0.5 and 3 or (abs(n.x) > 0.5 and 1 or 2)
     local function P(i, j)
         local u, v = i / nu, j / nv
         local edge = min(1, min(u, 1 - u, v, 1 - v) * 7)                  -- meets the next sheet flat
         local h = (ridge(u, v) + (Hash(i, j) - 0.5) * 0.35) * amp * edge
         local p = o + du * u + dv * v + n * h
-        local k = 0.72 + 0.28 * math.Clamp(ridge(u, v) * 0.5 + 0.5, 0, 1) + (Hash(i + 3, j + 9) - 0.5) * 0.10
-        return { p.x, p.y, p.z, min(255, r * k), min(255, g * k), min(255, b * k), alpha or 255 }
+        local proud = math.Clamp(ridge(u, v) * 0.5 + 0.5, 0, 1)
+        local k = (0.66 + 0.46 * proud + (Hash(i + 3, j + 9) - 0.5) * 0.10) * (0.55 + 0.45 * edge)
+        return { x = p.x, y = p.y, z = p.z, u = (flat == 1 and p.y or p.x) / 46, v = (flat == 3 and p.y or p.z) / 46,
+            r = min(255, r * k * 1.14), g = min(255, g * k * 1.1), b = min(255, b * k * 1.1),
+            shine = proud ^ 3 * edge * (0.35 + 0.65 * Hash(i + 7, j + 2)) }
     end
     for i = 0, nu - 1 do
         for j = 0, nv - 1 do
@@ -41,24 +52,33 @@ local function Sheet(out, o, du, dv, nu, nv, n, amp, ridge, r, g, b, alpha)
     end
 end
 
-local function Cone(out, base, tip, rad, r, g, b)
+--- a rounded, curved thing from base to tip: radius(t) along it, bowed by `bend`, shaded softly
+local function Horn(out, base, tip, bend, radius, shade)
+    local rings, sides = 7, 10
     local d = (tip - base):GetNormalized()
-    local side = d:Cross(Vector(0.3, 0.9, 0.1)):GetNormalized()
+    local side = d:Cross(Vector(0.31, 0.95, 0.12)):GetNormalized()
     local up = d:Cross(side)
-    local function V(p, k) return { p.x, p.y, p.z, r * k, g * k, b * k, 255 } end
-    for i = 0, 5 do
-        local a, a2 = i / 6 * pi * 2, (i + 1) / 6 * pi * 2
-        Tri(out, V(base + (side * cos(a) + up * sin(a)) * rad, 0.75 + 0.2 * cos(a)),
-            V(base + (side * cos(a2) + up * sin(a2)) * rad, 0.75 + 0.2 * cos(a2)), V(tip, 1))
+    local function V(i, k)
+        local t, a = i / rings, k / sides * pi * 2
+        local n = side * cos(a) + up * sin(a)
+        local p = base + (tip - base) * t + bend * sin(t * pi) + n * radius(t)
+        local light = 0.72 + 0.28 * math.Clamp(n.z * 0.6 - n.x * 0.5 + 0.4, 0, 1) + max(0, -n.x * 0.6 + n.z * 0.5) ^ 6 * 0.3
+        local r, g, b = shade(t)
+        return { p.x, p.y, p.z, min(255, r * light), min(255, g * light), min(255, b * light), 255 }
+    end
+    for i = 0, rings - 1 do
+        for k = 0, sides - 1 do
+            local a, b, c, e = V(i, k), V(i, k + 1), V(i + 1, k + 1), V(i + 1, k)
+            Tri(out, a, b, c)
+            Tri(out, a, c, e)
+        end
     end
 end
 
-local function Disc(out, c, ay, az, ry, rz, r, g, b)
-    local function V(p, k) return { p.x, p.y, p.z, r * k, g * k, b * k, 255 } end
-    for i = 0, 19 do
-        local a, a2 = i / 20 * pi * 2, (i + 1) / 20 * pi * 2
-        Tri(out, V(c, 0.3), V(c + ay * (cos(a) * ry) + az * (sin(a) * rz), 1), V(c + ay * (cos(a2) * ry) + az * (sin(a2) * rz), 1))
-    end
+--- ivory, warm and gummy at the root
+local function Ivory(t)
+    local k = math.Clamp(t / 0.35, 0, 1)
+    return 214 + 34 * k, 150 + 90 * k, 140 + 80 * k
 end
 
 local X, Y, Z = Vector(1, 0, 0), Vector(0, 1, 0), Vector(0, 0, 1)
@@ -67,7 +87,7 @@ local X, Y, Z = Vector(1, 0, 0), Vector(0, 1, 0), Vector(0, 0, 1)
 local function Room(out, room, amp, ridge, floorAmp, wall, roof, ground, skip)
     local a, b = room.mins, room.maxs
     local w, d, h = b.x - a.x, b.y - a.y, b.z - a.z
-    local function N(len) return max(4, floor(len / 7)) end
+    local function N(len) return max(4, floor(len / 4)) end
     Sheet(out, a, X * w, Y * d, N(w), N(d), Z, floorAmp, ridge, ground[1], ground[2], ground[3])
     Sheet(out, a + Z * h, X * w, Y * d, N(w), N(d), -Z, amp, ridge, roof[1], roof[2], roof[3])
     Sheet(out, a, X * w, Z * h, N(w), N(h), Y, amp, ridge, wall[1], wall[2], wall[3])
@@ -76,51 +96,68 @@ local function Room(out, room, amp, ridge, floorAmp, wall, roof, ground, skip)
     Sheet(out, a + X * w, Y * d, Z * h, N(d), N(h), -X, amp, ridge, wall[1], wall[2], wall[3])
 end
 
-local function BuildSolid()
+--- the mouth and the gut: rumpled walls, textured; `bone` gets the teeth and the dark way down
+local function BuildSoft(bone)
     local out = {}
 
-    -- mouth: a soft tongue underfoot, a ridged palate, teeth down both sides
-    local m = I.Mouth
-    Room(out, m, 3, function(u, v) return sin(u * pi * 16) * 0.6 end, 1.1, { 170, 62, 78 }, { 190, 88, 100 }, { 222, 108, 128 }, { front = true })
-    Sheet(out, Vector(6, -18, 1.3), X * 92, Y * 36, 16, 8, Z, 1.6, function(u, v) return 1 - abs(v - 0.5) * 2.6 end, 236, 126, 146)
+    -- mouth: a broad tongue underfoot and teeth down both sides (its walls are a chamber, see Mouth)
+    Sheet(out, Vector(6, -18, 1.3), X * 92, Y * 36, 24, 14, Z, 1.6, function(u, v) return 1 - abs(v - 0.5) * 2.6 end, 236, 126, 146)
     for x = 8, 104, 11 do
         for _, s in ipairs({ -1, 1 }) do
             local tall = 8 + Hash(x, s) * 4
-            Cone(out, Vector(x, s * 33, 0), Vector(x + 1, s * 30, tall), 3.6, 250, 244, 228)
-            Cone(out, Vector(x + 5, s * 33, 46), Vector(x + 4, s * 30, 46 - tall), 3.6, 250, 244, 228)
+            local function Taper(t) return 3.7 * (1 - t ^ 1.7) + 0.12 end
+            Horn(bone, Vector(x, s * 34, -1), Vector(x + 1.5, s * 31.5, tall), Vector(0, s * 1.8, 0), Taper, Ivory)
+            Horn(bone, Vector(x + 5, s * 34, 49), Vector(x + 3.5, s * 31, 46 - tall), Vector(0, s * 1.8, 0), Taper, Ivory)
         end
     end
-    -- the way down, and the little bell hanging over it
-    Disc(out, Vector(110.5, 0, 14), Y, Z, 17, 15, 96, 14, 30)
-    Cone(out, Vector(104, 0, 46), Vector(104, 0, 29), 4, 214, 80, 100)
-
-    -- stomach: deep folds
-    local s = I.Stomach
-    Room(out, s, 9, function(u, v) return sin(v * pi * 13 + sin(u * 9) * 1.6) end, 1.2, { 176, 78, 96 }, { 150, 58, 80 }, { 188, 92, 108 })
-    Disc(out, Vector(229, 0, s.mins.z + 20), Y, Z, 30, 22, 112, 28, 50)                     -- the far way out
+    -- the little bell hanging over the way down
+    Horn(bone, Vector(103, 0, 52), Vector(102, 0, 30), Vector(0, 0, 0),
+        function(t) return 1.6 + 2.6 * math.Clamp((t - 0.45) / 0.3, 0, 1) * math.Clamp((1 - t) / 0.2, 0, 1) end,
+        function() return 222, 92, 108 end)
 
     -- the long way round: tight ringed folds, the middle block included
     local g = I.Gut
-    Room(out, g, 4, function(u, v) return sin(u * pi * 24) end, 0.8, { 204, 112, 124 }, { 188, 96, 110 }, { 216, 128, 138 })
+    Room(out, g, 4, function(u, v) return sin(u * pi * 24 + sin(v * 7)) end, 0.8, { 204, 112, 124 }, { 188, 96, 110 }, { 216, 128, 138 })
     local k = I.Block
     local w, d, h = k.maxs.x - k.mins.x, k.maxs.y - k.mins.y, k.maxs.z - k.mins.z
-    local ring = function(u, v) return sin(u * pi * 20) end
-    Sheet(out, k.mins, X * w, Z * h, 40, 6, -Y, 4, ring, 204, 112, 124)
-    Sheet(out, k.mins + Y * d, X * w, Z * h, 40, 6, Y, 4, ring, 204, 112, 124)
-    Sheet(out, k.mins + X * w, Y * d, Z * h, 30, 6, X, 4, ring, 204, 112, 124)
-    Sheet(out, k.mins, Y * d, Z * h, 30, 6, -X, 4, ring, 204, 112, 124)
+    local ring = function(u, v) return sin(u * pi * 20 + sin(v * 7)) end
+    Sheet(out, k.mins, X * w, Z * h, 60, 9, -Y, 4, ring, 204, 112, 124)
+    Sheet(out, k.mins + Y * d, X * w, Z * h, 60, 9, Y, 4, ring, 204, 112, 124)
+    Sheet(out, k.mins + X * w, Y * d, Z * h, 46, 9, X, 4, ring, 204, 112, 124)
+    Sheet(out, k.mins, Y * d, Z * h, 46, 9, -X, 4, ring, 204, 112, 124)
     return out
 end
 
---- the see-through parts: pools in the stomach, and the daylight at the front of the mouth
-local function BuildWet()
-    local out = {}
-    local s = I.Stomach
-    Sheet(out, Vector(70, -88, s.mins.z + 1.6), X * 120, Y * 64, 20, 10, Z, 0.8, function(u, v) return sin(u * 22) * sin(v * 17) end, 190, 214, 90, 150)
-    Sheet(out, Vector(40, 34, s.mins.z + 1.6), X * 90, Y * 56, 14, 9, Z, 0.8, function(u, v) return sin(u * 19) * sin(v * 23) end, 190, 214, 90, 150)
+--- the mouth is a rounded chamber too, its throat puckered at the back
+local function Mouth()
     local m = I.Mouth
-    Sheet(out, Vector(0.4, m.mins.y, 0), Y * (m.maxs.y - m.mins.y), Z * m.maxs.z, 2, 2, X, 0, function() return 1 end, 255, 255, 255, 250)
-    return out
+    local w = m.maxs.x - m.mins.x
+    return {
+        rx = w / 2 + 14, ry = m.maxs.y + 9, floor = m.mins.z, mid = 22, top = 63, p = 5, fold = 3.5, folds = 21,
+        floorFold = 0.7, seed = 2, tint = { 214, 92, 108 }, lamps = { { -44, 0, 38 }, { 26, 16, 40 } },
+        gates = { { 1, 0, -0.12, 0.34, 30 } },
+    }, Vector(w / 2, 0, 0)
+end
+
+--- the stomach is a real chamber, round the box you can walk in
+local function Belly()
+    local s = I.Stomach
+    local w, d = s.maxs.x - s.mins.x, s.maxs.y - s.mins.y
+    local z = s.mins.z
+    return {
+        rx = w / 2 + 18, ry = d / 2 + 18, floor = z, mid = z + 48, top = z + 138, p = 8, fold = 8, folds = 15,
+        floorFold = 1.2, seed = 9, tint = { 226, 106, 114 }, lamps = { { -20, -30, z + 100 }, { 60, 40, z + 60 } },
+        gates = { { -0.72, 0, 0.70, 0.30, 40 },          -- where you slid in
+                  { 1, 0, -0.22, 0.24, 34 } },           -- the far way out
+    }, Vector(s.mins.x + w / 2, 0, 0)
+end
+
+--- the see-through part: the daylight at the front of the mouth
+local function BuildWet()
+    local m = I.Mouth
+    local a, b = m.mins.y, m.maxs.y
+    local function V(y, z) return { 0.4, y, z, 255, 255, 255, 250 } end
+    return { V(a, 0), V(b, 0), V(b, m.maxs.z), V(a, 0), V(b, m.maxs.z), V(a, m.maxs.z) }
 end
 
 local function Bake(tris, mat)
@@ -162,7 +199,15 @@ function ENT:Initialize()
 end
 
 function ENT:Build()
-    self.Solid_ = Bake(BuildSolid(), Flesh)
+    local bone = {}
+    self.Soft = TBMG_FLESH.Bake(BuildSoft(bone))
+    local shape, middle = Belly()
+    self.Belly = TBMG_FLESH.Bake(TBMG_FLESH.Chamber(shape))
+    self.Middle = middle
+    local lips, centre = Mouth()
+    self.Jaws = TBMG_FLESH.Bake(TBMG_FLESH.Chamber(lips))
+    self.JawsAt = centre
+    self.Solid_ = Bake(bone, Flesh)
     self.Wet_ = Bake(BuildWet(), Wet)
     self.Snacks = {}
     for k, s in ipairs(SNACKS) do
@@ -182,8 +227,17 @@ function ENT:Draw()
     if not IsValid(lp) or lp:GetPos():DistToSqr(self:GetPos()) > 900 * 900 then return end
     if not self.Solid_ then self:Build() end
 
+    local now, pos = CurTime(), self:GetPos()
     local m = Matrix()
-    m:Translate(self:GetPos())
+    m:Translate(pos)
+    local belly = Matrix()
+    belly:Translate(pos + self.Middle)
+    TBMG_FLESH.Draw(self.Soft, m, now)
+    TBMG_FLESH.Draw(self.Belly, belly, now)
+    local jaws = Matrix()
+    jaws:Translate(pos + self.JawsAt)
+    TBMG_FLESH.Draw(self.Jaws, jaws, now)
+
     render.SetMaterial(Flesh)
     cam.PushModelMatrix(m)
     for _, part in ipairs(self.Solid_) do part:Draw() end
@@ -194,6 +248,12 @@ function ENT:Draw()
         if IsValid(prop) then prop:DrawModel() end
     end
     render.SetColorModulation(1, 1, 1)
+
+    local floorZ = I.Stomach.mins.z
+    local mid = pos + self.Middle + Vector(0, 0, floorZ + 1.6)
+    TBMG_FLESH.Pool(mid, 108, 90, now, 0)
+    TBMG_FLESH.Bubbles(mid, 96, 80, now, 16, 0)
+    TBMG_FLESH.Strands(pos, STRANDS, now)
 
     render.SetMaterial(Wet)
     cam.PushModelMatrix(m)
@@ -214,13 +274,16 @@ function ENT:Draw()
 end
 
 function ENT:OnRemove()
+    TBMG_FLESH.Destroy(self.Soft)
+    TBMG_FLESH.Destroy(self.Belly)
+    TBMG_FLESH.Destroy(self.Jaws)
     for _, list_ in ipairs({ self.Solid_ or {}, self.Wet_ or {} }) do
         for _, part in ipairs(list_) do part:Destroy() end
     end
     for _, prop in ipairs(self.Snacks or {}) do
         if IsValid(prop) then prop:Remove() end
     end
-    self.Solid_, self.Wet_, self.Snacks = nil, nil, nil
+    self.Solid_, self.Wet_, self.Snacks, self.Soft, self.Belly, self.Jaws = nil, nil, nil, nil, nil, nil
 end
 
 -- ------------------------------------------------------------------ being small
