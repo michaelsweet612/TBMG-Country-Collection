@@ -167,6 +167,35 @@ def icon():
     return img
 
 
+def fireworks_icon():
+    img = Image.new("RGB", (S, S))
+    px = img.load()
+    for y in range(S):
+        for x in range(S):
+            d = ((x - S / 2) ** 2 + (y - S * 0.45) ** 2) ** 0.5 / (S * 0.7)
+            v = int(max(0, 1 - d) * 70 + 34)
+            px[x, y] = (v, v + 2, v + 6)
+    d = ImageDraw.Draw(img)
+    # a big burst behind it
+    import math
+    for cx, cy, r, col in ((150, 120, 110, (255, 80, 220)), (360, 150, 80, (80, 200, 255)), (270, 60, 60, (255, 210, 60))):
+        for k in range(16):
+            a = k * math.pi / 8
+            d.line([(cx + math.cos(a) * r * 0.3, cy + math.sin(a) * r * 0.3), (cx + math.cos(a) * r, cy + math.sin(a) * r)], fill=col, width=5)
+            d.ellipse([cx + math.cos(a) * r - 6, cy + math.sin(a) * r - 6, cx + math.cos(a) * r + 6, cy + math.sin(a) * r + 6], fill=col)
+    # the launcher, pointing up and to the right
+    L = Image.new("RGBA", (420, 130), (0, 0, 0, 0))
+    ld = ImageDraw.Draw(L)
+    ld.rounded_rectangle([10, 30, 400, 88], 18, fill=(72, 78, 64), outline=(40, 44, 36), width=3)    # tube
+    ld.rounded_rectangle([360, 22, 414, 96], 10, fill=(150, 40, 40))                                    # muzzle
+    ld.rectangle([120, 88, 170, 128], fill=(50, 54, 46))                                                # grip
+    ld.rectangle([240, 8, 252, 30], fill=(30, 30, 30))                                                  # sight post
+    ld.ellipse([226, -2, 266, 18], outline=(255, 90, 210), width=4)                                     # sight ring
+    L = L.rotate(28, expand=True, resample=Image.BICUBIC)
+    img.paste(L, (40, 250), L)
+    return img
+
+
 def vmt(path, base, extra=""):
     open(path, "w").write('"VertexLitGeneric"\n{\n\t"$baseTexture" "models/tbmg/grenade50/%s"\n\t"$model" 1\n%s}\n' % (base, extra))
 
@@ -179,6 +208,7 @@ def main():
     vmt(os.path.join(MAT, "view.vmt"), "view", '\t"$halflambert" 1\n')
     os.makedirs(os.path.dirname(ICON), exist_ok=True)
     icon().save(ICON)
+    fireworks_icon().save(os.path.join(os.path.dirname(ICON), 'weapon_tbmg_fireworks.png'))
     w.save(os.path.join(HERE, "world_preview.png"))
     v.save(os.path.join(HERE, "view_preview.png"))
     print("ok")

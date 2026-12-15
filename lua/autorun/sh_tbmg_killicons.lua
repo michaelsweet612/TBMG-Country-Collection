@@ -19,7 +19,7 @@ if SERVER then
     return
 end
 
-local ORANGE = Color(255, 80, 0, 255)          -- the game's own kill icon color
+local ORANGE = Color(235, 25, 25, 255)          -- kill icons are red
 
 local function Icon(class, name)
     killicon.Add(class, "tbmg/killicons/" .. name, ORANGE)
@@ -43,3 +43,14 @@ Icon("weapon_mcpd_beanbag", "beanbag")
 Icon("weapon_mcpd_taser", "taser")
 Icon("weapon_tbmg_grenade50", "grenade50")
 Icon("ent_tbmg_grenade50", "grenade50")
+Icon("weapon_tbmg_fireworks", "fireworks")
+Icon("ent_tbmg_firework", "fireworks")
+
+-- every vehicle we made: somebody being hit by a car
+for _, class in ipairs({
+    "ent_mcpd_apc", "ent_mcpd_chopper", "ent_mcpd_cruiser", "ent_mcpd_semi", "ent_mcpd_suspect_car", "ent_mcpd_swat_van",
+    "ent_tbmg_ambulance", "ent_tbmg_civilian_car", "ent_tbmg_coroner_van", "ent_tbmg_detective_car", "ent_tbmg_dot_cleaner",
+    "ent_tbmg_dot_truck", "ent_tbmg_firetruck", "ent_tbmg_taxi", "ent_tbmg_truck_driver", "ent_tbmg_truck_trailer", "ent_tbmg_van",
+}) do
+    Icon(class, "car")
+end

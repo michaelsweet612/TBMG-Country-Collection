@@ -16,7 +16,8 @@ function ENT:Initialize()
     if IsValid(phys) then phys:Wake() end
     self.Born = CurTime()
     -- the little ones go off after a moment; the big one when it lands (or, failing that, after a few seconds)
-    self.Fuse = CurTime() + (self.Mini and math.Rand(0.9, 1.7) or 4)
+    self.Fuse = CurTime() + (self.Mini and math.Rand(0.9, 1.7) or 3)
+    self:SetNWFloat("FuseAt", self.Fuse)
 end
 
 function ENT:PhysicsCollide(data)

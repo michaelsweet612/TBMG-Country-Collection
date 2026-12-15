@@ -117,43 +117,64 @@ def digest():
 
 # ------------------------------------------------------------------ guns (muzzle to the right)
 
+SHAPES = os.path.join(HERE, "shapes")
+
+
+def shape(a, name, x0, y0, x1, y1, cut=True):
+    """Put a gun's real outline (taken from the 3D model the game draws, tools/icons/shapes) into a box of the icon."""
+    pic = Image.open(os.path.join(SHAPES, name + ".png")).convert("RGBA")
+    k = min((x1 - x0) * SS / pic.width, (y1 - y0) * SS / pic.height)
+    pic = pic.resize((max(1, round(pic.width * k)), max(1, round(pic.height * k))), Image.LANCZOS)
+    ox = int(x0 * SS + ((x1 - x0) * SS - pic.width) / 2)
+    oy = int(y0 * SS + ((y1 - y0) * SS - pic.height) / 2)
+    ink = pic.getchannel("A")
+    a.img.paste(ON, (ox, oy), ink)
+    if cut:                                                              # the lines where its parts meet
+        lines = pic.getchannel("R").point(lambda v: 255 if v > 100 else 0)
+        a.img.paste(OFF, (ox, oy), lines)
+    return ox / SS, oy / SS, pic.width / SS, pic.height / SS
+
+
+def person(a, x, y, s=1.0, pose="stand"):
+    """a little person; (x, y) is the middle of the body"""
+    a.dot(x, y - 22 * s, 8 * s)
+    a.line([(x, y - 12 * s), (x, y + 10 * s)], 9 * s)
+    if pose == "stand":                                                  # arms up, startled
+        a.line([(x - 3 * s, y - 8 * s), (x - 17 * s, y - 20 * s)], 5 * s)
+        a.line([(x + 3 * s, y - 8 * s), (x + 17 * s, y - 20 * s)], 5 * s)
+        a.line([(x - 3 * s, y + 8 * s), (x - 11 * s, y + 30 * s)], 6 * s)
+        a.line([(x + 3 * s, y + 8 * s), (x + 11 * s, y + 30 * s)], 6 * s)
+    else:                                                                # thrown, limbs flailing
+        a.line([(x - 3 * s, y - 8 * s), (x - 20 * s, y + 2 * s)], 5 * s)
+        a.line([(x + 3 * s, y - 8 * s), (x + 18 * s, y - 20 * s)], 5 * s)
+        a.line([(x - 3 * s, y + 8 * s), (x - 18 * s, y + 24 * s)], 6 * s)
+        a.line([(x + 3 * s, y + 8 * s), (x + 20 * s, y + 18 * s)], 6 * s)
+
+
+def bolt(a, x0, y0, x1, y1, n=5, amp=7, w=3):
+    """a jagged electric spark between two points"""
+    pts = [(x0, y0)]
+    for i in range(1, n):
+        t = i / n
+        off = amp if i % 2 else -amp
+        nx, ny = -(y1 - y0), (x1 - x0)
+        ln = math.hypot(nx, ny) or 1
+        pts.append((x0 + (x1 - x0) * t + nx / ln * off, y0 + (y1 - y0) * t + ny / ln * off))
+    pts.append((x1, y1))
+    a.line(pts, w)
+
+
 def glock():
+    """the pistol, as the game draws it"""
     a = Art(256)
-    a.box(44, 18, 222, 52, r=5)                                                  # slide
-    a.box(58, 8, 72, 20)                                                         # rear sight
-    a.box(204, 8, 214, 20)                                                       # front sight
-    a.box(214, 28, 228, 42)                                                      # muzzle
-    for x in (62, 72, 82):
-        a.line([(x, 24), (x - 4, 46)], 4, OFF)                                   # slide serrations
-    a.box(124, 24, 158, 34, OFF, r=2)                                            # ejection port
-    a.poly([(52, 55), (210, 55), (210, 70), (148, 72), (116, 72), (52, 66)])     # frame and rail
-    a.poly([(104, 70), (156, 70), (150, 94), (138, 100), (100, 100)])            # trigger guard
-    a.poly([(112, 72), (144, 72), (140, 88), (132, 91), (106, 91)], OFF)
-    a.line([(126, 70), (122, 84)], 6)                                            # trigger
-    a.poly([(54, 62), (108, 62), (90, 118), (38, 118), (44, 92), (38, 70)])      # grip
-    a.poly([(36, 114), (92, 114), (89, 124), (33, 124)])                         # magazine floor
+    shape(a, "glock", 14, 6, 242, 122)
     return a.done()
 
 
 def rifle():
-    a = Art(512)
-    a.poly([(8, 44), (30, 40), (112, 44), (112, 68), (78, 70), (30, 96), (8, 96)])   # stock
-    a.poly([(42, 62), (84, 54), (84, 60), (42, 80)], OFF)
-    a.box(108, 48, 150, 62)                                                          # buffer tube
-    a.box(144, 40, 262, 72, r=4)                                                     # receiver
-    a.poly([(166, 70), (192, 70), (178, 116), (150, 112)])                           # pistol grip
-    a.line([(194, 72), (196, 88), (218, 88), (222, 72)], 6)                          # trigger guard
-    a.poly([(226, 70), (262, 70), (272, 96), (286, 122), (254, 126), (238, 98)])     # curved magazine
-    a.box(260, 42, 392, 68, r=3)                                                     # handguard
-    for x in (278, 308, 338, 368):
-        a.box(x, 50, x + 16, 58, OFF, r=3)
-    a.box(154, 30, 388, 40)                                                          # top rail
-    a.box(168, 8, 210, 30, r=6)                                                      # magnifier
-    a.box(228, 4, 274, 30, r=5)                                                      # red dot
-    a.box(236, 11, 266, 22, OFF, r=3)
-    a.box(390, 48, 452, 60)                                                          # barrel
-    a.box(378, 30, 388, 44)                                                          # front sight
-    a.box(448, 42, 506, 66, r=8)                                                     # suppressor
+    """the assault rifle, as the game draws it"""
+    a = Art(256)
+    shape(a, "rifle", 2, 24, 254, 104)
     return a.done()
 
 
@@ -177,20 +198,63 @@ def beanbag():
 
 
 def taser():
+    """the taser with its two prongs flying out at somebody, and electricity all through them"""
     a = Art(256)
-    a.poly([(30, 30), (54, 18), (196, 18), (206, 26), (206, 64), (138, 68), (40, 66), (30, 56)])   # body
-    a.box(204, 20, 232, 66, r=5)                                                  # cartridge block
-    a.box(216, 28, 226, 38, OFF, r=2)                                             # two barbs
-    a.box(216, 48, 226, 58, OFF, r=2)
-    a.box(64, 8, 84, 20)                                                          # safety
-    a.line([(76, 34), (170, 34)], 7, OFF)                                         # side stripe
-    a.line([(128, 66), (134, 92), (112, 98), (94, 96)], 8)                        # trigger guard
-    a.line([(114, 68), (110, 82)], 7)
-    a.poly([(42, 62), (100, 62), (82, 118), (28, 118), (36, 90)])                 # grip
-    a.poly([(26, 112), (86, 112), (83, 124), (24, 124)])                          # battery
-    # the arc it throws
-    a.line([(234, 32), (246, 26), (240, 40), (254, 36)], 5)
-    a.line([(234, 56), (248, 52), (242, 66), (254, 70)], 5)
+    shape(a, "taser", 4, 30, 100, 100)
+    person(a, 212, 64, 1.1)
+    for dy, tip in ((-6, 56), (10, 70)):                                 # the two wires
+        a.line([(98, 58 + dy), (140, 52 + dy * 1.6), (176, tip)], 2.5)
+        a.dot(180, tip, 4)                                               # the barbs
+    bolt(a, 190, 44, 232, 40, 4, 6, 3)
+    bolt(a, 190, 82, 236, 88, 4, 6, 3)
+    bolt(a, 206, 28, 206, 52, 3, 5, 3)
+    bolt(a, 218, 78, 214, 108, 4, 5, 3)
+    for k in range(5):                                                   # sparks at the gun's front
+        ang = -0.9 + k * 0.45
+        a.line([(104 + math.cos(ang) * 6, 60 + math.sin(ang) * 6), (104 + math.cos(ang) * 18, 60 + math.sin(ang) * 18)], 3)
+    return a.done()
+
+
+def car():
+    """somebody being hit by a car"""
+    a = Art(256)
+    # the car, nose to the right
+    a.box(18, 74, 168, 100, r=7)                                         # body
+    a.poly([(48, 76), (66, 52), (124, 52), (148, 76)])                   # cabin
+    a.poly([(72, 58), (84, 58), (84, 74), (64, 74)], OFF)                # windows
+    a.poly([(92, 58), (120, 58), (134, 74), (92, 74)], OFF)
+    for wx in (50, 140):
+        a.dot(wx, 102, 15)
+        a.dot(wx, 102, 7, OFF)
+        a.dot(wx, 102, 3)
+    a.box(160, 82, 172, 90, OFF, r=2)                                    # headlight
+    # speed lines behind it
+    for i, y in enumerate((64, 82, 98)):
+        a.line([(2, y), (14 + i * 3, y)], 3)
+    # the person, thrown up off the front
+    person(a, 214, 52, 1.05, "fly")
+    # the impact
+    for k in range(9):
+        ang = -1.1 + k * 0.4
+        r0, r1 = 16, 26 if k % 2 else 32
+        a.line([(176 + math.cos(ang) * r0, 80 + math.sin(ang) * r0), (176 + math.cos(ang) * r1, 80 + math.sin(ang) * r1)], 3)
+    return a.done()
+
+
+def fireworks():
+    """a person in the middle of a big firework burst"""
+    a = Art(256)
+    person(a, 128, 78, 1.0)
+    for cx, cy, r in ((52, 40, 30), (204, 36, 34), (128, 22, 20)):
+        a.dot(cx, cy, 5)
+        for k in range(12):
+            ang = k * math.pi / 6
+            r0, r1 = 9, r if k % 2 else r * 0.7
+            a.line([(cx + math.cos(ang) * r0, cy + math.sin(ang) * r0), (cx + math.cos(ang) * r1, cy + math.sin(ang) * r1)], 3)
+            a.dot(cx + math.cos(ang) * (r1 + 5), cy + math.sin(ang) * (r1 + 5), 3)
+    for x in (60, 196):                                                  # rockets coming up
+        a.line([(x, 118), (x, 92)], 4)
+        a.poly([(x - 5, 92), (x + 5, 92), (x, 80)])
     return a.done()
 
 
@@ -217,14 +281,17 @@ def grenade50():
     return a.done()
 
 
-ICONS = {"grenade50": grenade50, "bite": bite, "digest": digest, "glock": glock, "rifle": rifle, "beanbag": beanbag, "taser": taser}
+ICONS = {"car": car, "fireworks": fireworks, "grenade50": grenade50, "bite": bite, "digest": digest, "glock": glock, "rifle": rifle, "beanbag": beanbag, "taser": taser}
 
 
 def main():
     os.makedirs(OUT, exist_ok=True)
     made = {}
     for name, draw in ICONS.items():
-        made[name] = img = draw()
+        img = draw()
+        if name != "rifle":                                              # kill icons are about half this size in the feed
+            img = img.resize((img.width // 2, img.height // 2), Image.LANCZOS)
+        made[name] = img
         write_vtf(os.path.join(OUT, name + ".vtf"), img, compress=False, mipmaps=True)
         with open(os.path.join(OUT, name + ".vmt"), "w", newline="\n") as f:
             f.write('"UnlitGeneric"\n{\n\t"$basetexture" "tbmg/killicons/%s"\n\t"$translucent" "1"\n'
@@ -238,7 +305,7 @@ def preview(made, path):
     """big, then at about the size the kill feed draws them"""
     from PIL import ImageFont
     font = ImageFont.load_default(18)
-    orange = (255, 80, 0)
+    orange = (235, 25, 25)
     sheet = Image.new("RGB", (600, 20 + 150 * 4 + 40 + 40 * len(made) + 20), (38, 40, 44))
     d = ImageDraw.Draw(sheet)
 

@@ -4,7 +4,7 @@ AddCSLuaFile()
 SWEP.PrintName     = "$50 Grenade"
 SWEP.Author        = "TbMg's Country Collection"
 SWEP.Category      = "TbMg's Country Collection"
-SWEP.Instructions  = "[LMB] Throw. It blows up when it hits the ground, and then there are more of them."
+SWEP.Instructions  = "[LMB] Throw.  [RMB] Lob it gently.  It blows up when it hits the ground, and then there are more of them."
 SWEP.Spawnable     = true
 SWEP.AdminOnly     = false
 SWEP.Slot          = 4
@@ -50,10 +50,11 @@ function SWEP:Deploy()
     return true
 end
 
-function SWEP:PrimaryAttack()
+function SWEP:Throw(speed, lift)
     local owner = self:GetOwner()
     if not IsValid(owner) or owner:GetAmmoCount(self.Primary.Ammo) <= 0 then return end
     self:SetNextPrimaryFire(CurTime() + 1.4)
+    self:SetNextSecondaryFire(CurTime() + 1.4)
     self:SendWeaponAnim(ACT_VM_THROW)
     owner:SetAnimation(PLAYER_ATTACK1)
     if not SERVER then return end
@@ -68,7 +69,7 @@ function SWEP:PrimaryAttack()
         nade:Spawn()
         local phys = nade:GetPhysicsObject()
         if IsValid(phys) then
-            phys:SetVelocity(owner:GetAimVector() * 900 + owner:GetVelocity() + Vector(0, 0, 90))
+            phys:SetVelocity(owner:GetAimVector() * speed + owner:GetVelocity() + Vector(0, 0, lift))
             phys:AddAngleVelocity(Vector(math.Rand(-300, 300), math.Rand(-300, 300), math.Rand(-300, 300)))
         end
         owner:RemoveAmmo(1, self.Primary.Ammo)
@@ -81,4 +82,7 @@ function SWEP:PrimaryAttack()
     end)
 end
 
-function SWEP:SecondaryAttack() end
+function SWEP:PrimaryAttack() self:Throw(900, 90) end
+
+-- right button: a light underarm lob
+function SWEP:SecondaryAttack() self:Throw(320, 40) end
