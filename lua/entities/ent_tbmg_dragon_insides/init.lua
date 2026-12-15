@@ -49,7 +49,7 @@ function ENT:FindSpot(near)
             for _, off in ipairs({ Vector(0, 0, 0), Vector(600, 0, 0), Vector(-600, 0, 0), Vector(0, 600, 0), Vector(0, -600, 0),
                 Vector(900, 900, 0), Vector(-900, -900, 0) }) do
                 local at = base + off + Vector(0, 0, height)
-                local mins, maxs = Vector(-20, -230, -770), Vector(580, 230, 60)
+                local mins, maxs = Vector(-20, -230, -770), Vector(720, 230, 60)
                 if util.IsInWorld(at + mins) and util.IsInWorld(at + maxs) and util.IsInWorld(at) then
                     local tr = util.TraceHull({ start = at, endpos = at, mins = mins, maxs = maxs, mask = MASK_SOLID })
                     local taken = false
@@ -212,7 +212,7 @@ function ENT:Think()
             if ride == 1 then
                 ply:ChatPrint("Juniper: Welcome to the pantry. Carry on out the far end when you're done.")
             elseif ride == 2 then
-                ply:ChatPrint("Juniper: My small intestine. It's a long, long way. Everything flows one way down here, so you can't go back up. Mind the dead ends. (R gets you out.)")
+                ply:ChatPrint("Juniper: My small intestine. It's one long, winding tube, and everything flows one way down here, so just keep following it. It's a very long way. (R gets you out.)")
             else
                 local to = self.RideTo and M.LevelAt(self.RideTo.z + 8)
                 if to == 0 then ply:ChatPrint("Juniper: Up my right side, and that's my large intestine along the top. Follow it round.")

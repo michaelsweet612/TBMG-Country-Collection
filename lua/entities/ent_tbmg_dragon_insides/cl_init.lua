@@ -184,7 +184,7 @@ local SNACKS = {
 }
 
 function ENT:Initialize()
-    self:SetRenderBounds(Vector(-30, -240, -790), Vector(600, 240, 80))
+    self:SetRenderBounds(Vector(-30, -240, -790), Vector(720, 240, 80))
 end
 
 function ENT:Build()
