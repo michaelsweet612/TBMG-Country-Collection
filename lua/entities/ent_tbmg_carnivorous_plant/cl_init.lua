@@ -310,6 +310,18 @@ local function Emit(tris)
     end
 end
 
+-- the plant on a stalk wears the same two lobes as its head
+ENT.Mat, ENT.Emit = Mat, Emit
+function ENT.BuildLobes(c, bulge)
+    local out = {}
+    for s = -1, 1, 2 do
+        Leaf(out, s, c, bulge)
+        Teeth(out, s, c)
+    end
+    return out
+end
+ENT.Flecks = Burst
+
 local CACHE = {}                     -- [0] lying open, [1] shut; shared by every plant
 local function Cached(c)
     if not CACHE[c] then

@@ -1581,6 +1581,6 @@ hook.Add("CalcView", "TBMG_VenusFlytrapLockedThirdPerson", function(ply, pos, an
         origin     = camPos,
         angles     = (headPos - camPos):Angle(),
         fov        = fov,
-        drawviewer = false,
+        drawviewer = trap.ShowsHeld ~= nil and trap:ShowsHeld() or false,
     }
 end)

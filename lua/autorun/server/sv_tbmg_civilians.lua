@@ -635,6 +635,7 @@ local CREATURE_CLASSES = {
     ent_zelda_firebaba_head    = "Fire Baba Head",
     ent_tbmg_venus_flytrap     = "Venus Flytrap",
     ent_tbmg_carnivorous_plant = "Carnivorous Plant",
+    ent_tbmg_stalk_plant = "Carnivorous Stalk",
     ent_tbmg_civilian_gobbler  = "Civilian Gobbler",
     ent_tbmg_furry_hostile     = "Hostile Furry",
     ent_tbmg_suspicious_plant  = "Suspicious Bush",

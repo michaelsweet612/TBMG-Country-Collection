@@ -7568,7 +7568,7 @@ concommand.Add("tbmg_cleanup_creatures", function(ply)
         "ent_barnacle_hydra", "ent_barnacle_plant", "ent_barnacle_sand",
         "ent_zelda_likelike", "ent_zelda_ceiling_likelike", "ent_zelda_dekulike",
         "ent_zelda_firebaba", "ent_zelda_firebaba_head",
-        "ent_tbmg_venus_flytrap", "ent_tbmg_carnivorous_plant", "ent_tbmg_suspicious_plant", "ent_tbmg_suspicious_flower",
+        "ent_tbmg_venus_flytrap", "ent_tbmg_carnivorous_plant", "ent_tbmg_stalk_plant", "ent_tbmg_juniper", "ent_tbmg_suspicious_plant", "ent_tbmg_suspicious_flower",
         "ent_tbmg_furry", "ent_tbmg_furry_hostile", "ent_tbmg_headcrab_dumb", "ent_tbmg_headcrab_smart",
     }
     local n = 0

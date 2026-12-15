@@ -21,6 +21,16 @@ local EXIT_DIST        = 140         -- where an escaping victim lands, clear of
 local OPEN_MINS, OPEN_MAXS = Vector(-92, -92, 0), Vector(92, 92, 10)
 local SHUT_MINS, SHUT_MAXS = Vector(-60, -44, 0), Vector(60, 44, 112)
 
+-- the taller plant on a stalk (ent_tbmg_stalk_plant) changes these
+ENT.Trigger  = TRIGGER_RADIUS
+ENT.ExitDist = EXIT_DIST
+ENT.OpenMins, ENT.OpenMaxs = OPEN_MINS, OPEN_MAXS
+ENT.ShutMins, ENT.ShutMaxs = SHUT_MINS, SHUT_MAXS
+ENT.PlantName = "Carnivorous Plant"
+
+--- where somebody it has caught is kept
+function ENT:HoldPos() return self:GetPos() + Vector(0, 0, 24) end
+
 function ENT:SpawnFunction(ply, tr, ClassName)
     if not tr.Hit then return end
     local ent = ents.Create(ClassName)
@@ -56,7 +66,7 @@ function ENT:Initialize()
     self:SetSolid(SOLID_BBOX)
     self:SetMoveType(MOVETYPE_NONE)
     self:SetCollisionGroup(COLLISION_GROUP_WEAPON)          -- walked over, but bullets still hit it
-    self:SetCollisionBounds(OPEN_MINS, OPEN_MAXS)
+    self:SetCollisionBounds(self.OpenMins, self.OpenMaxs)
     self:DrawShadow(false)
     self:SetMaxHealth(360)
     self:SetHealth(360)
@@ -78,9 +88,9 @@ function ENT:Enter(state)
     self:SetTrapState(state)
     self:SetStateStart(CurTime())
     if state == HOLD or state == EMPTY then
-        self:SetCollisionBounds(SHUT_MINS, SHUT_MAXS)
+        self:SetCollisionBounds(self.ShutMins, self.ShutMaxs)
     elseif state == OPEN or state == OPENING or state == DEAD then
-        self:SetCollisionBounds(OPEN_MINS, OPEN_MAXS)
+        self:SetCollisionBounds(self.OpenMins, self.OpenMaxs)
     end
 end
 
@@ -157,7 +167,7 @@ function ENT:CaptureVictim(ent)
 
     ent:SetNoDraw(true)
     ent:SetNotSolid(true)
-    ent:SetPos(self:GetPos() + Vector(0, 0, 24))
+    ent:SetPos(self:HoldPos())
 
     if ent:IsPlayer() then
         ent:SetMoveType(MOVETYPE_NONE)
@@ -171,7 +181,7 @@ function ENT:CaptureVictim(ent)
         end
         ent:ViewPunch(Angle(10, math.Rand(-8, 8), 0))
         if TBMG_SendGuide then
-            TBMG_SendGuide(ent, "[Carnivorous Plant] It snapped shut on you! Mash [CLICK], [E], or [SPACE] to punch your way out!")
+            TBMG_SendGuide(ent, "[" .. self.PlantName .. "] It snapped shut on you! Mash [CLICK], [E], or [SPACE] to punch your way out!")
         end
     else
         local wep = ent:GetActiveWeapon()
@@ -189,7 +199,7 @@ function ENT:ExitSpot(ent)
     for k = 0, 7 do
         local turn = yaw + math.ceil(k / 2) * (k % 2 == 0 and -1 or 1) * math.pi / 4
         local dir = Vector(math.cos(turn), math.sin(turn), 0)
-        local at = base + dir * EXIT_DIST + Vector(0, 0, 8)
+        local at = base + dir * self.ExitDist + Vector(0, 0, 8)
         local tr = util.TraceHull({
             start  = base + Vector(0, 0, 40),
             endpos = at,
@@ -280,6 +290,17 @@ function ENT:Bite(ply)
     end
 end
 
+function ENT:Chew(victim, now)
+    self.NextChewDmg = now + 1.35
+    self:EmitSound("npc/barnacle/barnacle_crunch2.wav", 86, math.random(92, 106), 0.9, CHAN_AUTO)
+    local dmg = DamageInfo()
+    dmg:SetDamage(victim:IsPlayer() and 6 or 18)
+    dmg:SetDamageType(DMG_SLASH)
+    dmg:SetAttacker(self)
+    dmg:SetInflictor(self)
+    victim:TakeDamageInfo(dmg)
+end
+
 function ENT:Think()
     local now = CurTime()
     if self.IsDead or (TBMG_IsAIDisabled and TBMG_IsAIDisabled()) then
@@ -293,7 +314,7 @@ function ENT:Think()
 
     if state == OPEN then
         wait = 0.1
-        if now >= self.ReadyAt and self:FindStepper(TRIGGER_RADIUS) then
+        if now >= self.ReadyAt and self:FindStepper(self.Trigger) then
             self:Enter(WARN)
             self:EmitSound("npc/barnacle/barnacle_tongue_pull1.wav", 80, 68, 1.0, CHAN_AUTO)
             if BARNACLE_GIANT and BARNACLE_GIANT.EmitCaption then
@@ -303,7 +324,7 @@ function ENT:Think()
 
     elseif state == WARN then
         if elapsed >= WARN_TIME then
-            if self:FindStepper(TRIGGER_RADIUS + 8) then
+            if self:FindStepper(self.Trigger + 8) then
                 self:Enter(SNAP)
                 self:EmitSound("npc/barnacle/barnacle_crunch2.wav", 95, 82, 1.0, CHAN_WEAPON)
             else
@@ -315,7 +336,7 @@ function ENT:Think()
     elseif state == SNAP then
         wait = 0.02
         if elapsed >= SNAP_TIME then
-            local victim = self:FindStepper(TRIGGER_RADIUS + 14)
+            local victim = self:FindStepper(self.Trigger + 14)
             if victim and victim:IsPlayer() and not (BARNACLE_GIANT and BARNACLE_GIANT.IsPlayerEatingEnabled()) then
                 self:Bite(victim)
                 self:Enter(EMPTY)
@@ -330,20 +351,11 @@ function ENT:Think()
         if not alive then
             self:ReleaseVictim(false)
         else
-            victim:SetPos(self:GetPos() + Vector(0, 0, 24))
+            victim:SetPos(self:HoldPos())
             if not victim:IsPlayer() and now >= self.NextStruggleAt + 0.35 then
                 self:TriggerStruggleBump(nil)             -- creatures and people kick on their own
             end
-            if self:GetTrapState() == HOLD and now >= self.NextChewDmg then
-                self.NextChewDmg = now + 1.35
-                self:EmitSound("npc/barnacle/barnacle_crunch2.wav", 86, math.random(92, 106), 0.9, CHAN_AUTO)
-                local dmg = DamageInfo()
-                dmg:SetDamage(victim:IsPlayer() and 6 or 18)
-                dmg:SetDamageType(DMG_SLASH)
-                dmg:SetAttacker(self)
-                dmg:SetInflictor(self)
-                victim:TakeDamageInfo(dmg)
-            end
+            if self:GetTrapState() == HOLD and now >= self.NextChewDmg then self:Chew(victim, now) end
         end
 
     elseif state == EMPTY then
