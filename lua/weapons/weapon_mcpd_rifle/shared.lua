@@ -11,7 +11,7 @@ AddCSLuaFile()
 
 SWEP.PrintName       = "MCPD SWAT Rifle"
 SWEP.Author          = "TbMg's Country Collection"
-SWEP.Category        = "TbMg Weapons"
+SWEP.Category        = "TbMg's Country Collection: Weapons"
 SWEP.Instructions    = "[LMB] Full auto • [RMB] Aim • [double RMB] Magnifier • [R] Reload"
 SWEP.Spawnable       = true
 SWEP.AdminOnly       = false

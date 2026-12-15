@@ -17,7 +17,7 @@ AddCSLuaFile()
 
 SWEP.PrintName       = "MCPD Scanner"
 SWEP.Author          = "TbMg's Country Collection"
-SWEP.Category        = "TbMg Tools"
+SWEP.Category        = "TbMg's Country Collection: Tools"
 SWEP.Instructions    = "[LMB] Power Scanner ON / OFF (Orange Screen = Active Police Dispatch & Radio Chatter)"
 SWEP.Purpose         = "Handheld police frequency scanner for intercepting MCPD dispatches & Metrocop radio chatter."
 
