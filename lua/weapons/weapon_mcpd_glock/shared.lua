@@ -26,7 +26,7 @@ AddCSLuaFile()
 
 SWEP.PrintName       = "MCPD Glock"
 SWEP.Author          = "TbMg's Country Collection"
-SWEP.Category        = "TbMg's Country Collection: Weapons"
+SWEP.Category        = "TbMg's Country Collection"
 SWEP.Instructions    = "[LMB] Fire • [RMB] Flashlight • [R] Reload • When Full: 2x [R] Bigger Mag (18/31) • Hold [R] or 3x [R] Semi/Full-Auto"
 SWEP.Purpose         = "Blacked-out MCPD service pistol with under-barrel flashlight, extended 31-round mag swap, and Semi/Full-Auto selector."
 

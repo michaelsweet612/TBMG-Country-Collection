@@ -3,7 +3,7 @@ AddCSLuaFile()
 -- The Fireworks Launcher: fires rockets that go off in a big coloured burst. Has a little sight.
 SWEP.PrintName     = "Fireworks Launcher"
 SWEP.Author        = "TbMg's Country Collection"
-SWEP.Category      = "TbMg's Country Collection: Weapons"
+SWEP.Category      = "TbMg's Country Collection"
 SWEP.Instructions  = "[LMB] Fire a firework.  [RMB] Look through the sight."
 SWEP.Spawnable     = true
 SWEP.AdminOnly     = false

@@ -54,7 +54,7 @@ end
 
 SWEP.PrintName       = "MCPD Taser Pro 7"
 SWEP.Author          = "TbMg's Country Collection"
-SWEP.Category        = "TbMg's Country Collection: Weapons"
+SWEP.Category        = "TbMg's Country Collection"
 SWEP.Instructions    = "[LMB] Fire Prongs (2 Shots, fire again on a hit to re-shock) • [RMB] Aim • [R] Swap Cartridge"
 SWEP.Purpose         = "MCPD Taser Pro 7 (TASER 7 CQ inspired) with 2x2 stacked black dual-bay cartridges, attached yellow prongs & wires, re-energize ARC switch, dual lasers, and custom cartridge reload."
 

@@ -17,7 +17,7 @@ AddCSLuaFile()
 
 SWEP.PrintName       = "MCPD iPad Portable Terminal"
 SWEP.Author          = "TbMg's Country Collection"
-SWEP.Category        = "TbMg's Country Collection: Tools"
+SWEP.Category        = "TbMg's Country Collection"
 SWEP.Instructions    = "[LMB] Open Terminal • [RMB] Request Backup • [R] Report Body/Suspect • 2x [R] Check Records (Lethal Auth)"
 SWEP.Purpose         = "MCPD iPad Portable Terminal for on-duty officers."
 

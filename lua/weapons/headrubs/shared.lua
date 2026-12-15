@@ -16,7 +16,7 @@ AddCSLuaFile()
 SWEP.PrintName          = "Head Rubs"
 SWEP.Author             = "TbMg's Country Collection"
 SWEP.Instructions       = "Hold Left Click near Angel or any NPC's head to give them head rubs!"
-SWEP.Category           = "TbMg's Country Collection: Tools"
+SWEP.Category           = "TbMg's Country Collection"
 SWEP.Spawnable          = true
 SWEP.AdminOnly          = false
 
