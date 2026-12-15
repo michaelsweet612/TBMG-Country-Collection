@@ -2,26 +2,51 @@
 
 This is a collection of Garry's Mod addons put together in one. Everything shows up in the spawn menu under **TbMg's Country Collection**.
 
-## MCPD
+Most of the details are on the [wiki](https://github.com/michaelsweet612/TBMG-Country-Collection/wiki). This page is just the short version.
 
-Police officers, SWAT, riot control, wanted stars, tasers, beanbags, cuffs, prison and the rest of the police force.
+## How to download it
 
-## Civilians
+You need Garry's Mod with Half-Life 2 mounted. Nothing else.
 
-People walking around town doing their own thing, plus gangs, shops, emergency services and the other townspeople.
+1. Go to the [Releases page](https://github.com/michaelsweet612/TBMG-Country-Collection/releases).
+2. Download `npc_grigori_brother.zip` from the newest release.
+3. Unzip it into `garrysmod/addons/`.
+4. Start the game and open the spawn menu.
 
-## Vehicles and traffic
+Keep the folder named exactly `npc_grigori_brother`, or the addon won't find itself. If you have an old standalone `mcpd_police` addon, delete it first, they fight each other.
 
-Cars, vans, taxis, trucks, police vehicles, ambulances and fire trucks that drive the roads and that you can get in and drive yourself.
+To update, delete the old folder and put the new one in.
 
-## Father Brother
+## What's in it
 
-A top hat wearing monk with his own weapons and a lot of voice lines. He comes in a friendly version and a hostile one.
+### MCPD
 
-## And more
+The police. Patrol officers, SWAT, riot control, wanted stars, tasers, beanbags, handcuffs and prison. [More on the wiki.](https://github.com/michaelsweet612/TBMG-Country-Collection/wiki/MCPD)
 
-Creatures, a dragon, armor, and a few other things I couldn't leave out.
+### Civilians
 
-There are switches in the context menu (hold C, then TBMG Settings) to turn parts of the mod on and off.
+People walking around town, gangs, shops, and the emergency services. [More on the wiki.](https://github.com/michaelsweet612/TBMG-Country-Collection/wiki/Civilians)
 
-Put the folder in `garrysmod/addons` and keep the name `npc_grigori_brother`.
+### Vehicles and traffic
+
+Cars, vans, taxis, trucks, police vehicles, ambulances and fire trucks that drive the roads and that you can drive yourself. [More on the wiki.](https://github.com/michaelsweet612/TBMG-Country-Collection/wiki/Vehicles-and-Traffic)
+
+### Father Brother
+
+A top hat wearing monk with his own weapons and a lot of voice lines, in a friendly version and a hostile one. [More on the wiki.](https://github.com/michaelsweet612/TBMG-Country-Collection/wiki/Father-Brother)
+
+### And more
+
+Creatures, a dragon you can get eaten by, armor, and a few other things. [More on the wiki.](https://github.com/michaelsweet612/TBMG-Country-Collection/wiki/Creatures-and-More)
+
+## Switches
+
+There are switches in the context menu (hold C, then TBMG Settings) to turn parts of the mod on and off. [They're explained here.](https://github.com/michaelsweet612/TBMG-Country-Collection/wiki/Settings)
+
+## Problems
+
+Check [Troubleshooting](https://github.com/michaelsweet612/TBMG-Country-Collection/wiki/Troubleshooting) first. If it's still broken, open an issue.
+
+## License
+
+MIT. See [LICENSE](LICENSE).
