@@ -26,4 +26,10 @@ jobs:
           TAG: ${{ github.event.release.tag_name }}
         run: |
           git archive --format=zip --prefix=npc_grigori_brother/ -o npc_grigori_brother.zip HEAD -- addon.json gamemodes lua maps materials models sound
+          # stop here if anything that is not a game file got in
+          allowed='^npc_grigori_brother/(addon\.json|lua/.*\.lua|maps/[^/]*\.(bsp|nav|ain)|maps/thumb/[^/]*\.png|materials/.*\.(vmt|vtf|png|jpg)|models/.*\.(mdl|vtx|phy|ani|vvd)|sound/.*\.(wav|mp3|ogg)|gamemodes/[^/]+/[^/]+\.txt)$'
+          if unzip -Z1 npc_grigori_brother.zip | grep -v '/$' | grep -Ev "$allowed"; then
+            echo "::error::The files listed above can't go in a GMA addon."
+            exit 1
+          fi
           gh release upload "$TAG" npc_grigori_brother.zip --clobber
