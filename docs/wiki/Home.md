@@ -9,6 +9,10 @@ It is one addon. You don't need any of the parts separately.
 | Page | What's on it |
 |---|---|
 | [FAQ](FAQ) | Questions and answers, and why things are the way they are |
+| [Getting Started](Getting-Started) | Your first ten minutes |
+| [Playing as a Cop](Playing-as-a-Cop) | A guide to the police side |
+| [Playing as a Criminal](Playing-as-a-Criminal) | A guide to the other side |
+| [Things to Try](Things-to-Try) | Ideas when you're bored |
 | [Installation](Installation) | How to download and update it |
 | [MCPD](MCPD) | Wanted stars, arrests, prison, traffic stops, going on duty |
 | [Weapons](Weapons) | Every weapon and what each button does |
@@ -21,5 +25,18 @@ It is one addon. You don't need any of the parts separately.
 | [Creatures and More](Creatures-and-More) | Monsters, plants, Angel and Juniper |
 | [Settings and Commands](Settings) | Every switch, console command and chat word |
 | [Troubleshooting](Troubleshooting) | Lag, problems and reporting bugs |
+
+## Lists and numbers
+
+| Page | What's on it |
+|---|---|
+| [Spawn List](Spawn-List) | Everything you can spawn |
+| [Police Ranks](Police-Ranks) | Health, gear and names |
+| [Weapon Stats](Weapon-Stats) | Ammo and damage |
+| [Vehicle Stats](Vehicle-Stats) | How tough each vehicle is |
+| [Creature Stats](Creature-Stats) | How tough each creature is |
+| [Shop Price List](Shop-Price-List) | Every item and price |
+| [Settings Reference](Settings-Reference) | Every console variable |
+| [Glossary](Glossary) | What the words mean |
 
 The addon is open source under the MIT license.
