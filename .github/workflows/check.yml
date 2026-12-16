@@ -1,0 +1,37 @@
+name: Check
+
+on:
+  pull_request:
+  push:
+    branches: [main]
+
+permissions:
+  contents: read
+
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Addon checks
+        run: python3 .github/scripts/check.py
+
+      - name: Lua syntax
+        env:
+          GLUALINT_URL: https://github.com/FPtje/GLuaFixer/releases/download/1.30.0/glualint-1.30.0-x86_64-linux.zip
+          GLUALINT_SHA256: ddceb69c949a8a09d320b4f810e1baae1b46f0efa77aa31ca326a14dc4f6193a
+        run: |
+          curl -fsSL -o "$RUNNER_TEMP/glualint.zip" "$GLUALINT_URL"
+          echo "$GLUALINT_SHA256  $RUNNER_TEMP/glualint.zip" | sha256sum -c -
+          unzip -q "$RUNNER_TEMP/glualint.zip" -d "$RUNNER_TEMP/glualint"
+          chmod +x "$RUNNER_TEMP/glualint/glualint"
+          # Only real syntax errors fail the check. Style warnings are ignored.
+          "$RUNNER_TEMP/glualint/glualint" lua gamemodes > "$RUNNER_TEMP/lint.txt" 2>&1 || true
+          if grep -F '[Error]' "$RUNNER_TEMP/lint.txt"; then
+            exit 1
+          fi
+          echo "No syntax errors."
