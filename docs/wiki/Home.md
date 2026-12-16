@@ -33,6 +33,7 @@ It is one addon. You don't need any of the parts separately.
 |---|---|
 | [Spawn List](Spawn-List) | Everything you can spawn |
 | [Police Ranks](Police-Ranks) | Health, gear and names |
+| [Matchups](Matchups) | Which vehicle or creature is tougher |
 | [Weapon Stats](Weapon-Stats) | Ammo and damage |
 | [Vehicle Stats](Vehicle-Stats) | How tough each vehicle is |
 | [Creature Stats](Creature-Stats) | How tough each creature is |
