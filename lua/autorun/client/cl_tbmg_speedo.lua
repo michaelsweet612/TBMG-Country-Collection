@@ -90,7 +90,7 @@ local function Label(text, x, y, size, weight, col)
 end
 
 -- ---- what the needles show ----------------------------------------------------------------
-local GEARS = { 0, 120, 240, 370, 500, 640, 1200 }          -- speed (units a second) where each gear starts
+local GEARS = { 0, 140, 300, 500, 760, 1100, 1600, 2300 }   -- speed (units a second) where each gear starts
 
 local function GearAndRevs(speed, reversing)
     if reversing then return "R", 0.9 + math.Clamp(speed / 300, 0, 1) * 4 end

@@ -570,6 +570,27 @@ end
 
 TBMG_TRAFFIC.GetDyn = GetDyn          -- the road follower steers by the same numbers
 
+--- May this vehicle, driven by a player, do highway speed where it is? Looks a few times a second.
+function TBMG_TRAFFIC.PlayerHighway(veh)
+    local now = CurTime()
+    veh.TBMG_Highway = nil                       -- that mark is the AI's
+    if now >= (veh.TBMG_HighwayLook or 0) then
+        veh.TBMG_HighwayLook = now + 0.25
+        veh.PlayerOnHighway = TBMG_ROADS ~= nil and TBMG_ROADS.OnHighway ~= nil and TBMG_ROADS.OnHighway(veh:GetPos())
+    end
+    return veh.PlayerOnHighway == true
+end
+
+--- Steering at highway speed: the wheel's full travel is just what the tyres can take, so a tap of
+--- A or D does not fling you off the road, and the wide bends can still be driven flat out.
+function TBMG_TRAFFIC.HighwaySteering(ent, speed, latMul, lockMul)
+    local v = math.abs(speed)
+    if v <= 700 then return latMul, lockMul end
+    local dyn = GetDyn(ent)
+    local full = math.deg(math.atan(dyn.latA * 3.5 * dyn.L / (v * v))) / dyn.maxDeg
+    return 3.5, math.min(lockMul, full)
+end
+
 --- Turn rate (deg/s, + = left) of a real car: speed * tan(steer angle) / wheelbase, limited by tyre grip.
 --- Shared by the physics cars (AI & player) and the kinematic semis.
 function TBMG_TRAFFIC.GetYawRate(ent, fwdSpeed, steer, latMul, lockMul)
@@ -746,6 +767,9 @@ function TBMG_TRAFFIC.ApplyJeepSuspensionPhysics(ent, phys, dt, desiredSteer, de
     else
         accelRate = (math.abs(desiredSpeed) < absSpeed) and 500 or 490
     end
+    if isPlayerDriven and ent.PlayerOnHighway and not ent.PlayerHandbrake and not ent.PlayerCoasting then
+        accelRate = ent.PlayerBraking and 900 or 520 * Lerp(math.Clamp(absSpeed / 2200, 0, 1), 1.0, 0.65)
+    end
     -- on the highway (sv_tbmg_roads.lua) they need to get up to 200 km/h and back down again
     if ent.TBMG_Highway and not isPlayerDriven then
         accelRate = (math.abs(desiredSpeed) < absSpeed) and 900 or 750
@@ -789,7 +813,9 @@ function TBMG_TRAFFIC.ApplyJeepSuspensionPhysics(ent, phys, dt, desiredSteer, de
             -- handbrake turn: the tail lets go and the car rotates much more than the tyres could normally allow
             yawVel = TBMG_TRAFFIC.GetYawRate(ent, fwdSpeed, ent.SmoothSteer, 2.1, 1.0)
         else
-            yawVel = TBMG_TRAFFIC.GetYawRate(ent, fwdSpeed, ent.SmoothSteer, 1.6, lockMul)
+            local latMul = 1.6
+            if ent.PlayerOnHighway then latMul, lockMul = TBMG_TRAFFIC.HighwaySteering(ent, fwdSpeed, latMul, lockMul) end
+            yawVel = TBMG_TRAFFIC.GetYawRate(ent, fwdSpeed, ent.SmoothSteer, latMul, lockMul)
         end
     else
         yawVel = TBMG_TRAFFIC.GetYawRate(ent, fwdSpeed, ent.SmoothSteer, 1, 1)
@@ -1292,6 +1318,11 @@ function TBMG_TRAFFIC.DriveStolenJeep(veh, phys, dt, maxFwdSpd)
     local topSpd    = (maxFwdSpd or 680) * (boosting and 1.22 or 1.0)
     veh.PlayerTopSpeed = maxFwdSpd or 680
     local revSpd    = (DYN_BY_CLASS[veh:GetClass()] or DYN_DEFAULT).rev or 250
+
+    if TBMG_TRAFFIC.PlayerHighway(veh) and TBMG_ROADS then          -- 200 km/h on the highway
+        topSpd = TBMG_ROADS.HighwaySpeed
+        veh.PlayerTopSpeed = topSpd
+    end
 
     local isBraking  = handbrake
     local isReversing = false

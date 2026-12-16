@@ -641,7 +641,7 @@ function ENT:Think()
         if ply:KeyDown(IN_MOVERIGHT) then targetSteer = targetSteer - 1 end
         local handbrake = ply:KeyDown(IN_JUMP)
         isReversing = (throttle < 0)
-        targetSpeed = handbrake and 0 or ((throttle > 0) and 720 or ((throttle < 0) and -210 or 0))
+        targetSpeed = handbrake and 0 or ((throttle > 0) and (TBMG_TRAFFIC and TBMG_TRAFFIC.PlayerHighway(self) and TBMG_ROADS.HighwaySpeed or 720) or ((throttle < 0) and -210 or 0))
     elseif self.DriverDead or self.IsDestroyed or self.DriverHijacked or (TBMG_IsAIDisabled and TBMG_IsAIDisabled()) then
         -- Dead driver / destroyed / parked empty semi: coast realistically to a full halt!
         coastingDead = (self.DriverDead or self.IsDestroyed) and math.abs(self.CurSpeed or 0) > 6
@@ -712,7 +712,7 @@ function ENT:Think()
 
     -- Realistic diesel acceleration (slower rolling coast when driver just died!)
     local accel = coastingDead and 185 or ((math.abs(targetSpeed) > math.abs(self.CurSpeed)) and 320 or 440)
-    if self.TBMG_Highway and not coastingDead then accel = (math.abs(targetSpeed) > math.abs(self.CurSpeed)) and 750 or 900 end
+    if (self.TBMG_Highway or (playerDriven and self.PlayerOnHighway)) and not coastingDead then accel = (math.abs(targetSpeed) > math.abs(self.CurSpeed)) and 750 or 900 end
     local spdDelta = math.Clamp(targetSpeed - self.CurSpeed, -accel * dt, accel * dt)
     self.CurSpeed = self.CurSpeed + spdDelta
     self:SetCabSpeed(self.CurSpeed)
@@ -723,7 +723,9 @@ function ENT:Think()
     if TBMG_TRAFFIC and TBMG_TRAFFIC.GetYawRate then
         -- real turning geometry: no spinning on the spot, wide at low speed, grip-limited at high speed
         local lockMul = playerDriven and Lerp(math.Clamp((math.abs(self.CurSpeed) - 120) / 420, 0, 1), 1.0, 0.5) or 1
-        self.CurYaw = (self.CurYaw + TBMG_TRAFFIC.GetYawRate(self, self.CurSpeed, self.SmoothSteer, 1, lockMul) * dt) % 360
+        local latMul = 1
+        if playerDriven and self.PlayerOnHighway then latMul, lockMul = TBMG_TRAFFIC.HighwaySteering(self, self.CurSpeed, latMul, lockMul) end
+        self.CurYaw = (self.CurYaw + TBMG_TRAFFIC.GetYawRate(self, self.CurSpeed, self.SmoothSteer, latMul, lockMul) * dt) % 360
     else
         self.CurYaw = (self.CurYaw + self.SmoothSteer * MAX_YAW_RATE * speedRatio * dirSign * dt) % 360
     end

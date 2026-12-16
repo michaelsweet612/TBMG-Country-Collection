@@ -296,6 +296,12 @@ local function Nearest(pos, radius)
     return best, bestD
 end
 
+--- is this spot on a highway? (for somebody driving: they may do 200 km/h there)
+function R.OnHighway(pos)
+    local n = Nearest(pos, 420)
+    return n ~= nil and n.hw == true and abs(n.pos.z - pos.z) < 150
+end
+
 --- which way to go at each junction to get from node `start` to the road nearest `goal`
 function R.Route(start, goal)
     local target = Nearest(goal, 1500)
