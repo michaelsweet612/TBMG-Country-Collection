@@ -2,6 +2,7 @@
 
 - [Home](Home)
 - [FAQ](FAQ)
+- [Player Questions](Player-Questions)
 - [Getting Started](Getting-Started)
 - [Playing as a Cop](Playing-as-a-Cop)
 - [Playing as a Criminal](Playing-as-a-Criminal)

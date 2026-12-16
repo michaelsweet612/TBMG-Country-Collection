@@ -8,6 +8,7 @@ It is one addon. You don't need any of the parts separately.
 
 | Page | What's on it |
 |---|---|
+| [Player Questions](Player-Questions) | 79 pages, one for each "how do I" question |
 | [FAQ](FAQ) | Questions and answers, and why things are the way they are |
 | [Getting Started](Getting-Started) | Your first ten minutes |
 | [Playing as a Cop](Playing-as-a-Cop) | A guide to the police side |

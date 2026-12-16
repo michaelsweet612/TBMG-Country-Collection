@@ -1,5 +1,7 @@
 # Frequently Asked Questions
 
+Looking for how to do something? See [Player Questions](Player-Questions).
+
 Questions people ask about the mod, and why things work the way they do.
 
 | Page | Questions about |
