@@ -1,0 +1,55 @@
+# Changelog
+
+What changed in each release.
+
+## v1.1.1
+
+- The Dodge Charger is now the Duke Stallion, including the pink police one.
+- The release zip has only the game files, so it is ready for GM Publisher.
+
+## v1.1.0
+
+The big one since 1.0.0: our own city, roads the cars can actually follow, and lighter vehicles.
+
+### The new maps
+- `tbmg_city` and `tbmg_city_night`, in their own TbMg Country Maps section.
+- A big city with a highway round it, a canyon with green wastewater, speed limit signs and a skyline far off.
+- Walk into the police station, hospital, bank, market, hot dog shop and hotel. The hotel has rooms upstairs, and one of them is trashed.
+
+### Driving
+- Cars find the roads by themselves, stay on the right and turn at random.
+- 200 km/h on the highway, for traffic and for you. Semi drivers turn aggressive while they are on it.
+- Traffic lights that change when cars queue up the other way.
+- MCPD pull over drivers who speed, run a red light or cut in. They leave you alone unless you brake check them.
+- Vehicles are much lighter now: one piece, black windows, third person only.
+- Headlights come on when it gets dark, and there is a new speedometer. Press C for the controls.
+
+### Also new
+- The $50 Grenade and the Fireworks Launcher.
+- Armor vests with a second armor bar.
+- Blue MCPD uniforms with badges and rank stripes, and real looking handcuffs.
+- Beanbag shotgun and taser aim down their sights, and the SWAT rifle reloads faster.
+- Bug an officer too much and they stop warning you.
+- Kill icons in red, street lights you can place, and civilian vehicles in their own spawn menu section.
+
+The new maps are large, so turn traffic down if your game slows. Not everything has been tried in a real game yet. If something breaks, open an issue.
+
+
+## v1.0.0
+
+First proper release of TbMg's Country Collection.
+
+Everything the addon does is in here: the MCPD police (wanted stars, SWAT, riot control, tasers and beanbags), traffic and vehicles, civilians and gangs, emergency services, and the creatures, including Angel and Juniper the dragon.
+
+### New in this one
+- Juniper the dragon has a new model, a real dragon mouth, and a proper lick. She swallows you back down if you can't get out of her throat.
+- The inside of her stomach looks a lot more like the real thing now.
+- The tour through her insides is one very long winding intestine from the mouth to the way out. No dead ends.
+- SWAT taser you and move in to cuff you instead of showing a surrender pop up.
+- Riot control line, with cars and civilians keeping clear of it.
+- The taser aims with right click and has a proper sight. The SWAT rifle lands where the crosshair is.
+- New Background systems switches in the C menu so you can turn off whatever the mod does on its own.
+- Less lag from SWAT and riot officers when they spawn.
+
+Not everything has been tested on a multiplayer server yet. If something breaks, open an issue.
+
