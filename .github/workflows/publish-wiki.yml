@@ -6,6 +6,7 @@ on:
   push:
     branches: [main]
     paths: ["docs/wiki/**"]
+  workflow_dispatch:       # run it by hand if a publish failed
 
 permissions:
   contents: read
@@ -30,7 +31,13 @@ jobs:
           BEFORE: ${{ github.event.before }}
         run: |
           git clone -q "https://x-access-token:$GH_TOKEN@github.com/$GITHUB_REPOSITORY.wiki.git" "$RUNNER_TEMP/wiki"
-          git diff --name-only --diff-filter=AM "$BEFORE" "$GITHUB_SHA" -- docs/wiki | while read -r page; do
+          # start from the last commit that reached the wiki, so nothing is missed when
+          # several pull requests are merged close together
+          base=$(git -C "$RUNNER_TEMP/wiki" log -1 --grep='^Update pages from ' --format=%s | awk '{print $NF}')
+          if [ -z "$base" ] || ! git cat-file -e "$base^{commit}" 2>/dev/null; then
+            base="$BEFORE"
+          fi
+          git diff --name-only --diff-filter=AM "$base" "$GITHUB_SHA" -- docs/wiki | while read -r page; do
             cp "$page" "$RUNNER_TEMP/wiki/"
           done
           cd "$RUNNER_TEMP/wiki"
