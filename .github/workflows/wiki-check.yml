@@ -1,0 +1,51 @@
+name: Wiki check
+
+# Looks for broken links, empty pages, long dashes, too many pages and prices or
+# settings that no longer match the code. It never changes anything.
+on:
+  pull_request:
+    paths: ["docs/wiki/**", ".github/scripts/wiki_check.py"]
+  schedule:
+    - cron: "0 13 * * 5"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  pages:
+    if: github.event_name == 'pull_request'
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - run: python3 .github/scripts/wiki_check.py
+
+  live:
+    if: github.event_name != 'pull_request'
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      contents: read
+      issues: write          # to report problems on the live wiki
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Check the live wiki
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          git clone -q --depth 1 "https://github.com/$GITHUB_REPOSITORY.wiki.git" "$RUNNER_TEMP/wiki"
+          if python3 .github/scripts/wiki_check.py "$RUNNER_TEMP/wiki" > "$RUNNER_TEMP/found.txt"; then
+            cat "$RUNNER_TEMP/found.txt"
+            exit 0
+          fi
+          cat "$RUNNER_TEMP/found.txt"
+          gh label create wiki-check --force --color 0e8a16 --description "Opened by the wiki check"
+          if [ "$(gh issue list --label wiki-check --state open --json number --jq length)" = "0" ]; then
+            { echo "The weekly check found problems on the wiki. Nothing was changed."; echo; echo '```'; head -50 "$RUNNER_TEMP/found.txt"; tail -1 "$RUNNER_TEMP/found.txt"; echo '```'; } > "$RUNNER_TEMP/body.md"
+            gh issue create --title "Wiki check found problems" --label wiki-check --body-file "$RUNNER_TEMP/body.md"
+          fi
