@@ -1,0 +1,5 @@
+"LightmappedGeneric"
+{
+	"$basetexture" "tbmg/map/sign_hospital"
+	"$surfaceprop" "concrete"
+}

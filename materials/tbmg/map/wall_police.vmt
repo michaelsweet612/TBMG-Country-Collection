@@ -1,0 +1,5 @@
+"LightmappedGeneric"
+{
+	"$basetexture" "tbmg/map/wall_police"
+	"$surfaceprop" "concrete"
+}

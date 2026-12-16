@@ -1,0 +1,6 @@
+"LightmappedGeneric"
+{
+	"$basetexture" "tbmg/map/sign_hotel_lit"
+	"$surfaceprop" "concrete"
+	"$selfillum" "1"
+}
