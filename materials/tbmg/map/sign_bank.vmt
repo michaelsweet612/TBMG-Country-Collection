@@ -1,5 +1,5 @@
 "LightmappedGeneric"
 {
 	"$basetexture" "tbmg/map/sign_bank"
-	"$surfaceprop" "concrete"
+	"$surfaceprop" "metal"
 }

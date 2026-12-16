@@ -1,6 +1,0 @@
-"LightmappedGeneric"
-{
-	"$basetexture" "tbmg/map/wall_police_lit"
-	"$surfaceprop" "concrete"
-	"$selfillum" "1"
-}

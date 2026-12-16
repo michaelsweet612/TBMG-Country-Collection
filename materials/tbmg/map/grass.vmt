@@ -1,5 +1,5 @@
 "LightmappedGeneric"
 {
-	"$basetexture" "tbmg/map/grass"
-	"$surfaceprop" "grass"
+	"$basetexture" "nature/grassfloor002a"
+	"$surfaceprop" "concrete"
 }
