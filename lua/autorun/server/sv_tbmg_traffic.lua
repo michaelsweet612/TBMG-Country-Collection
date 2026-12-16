@@ -557,7 +557,8 @@ local DYN_BY_CLASS = {
 }
 local DYN_DEFAULT = { L = 132, maxDeg = 40, latA = 300, accel = 520, brake = 800, rev = 250, grip = 8.0 }
 
-local function GetDyn(ent)
+local GetDyn
+function GetDyn(ent)
     local d = ent.TBMG_Dyn or DYN_BY_CLASS[ent:GetClass()] or DYN_DEFAULT
     -- low-slung supercar variants of the cruiser grip and pull harder
     local vs = ent.VariantStats
@@ -566,6 +567,8 @@ local function GetDyn(ent)
     end
     return d
 end
+
+TBMG_TRAFFIC.GetDyn = GetDyn          -- the road follower steers by the same numbers
 
 --- Turn rate (deg/s, + = left) of a real car: speed * tan(steer angle) / wheelbase, limited by tyre grip.
 --- Shared by the physics cars (AI & player) and the kinematic semis.
@@ -909,6 +912,24 @@ function TBMG_TRAFFIC.FindTrafficSpawnTransform(preferRoad)
     local anchorPly = players[math.random(1, #players)]
     if not IsValid(anchorPly) then return nil, 0 end
     local anchor = anchorPly:GetPos()
+
+    -- With recorded road paths, traffic only appears on them, facing the way the road goes
+    if TBMG_ROADS and TBMG_ROADS.HasRoads() then
+        for _ = 1, 16 do
+            local spot, yaw = TBMG_ROADS.RandomSpot(anchor, 700, 3200)
+            if not spot then break end
+            local free = not util.TraceHull({ start = spot + Vector(0, 0, 30), endpos = spot + Vector(0, 0, 80),
+                mins = Vector(-60, -60, 0), maxs = Vector(60, 60, 16), mask = MASK_SOLID }).Hit
+            for _, p in ipairs(players) do
+                if IsValid(p) and p:GetPos():DistToSqr(spot) < (620 * 620) then free = false end
+            end
+            for veh in pairs(TrafficVehicles) do
+                if IsValid(veh) and veh:GetPos():DistToSqr(spot) < (460 * 460) then free = false end
+            end
+            if free then return spot + Vector(0, 0, 24), yaw end
+        end
+        return nil, 0
+    end
 
     local hasRoads = TBMG_TRAFFIC.EnsureMapRoadAnalysis(false)
     local bestPos, bestYaw = nil, 0

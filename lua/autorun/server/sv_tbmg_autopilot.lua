@@ -497,6 +497,8 @@ local function SweepBumperClearance(pos, dir, wantBumperDist, prof, filterTbl, m
 end
 
 --- Rejects narrow human doorways / hallways when outdoors (allows wide bridges & tunnels!).
+TBMG_AUTOPILOT.Sweep = SweepBumperClearance          -- the road follower (sv_tbmg_roads.lua) uses it too
+
 local function IsNarrowIndoorOpening(worldPos, dir, prof, filterTbl, vehIsOutdoors)
     if not vehIsOutdoors then return false end
     local upTr = util.TraceLine({
@@ -776,6 +778,18 @@ function TBMG_AUTOPILOT.ComputeDriveCommand(ent, pos, nose, carRight, curFwdSpee
     local redLightStop = ent.AP_StopAtRed == true
     local redDist      = ent.AP_RedDist
 
+    -- 4b. Road paths somebody recorded: follow those exactly. The guessing planner below is only for
+    --     where there is no road, for getting round a blockage and for the last stretch to a target.
+    if TBMG_ROADS and TBMG_ROADS.Drive then
+        local cmd = TBMG_ROADS.Drive(ent, pos, nose, absSpd, prof, opts, baseMaxSpd, filterTbl, redLightStop, redDist)
+        if cmd then
+            ent.AP_CachedPlan, ent.AP_Avoid, ent.AP_StandObj = nil, nil, nil
+            ent.AP_LastProgressPos, ent.AP_LastProgressTime = pos, now
+            ent.UpcomingTurnDir = 0
+            return cmd
+        end
+    end
+
     -- 5. Full 11-Arc Multi-Sector Path Planning (~10 Hz per vehicle, smooth cached output!)
     if now >= (ent.AP_NextPlanTime or 0) or not ent.AP_CachedPlan then
         ent.AP_NextPlanTime = now + 0.10
@@ -808,6 +822,13 @@ function TBMG_AUTOPILOT.ComputeDriveCommand(ent, pos, nose, carRight, curFwdSpee
             if gd:LengthSqr() > 64 then
                 gd:Normalize()
                 goalDir = isFleeing and -gd or gd
+            end
+        elseif ent.RP_Seek then                          -- off a recorded road: make for the nearest one
+            local gd = ent.RP_Seek - pos
+            gd.z = 0
+            if gd:LengthSqr() > 16 then
+                gd:Normalize()
+                goalDir = gd
             end
         elseif (not hasRealRoads) and TBMG_TRAFFIC and TBMG_TRAFFIC.VirtualLoop and #TBMG_TRAFFIC.VirtualLoop >= 3 then
             local loop = TBMG_TRAFFIC.VirtualLoop

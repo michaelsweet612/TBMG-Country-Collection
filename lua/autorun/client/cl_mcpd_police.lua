@@ -464,6 +464,21 @@ local function PopulateTBMGSettings(parentScroll)
     local btnStop = trafficForm:Button("Stop & Clear Global Traffic")
     btnStop.DoClick = function() RunConsoleCommand("tbmg_traffic_clear") end
 
+    -- Section 4A: Road paths (autorun/server/sv_tbmg_roads.lua)
+    local roadForm = vgui.Create("DForm", parentScroll)
+    roadForm:Dock(TOP)
+    roadForm:DockMargin(4, 4, 4, 8)
+    roadForm:SetName("Roads (cars find them and keep right)")
+    roadForm:ControlHelp("Cars find the roads of the map by themselves and stay on the right. If a road is missed, press Record, drive it in your lane and type !road in chat to stop.")
+    OwnerCheckBox(roadForm, "Find The Map's Roads Automatically", "tbmg_roads_auto")
+    roadForm:Button("Show / Hide Road Lines (!road show)").DoClick = function() RunConsoleCommand("tbmg_road", "show") end
+    roadForm:Button("Record A Missing Road / Stop (!road)").DoClick = function() RunConsoleCommand("tbmg_road", "record") end
+    roadForm:Button("Undo Last Recorded Road (!road undo)").DoClick = function() RunConsoleCommand("tbmg_road", "undo") end
+    roadForm:Button("Delete My Recorded Roads On This Map").DoClick = function()
+        Derma_Query("Delete the roads you recorded on this map?", "Roads",
+            "Delete", function() RunConsoleCommand("tbmg_road", "clear", "yes") end, "Keep", function() end)
+    end
+
     -- Section 4B: Emergency Services (EMS Ambulance & Fire Department)
     local emergencyForm = vgui.Create("DForm", parentScroll)
     emergencyForm:Dock(TOP)
