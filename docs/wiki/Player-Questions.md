@@ -12,6 +12,9 @@ Pick your question.
 - [Can I play this on a server?](Can-I-play-this-on-a-server)
 - [Do I need Half-Life 2?](Do-I-need-Half-Life-2)
 - [What should I try first?](What-should-I-try-first)
+- [Is the mod free?](Is-the-mod-free)
+- [Does it change the normal Half-Life 2 characters?](Does-it-change-the-normal-Half-Life-2-characters)
+- [Who can change the settings?](Who-can-change-the-settings)
 
 ## Police and crime
 
@@ -34,6 +37,14 @@ Pick your question.
 - [How do I turn off manhacks?](How-do-I-turn-off-manhacks)
 - [How do I change the police radio?](How-do-I-change-the-police-radio)
 - [Why is dispatch yelling at me?](Why-is-dispatch-yelling-at-me)
+- [How many wanted stars are there?](How-many-wanted-stars-are-there)
+- [How long does it take to lose my wanted stars?](How-long-does-it-take-to-lose-my-wanted-stars)
+- [When does the military come?](When-does-the-military-come)
+- [What is the fine for pointing a gun at an officer?](What-is-the-fine-for-pointing-a-gun-at-an-officer)
+- [Why did an officer hit me with a baton?](Why-did-an-officer-hit-me-with-a-baton)
+- [Will I get a ticket for speeding?](Will-I-get-a-ticket-for-speeding)
+- [Can I get past the riot line?](Can-I-get-past-the-riot-line)
+- [How do officers get their names?](How-do-officers-get-their-names)
 
 ## Weapons and armor
 
@@ -47,6 +58,11 @@ Pick your question.
 - [How do I put on armor?](How-do-I-put-on-armor)
 - [What is the best armor?](What-is-the-best-armor)
 - [How do I heal?](How-do-I-heal)
+- [How do I use the Fireworks Launcher?](How-do-I-use-the-Fireworks-Launcher)
+- [How do I give head rubs?](How-do-I-give-head-rubs)
+- [How do I turn the police radio on and off?](How-do-I-turn-the-police-radio-on-and-off)
+- [What does SUIT 2 mean?](What-does-SUIT-2-mean)
+- [How much health do police have?](How-much-health-do-police-have)
 
 ## Money and shops
 
@@ -57,6 +73,7 @@ Pick your question.
 - [How do I buy a hot dog?](How-do-I-buy-a-hot-dog)
 - [How do I make shops free?](How-do-I-make-shops-free)
 - [Why did I lose money?](Why-did-I-lose-money)
+- [What is TBMG Coin?](What-is-TBMG-Coin)
 
 ## Driving and traffic
 
@@ -72,6 +89,12 @@ Pick your question.
 - [Why are the cars not moving?](Why-are-the-cars-not-moving)
 - [How do I teach cars a new road?](How-do-I-teach-cars-a-new-road)
 - [How do I turn off traffic lights?](How-do-I-turn-off-traffic-lights)
+- [Which vehicles can I drive?](Which-vehicles-can-I-drive)
+- [How fast can I go on the highway?](How-fast-can-I-go-on-the-highway)
+- [Do the vehicles need gas?](Do-the-vehicles-need-gas)
+- [Why don't the wheels spin?](Why-dont-the-wheels-spin)
+- [Can my car blow up?](Can-my-car-blow-up)
+- [Do the headlights turn on by themselves?](Do-the-headlights-turn-on-by-themselves)
 
 ## People and services
 
@@ -83,6 +106,12 @@ Pick your question.
 - [How do I stop gang shootouts?](How-do-I-stop-gang-shootouts)
 - [How do I stop civilians from reporting me?](How-do-I-stop-civilians-from-reporting-me)
 - [How do I stop civilians from carrying guns around?](How-do-I-stop-civilians-from-carrying-guns-around)
+- [What do the gang colors mean?](What-do-the-gang-colors-mean)
+- [Can I trust the civilians?](Can-I-trust-the-civilians)
+- [Is it legal for civilians to carry guns?](Is-it-legal-for-civilians-to-carry-guns)
+- [Who is Father Brother?](Who-is-Father-Brother)
+- [Why did Father Brother turn on me?](Why-did-Father-Brother-turn-on-me)
+- [What weapons does Father Brother carry?](What-weapons-does-Father-Brother-carry)
 
 ## Creatures
 
@@ -95,6 +124,21 @@ Pick your question.
 - [How do I see inside Juniper?](How-do-I-see-inside-Juniper)
 - [How do I turn off the Black Figure?](How-do-I-turn-off-the-Black-Figure)
 - [How do I get Father Brother to follow me?](How-do-I-get-Father-Brother-to-follow-me)
+- [Who is Juniper?](Who-is-Juniper)
+- [Why is Juniper angry at me?](Why-is-Juniper-angry-at-me)
+- [Can Angel fetch things?](Can-Angel-fetch-things)
+- [Can Angel be a police dog?](Can-Angel-be-a-police-dog)
+- [How do I get missions?](How-do-I-get-missions)
+- [Which creature is the boss?](Which-creature-is-the-boss)
+
+## Maps
+
+- [Which map should I play on?](Which-map-should-I-play-on)
+- [Is there a night map?](Is-there-a-night-map)
+- [Which buildings can I go inside?](Which-buildings-can-I-go-inside)
+- [How do I open doors?](How-do-I-open-doors)
+- [Is the green water in the canyon dangerous?](Is-the-green-water-in-the-canyon-dangerous)
+- [Can I edit the map?](Can-I-edit-the-map)
 
 ## Problems
 
