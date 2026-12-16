@@ -3,10 +3,12 @@
     ---------------------------------------------------------------------------
     Every vehicle is a real compiled model (models/tbmg/vehicles/, built by
     tools/vehicles/build.py). That model is the entity's own model, so it is
-    also what you collide with. This file adds what moves: spinning and
-    steering wheels, the seated driver, the steering wheel, light bar flashes,
-    opening ambulance doors, and the head / tail / signal / siren glows.
-    The driving camera and speed HUD are at the bottom.
+    also what you collide with. It is ONE piece: wheels built in, black
+    windows, no interior and no driver, so lots of vehicles stay smooth.
+    This file adds the light bar flashes, the opening ambulance doors and the
+    head / tail / signal / siren lights. Headlights come on by themselves when
+    it is dark. The driving camera (third person only) is at the bottom; the
+    speedometer is in cl_tbmg_speedo.lua.
 
     Vehicle space (cars and vans): +Y = nose, +X = right, +Z = up.
     Semi tractor and trailer: +X = nose, +Y = left.
@@ -57,9 +59,7 @@ end
 local GlowMat = Material("sprites/light_glow02_add")
 local WHITE   = Color(255, 255, 255)
 
-surface.CreateFont("TBMG_MCPD_Rear", { font = "Arial Black", size = 36, weight = 900, antialias = true })
-
--- Clientside models shared by every vehicle (wheels, steering wheel, doors)
+-- Clientside models shared by every vehicle (ambulance doors, stretcher, spawn icons)
 local pool = {}
 local function Pooled(path)
     local m = pool[path]
@@ -71,47 +71,15 @@ local function Pooled(path)
     return m
 end
 
-local function DrawProp(m, pos, ang, scale)
-    if scale then
-        local mx = Matrix()
-        mx:Scale(scale)
-        m:EnableMatrix("RenderMultiply", mx)
-    end
+local function DrawProp(m, pos, ang)
     m:SetPos(pos)
     m:SetAngles(ang)
     m:SetupBones()
     m:DrawModel()
 end
 
-local function EnsureDriver(ent, mdlPath)
-    if IsValid(ent.DriverMdl) then
-        if ent.DriverWant == mdlPath then return ent.DriverMdl end
-        ent.DriverMdl:Remove()                  -- someone else is at the wheel now
-    end
-    ent.DriverWant = mdlPath
-    -- Models without a driving animation would T-pose, so fall back to the police player model
-    local function TrySeat(path)
-        local m = ClientsideModel(path, RENDERGROUP_OPAQUE)
-        if not IsValid(m) then return nil end
-        for _, name in ipairs({ "drive_jeep", "drive_airboat", "sit_rollercoaster", "sit" }) do
-            local seq = m:LookupSequence(name)
-            if seq and seq >= 0 then
-                m:ResetSequence(seq)
-                m:SetCycle(0.5)
-                m:SetNoDraw(true)
-                return m
-            end
-        end
-        m:Remove()
-        return nil
-    end
-    ent.DriverMdl = TrySeat(mdlPath or "models/player/police.mdl") or TrySeat("models/player/police.mdl")
-    return ent.DriverMdl
-end
-
 --[[
-    opts: col (paint, only used when the body is not the entity itself), skin, driverModel,
-          hasDriver, sirenOn, steer (degrees), speed (signed, forward), bull (ram bar)
+    opts: col (paint, only used when the body is not the entity itself), skin, bar, sirenOn, bull (ram bar)
 --]]
 function VB.Draw(ent, variant, opts)
     local info = TBMG_VehInfo(variant)
@@ -129,54 +97,9 @@ function VB.Draw(ent, variant, opts)
         body:SetAngles(ent:GetAngles())
     end
 
-    local now = CurTime()
-    local dt  = FrameTime()
-    local speed = opts.speed
-    if not speed then speed = ent:GetVelocity():Dot(-ent:GetRight()) end
-    local steer = opts.steer or (ent:GetNWFloat("TBMG_Steer", 0) * 30)
-    if ent.TBMG_LastDraw ~= now then          -- Draw can run more than once per frame
-        ent.TBMG_LastDraw = now
-        ent.TBMG_SteerDeg = Lerp(math.min(1, dt * 10), ent.TBMG_SteerDeg or steer, steer)
-        ent.TBMG_Dist     = (ent.TBMG_Dist or 0) + speed * dt
-    end
-    local steerDeg = ent.TBMG_SteerDeg or steer
-    local baseYaw  = info.xnose and -90 or 0
-
     -- a blown-up wreck is burnt black, wheels and doors and all
     local burnt = own and ent:GetNWInt("TBMG_DamageStage", 0) >= 3
     if burnt then render.SetColorModulation(0.2, 0.18, 0.17) end
-
-    -- a long way off, the body with its built-in wheels is all anyone can make out
-    local far = own and ent:GetPos():DistToSqr(EyePos()) > 2800 * 2800
-
-    -- Driver and steering wheel go first so the window glass tints them
-    if not far and opts.hasDriver and not ent:GetNWBool("TBMG_PlayerDriven", false) then
-        local drv = EnsureDriver(ent, opts.driverModel)
-        if IsValid(drv) then
-            if ent.TBMG_Dress and not drv.TBMG_Dressed then
-                drv.TBMG_Dressed = true
-                ent.TBMG_Dress(drv)
-            end
-            if ent.TBMG_Uniform and drv.TBMG_Uniform ~= ent.TBMG_Uniform then
-                drv.TBMG_Uniform = ent.TBMG_Uniform
-                TBMG_GUARD.Dress(drv, ent.TBMG_Uniform)
-            end
-            drv:SetPoseParameter("vehicle_steer", -steerDeg / 30)
-            drv:FrameAdvance(dt)
-            drv:SetPos(ent:LocalToWorld(info.seat))
-            drv:SetAngles(ent:LocalToWorldAngles(Angle(0, info.xnose and 0 or 90, 0)))
-            drv:SetupBones()
-            drv:DrawModel()
-        end
-    end
-    if info.steer and not far then
-        local sw = Pooled(TBMG_VEHMODEL_STEER)
-        if sw then
-            local ang = ent:LocalToWorldAngles(Angle(0, baseYaw, -22))
-            ang:RotateAroundAxis(-ang:Right(), -steerDeg * 2.4)
-            DrawProp(sw, ent:LocalToWorld(info.steer), ang)
-        end
-    end
 
     local skin = opts.skin
     if not skin and not own then skin = TBMG_VehSkin(info, opts.col) end
@@ -185,7 +108,7 @@ function VB.Draw(ent, variant, opts)
     if info.hasBar then
         local group = body:FindBodygroupByName("lightbar")
         local state = opts.bar or 0
-        if opts.sirenOn then state = (math.floor(now * 8.5) % 2 == 0) and 2 or 1 end
+        if opts.sirenOn then state = (math.floor(CurTime() * 8.5) % 2 == 0) and 2 or 1 end
         if group >= 0 then body:SetBodygroup(group, state) end
     end
     if info.hasBull then
@@ -193,37 +116,34 @@ function VB.Draw(ent, variant, opts)
         if group >= 0 then body:SetBodygroup(group, opts.bull and 1 or 0) end
     end
 
-    -- The model has parked wheels built in (seen in shadows); hide them and draw turning ones
-    local wheelGroup = not far and info.wheels and body:FindBodygroupByName("wheels") or -1
-    if wheelGroup >= 0 then body:SetBodygroup(wheelGroup, 1) end
-    if not own then body:SetupBones() end
-    body:DrawModel()
-    if wheelGroup >= 0 then body:SetBodygroup(wheelGroup, 0) end
-
-    for _, wh in ipairs(not far and info.wheels or {}) do
-        local m = Pooled(TBMG_VEHMODEL_WHEELS[wh.style])
-        if m then
-            local spin = math.deg((ent.TBMG_Dist or 0) / wh.r) % 360
-            local yaw  = baseYaw + (wh.left and 180 or 0) + (wh.front and steerDeg or 0)
-            DrawProp(m, ent:LocalToWorld(wh.pos), ent:LocalToWorldAngles(Angle(0, yaw, wh.left and spin or -spin)),
-                Vector(wh.w / 5, wh.r / 16, wh.r / 16))
-        end
+    -- the ambulance's shut doors are part of the body; the swinging ones only exist while they are open
+    local frac = 0
+    if info.doors then
+        local target = ent:GetNWBool("TBMG_RearDoors", false) and 1 or 0
+        ent.TBMG_DoorFrac = math.Approach(ent.TBMG_DoorFrac or target, target, FrameTime() * 1.6)
+        frac = ent.TBMG_DoorFrac
+        local group = body:FindBodygroupByName("doors")
+        if group >= 0 then body:SetBodygroup(group, frac > 0 and 1 or 0) end
     end
 
-    if info.doors then
+    if not own then body:SetupBones() end
+    body:DrawModel()
+
+    if frac > 0 then
+        -- the inside only exists while the doors are open
+        local inside = Pooled("models/tbmg/vehicles/amb_inside.mdl")
+        if inside then DrawProp(inside, ent:GetPos(), ent:GetAngles()) end
+
         -- the empty stretcher rides in the back until the paramedics take it out
-        if (ent.TBMG_DoorFrac or 0) > 0 and not ent:GetNWBool("TBMG_StretcherOut", false) then
+        if not ent:GetNWBool("TBMG_StretcherOut", false) then
             local m = Pooled("models/tbmg/vehicles/stretcher_low.mdl")
             if m then DrawProp(m, ent:LocalToWorld(Vector(-11, -68, 39)), ent:GetAngles()) end
         end
-
-        local target = ent:GetNWBool("TBMG_RearDoors", false) and 1 or 0
-        ent.TBMG_DoorFrac = math.Approach(ent.TBMG_DoorFrac or target, target, dt * 1.6)
-        local frac = math.EaseInOut(ent.TBMG_DoorFrac, 0.3, 0.3)
+        local swing = math.EaseInOut(frac, 0.3, 0.3)
         for _, door in ipairs(info.doors) do
             local m = Pooled(door.model)
             if m then
-                DrawProp(m, ent:LocalToWorld(door.hinge), ent:LocalToWorldAngles(Angle(0, door.swing * frac, 0)))
+                DrawProp(m, ent:LocalToWorld(door.hinge), ent:LocalToWorldAngles(Angle(0, door.swing * swing, 0)))
             end
         end
     end
@@ -236,8 +156,31 @@ function VB.DrawFilledJeep(ent, variant, bodyCol, driverModel, hasDriver, sirenO
     VB.Draw(ent, variant, { col = bodyCol or WHITE, driverModel = driverModel, hasDriver = hasDriver, sirenOn = sirenOn })
 end
 
-function VB.Cleanup(ent)
-    if IsValid(ent.DriverMdl) then ent.DriverMdl:Remove() end
+function VB.Cleanup() end          -- nothing per vehicle to throw away any more
+
+-- ---- headlights come on by themselves when it is dark
+local DarkBelow = CreateClientConVar("tbmg_headlight_dark", "0.06", true, false,
+    "TBMG vehicles switch their headlights on when the light around them is under this (0 = never)")
+
+local function Brightness(c) return c.x * 0.2126 + c.y * 0.7152 + c.z * 0.0722 end
+
+function VB.IsDark(ent)
+    if not isentity(ent) then return false end          -- spawn icon stand-ins keep them off
+    local now = CurTime()
+    if now >= (ent.TBMG_DarkNext or 0) then
+        ent.TBMG_DarkNext = now + 0.5 + math.Rand(0, 0.25)
+        local at = ent:GetPos()
+        local light = math.max(Brightness(render.GetLightColor(at + Vector(0, 0, 90))),
+                               Brightness(render.GetLightColor(at + Vector(0, 0, 170))))
+        -- a bit of slack so they do not flicker at dusk or under street lamps
+        ent.TBMG_Dark = light < DarkBelow:GetFloat() * (ent.TBMG_Dark and 1.5 or 1)
+    end
+    return ent.TBMG_Dark == true
+end
+
+--- Lighting up the road is expensive, so only do it in the dark and close to you
+function VB.NightNear(ent)
+    return VB.IsDark(ent) and ent:GetPos():DistToSqr(EyePos()) < 1400 * 1400
 end
 
 function VB.DrawLights(ent, hasDriver, sirenOn, variant)
@@ -256,8 +199,13 @@ function VB.DrawLights(ent, hasDriver, sirenOn, variant)
         ent.LastClientSpeed = spd
         local braking = ent:GetNWBool("TBMG_Braking", false) or (spd < lastSpd - 3.5) or (spd < 38)
 
-        for _, p in ipairs(info.head) do Glow(p, 32, Color(255, 248, 215, 225)) end
-        for _, p in ipairs(info.tail) do Glow(p, braking and 38 or 22, Color(255, 30, 26, braking and 250 or 175)) end
+        local dark = VB.IsDark(ent)
+        if dark then
+            for _, p in ipairs(info.head) do Glow(p, 32, Color(255, 248, 215, 225)) end
+        end
+        if dark or braking then
+            for _, p in ipairs(info.tail) do Glow(p, braking and 38 or 22, Color(255, 30, 26, braking and 250 or 175)) end
+        end
         if ent:GetNWBool("TBMG_Reversing", false) then
             for _, p in ipairs(info.rev) do Glow(p, 24, Color(245, 250, 255, 235)) end
         end
@@ -284,14 +232,13 @@ function VB.DrawLights(ent, hasDriver, sirenOn, variant)
 end
 
 -- ============================================================================
--- PLAYER DRIVING CAMERA (1ST-PERSON COCKPIT & 3RD-PERSON CHASE CAM + HUD!)
---   Press [CTRL] or [V] anytime while driving a TBMG vehicle to toggle view!
+-- PLAYER DRIVING CAMERA (third person only: the vehicles have no inside)
 -- ============================================================================
 
-local TBMG_ThirdPersonVeh = false
-local TBMG_PrevCamToggle  = false
-local TBMG_CamDistSmooth  = 245
+local TBMG_PrevCamToggle = false
+local TBMG_CamDistSmooth = 245
 
+-- trying to go to first person just shows a tip at the side
 hook.Add("Think", "TBMG_VehicleCameraToggleKey", function()
     local ply = LocalPlayer()
     if not IsValid(ply) or not ply:InVehicle() then
@@ -302,9 +249,9 @@ hook.Add("Think", "TBMG_VehicleCameraToggleKey", function()
     if not IsValid(seat) or not seat:GetNWBool("TBMG_IsTBMGSeat", false) then return end
 
     local pressed = input.IsKeyDown(KEY_V) or input.IsKeyDown(KEY_LCONTROL) or input.IsKeyDown(KEY_RCONTROL)
-    if pressed and not TBMG_PrevCamToggle then
-        TBMG_ThirdPersonVeh = not TBMG_ThirdPersonVeh
-        surface.PlaySound("buttons/lightswitch2.wav")
+    if pressed and not TBMG_PrevCamToggle and not IsValid(vgui.GetKeyboardFocus()) and not gui.IsGameUIVisible() then
+        notification.AddLegacy("Hint: First person is unavailable due to optimization reasons.", NOTIFY_HINT, 5)
+        surface.PlaySound("ambient/water/drip" .. math.random(1, 4) .. ".wav")
     end
     TBMG_PrevCamToggle = pressed
 end)
@@ -313,14 +260,6 @@ hook.Add("CalcVehicleView", "TBMG_VehicleThirdPersonCam", function(vehSeat, ply,
     if not IsValid(vehSeat) or not vehSeat:GetNWBool("TBMG_IsTBMGSeat", false) then return end
     local parentVeh = vehSeat:GetNWEntity("TBMG_ParentVehicle")
     if not IsValid(parentVeh) then return end
-
-    if not TBMG_ThirdPersonVeh then
-        if vehSeat:GetNWBool("TBMG_IsTaxiSeat", false) then
-            view.origin = parentVeh:LocalToWorld(Vector(14, -40, 50))     -- rider's eyes, under the roof
-        end
-        -- Crisp First-Person Cockpit View looking right over the detailed dashboard & spinning wheel!
-        return view
-    end
 
     local vType = parentVeh:GetNWString("TBMG_VehicleType", "")
     local cls   = parentVeh:GetClass()
@@ -352,31 +291,6 @@ hook.Add("CalcVehicleView", "TBMG_VehicleThirdPersonCam", function(vehSeat, ply,
 
     view.origin = pivot + backDir * TBMG_CamDistSmooth + Vector(0, 0, 22 * (TBMG_CamDistSmooth / wantDist))
     view.angles = camAng
-    view.drawviewer = true
+    view.drawviewer = false           -- you are behind black glass; no need to draw you
     return view
-end)
-
-hook.Add("HUDPaint", "TBMG_VehicleDriverHUD", function()
-    local ply = LocalPlayer()
-    if not IsValid(ply) or not ply:InVehicle() then return end
-    local seat = ply:GetVehicle()
-    if not IsValid(seat) or not seat:GetNWBool("TBMG_IsTBMGSeat", false) then return end
-    local veh = seat:GetNWEntity("TBMG_ParentVehicle")
-    if not IsValid(veh) or seat:GetNWBool("TBMG_IsTaxiSeat", false) then return end   -- riders get the meter instead
-
-    local spdU   = VehicleSpeed(veh)
-    local isRev  = veh:GetNWBool("TBMG_Reversing", false)
-    local gear   = isRev and "R" or ((spdU >= 35) and "D" or "P")
-    local camTxt = TBMG_ThirdPersonVeh and "3RD PERSON" or "1ST PERSON"
-
-    local w, h = 264, 78
-    local x, y = ScrW() - w - 24, ScrH() - h - 24
-    draw.RoundedBox(8, x, y, w, h, Color(12, 16, 24, 210))
-    surface.SetDrawColor(56, 148, 245, 190)
-    surface.DrawOutlinedRect(x, y, w, h, 1)
-
-    draw.SimpleText(TBMG_SpeedText(spdU), "TBMG_MCPD_Rear", x + 16, y + 26, Color(240, 248, 255), TEXT_ALIGN_LEFT, TEXT_ALIGN_CENTER)
-    draw.SimpleText("GEAR: " .. gear, "DermaDefaultBold", x + w - 14, y + 18, isRev and Color(255, 168, 72) or Color(102, 238, 152), TEXT_ALIGN_RIGHT, TEXT_ALIGN_CENTER)
-    draw.SimpleText(camTxt .. " [CTRL / V]", "DermaDefaultBold", x + w - 14, y + 38, Color(138, 206, 255), TEXT_ALIGN_RIGHT, TEXT_ALIGN_CENTER)
-    draw.SimpleText("W/A/S/D Drive • SPACE Brake • SHIFT Boost • R Siren", "DermaDefault", x + w * 0.5, y + 62, Color(190, 205, 224), TEXT_ALIGN_CENTER, TEXT_ALIGN_CENTER)
 end)

@@ -45,7 +45,9 @@ function ENT:Think()
     local flashRed = (math.floor(now * 6.5) % 2 == 0)
 
     -- 1. Bright Fuselage Emergency Red/Blue Strobe DynamicLight (visible high in the sky!)
-    local skyLight = DynamicLight(self:EntIndex() + 14000)
+    -- the flashing lights only light up the world when it is dark (they cost a lot of frames)
+    local dark = TBMG_JEEP_BODY and TBMG_JEEP_BODY.IsDark and TBMG_JEEP_BODY.IsDark(self)
+    local skyLight = dark and DynamicLight(self:EntIndex() + 14000)
     if skyLight then
         skyLight.pos        = self:LocalToWorld(Vector(0, flashRed and 75 or -75, -45))
         skyLight.r          = flashRed and 255 or 20
@@ -58,13 +60,13 @@ function ENT:Think()
     end
 
     -- 2. ULTRA-BRIGHT GROUND-PROJECTED RED & BLUE FLASHING LIGHTS (clearly visible on the ground below!)
-    local gTr = util.TraceLine({
+    local gTr = dark and util.TraceLine({
         start  = pos - Vector(0, 0, 60),
         endpos = pos - Vector(0, 0, 2600),
         filter = { self },
         mask   = MASK_SOLID_BRUSHONLY,
     })
-    if gTr.Hit then
+    if gTr and gTr.Hit then
         local groundLight = DynamicLight(self:EntIndex() + 15000)
         if groundLight then
             groundLight.pos        = gTr.HitPos + Vector(0, 0, 52)

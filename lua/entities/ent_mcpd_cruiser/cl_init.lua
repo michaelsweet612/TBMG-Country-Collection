@@ -15,8 +15,9 @@ end
 
 function ENT:Think()
     local now = CurTime()
+    if not (TBMG_JEEP_BODY and TBMG_JEEP_BODY.NightNear and TBMG_JEEP_BODY.NightNear(self)) then return end
 
-    -- Headlight illumination while driving (+Y nose on models/buggy.mdl!)
+    -- Headlights on the road (it is dark and you are close)
     if self:GetDriverPresent() then
         local hlight = DynamicLight(self:EntIndex() + 8200)
         if hlight then

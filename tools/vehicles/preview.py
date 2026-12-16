@@ -36,16 +36,15 @@ def assemble(v, skin=0, wheels=True, bar=1, extras=True):
                 x, y, z = p[0]*sw*s, p[1]*sr*s, p[2]*sr
                 return (wh["x"]+x, wh["y"]+y, wh["z"]+z)
             m.extend(wm.moved(place))
-    if extras and v.steer:
-        sm = parts.steering_model().m
-        m.extend(sm.moved(lambda p: (p[0]+v.steer[0], p[1]+v.steer[1], p[2]+v.steer[2])))
     if extras and "board" in v.extra:
         h = v.extra["board"]
         m.extend(EXTRAS["dot_board"]().m.moved(lambda p: (p[0]+h[0], p[1]+h[1], p[2]+h[2])))
     if extras and "doors" in v.extra:
+        if v.extra["doors"].get("show"):
+            m.extend(heavy.amb_inside().m)
         d = v.extra["doors"]
         for name, hinge, swing in zip(d["models"], d["hinge"], d["swing"]):
-            dm = EXTRAS[name]().m
+            dm = heavy.amb_door(-1 if name.endswith("_l") else 1, v.atlas).m
             a = math.radians(swing*d.get("show", 0.0))
             def place(p, h=hinge, a=a):
                 return (h[0]+p[0]*math.cos(a)-p[1]*math.sin(a), h[1]+p[0]*math.sin(a)+p[1]*math.cos(a), h[2]+p[2])
@@ -134,14 +133,12 @@ def render(v, az=35, el=16, W=900, H=560, skin=0, zoom=1.0, target=None, bar=1, 
         elif mat.startswith("trailer_ad"):
             col = sample(ad)[:, :3]*np.minimum(lam, 1.05)[:, None]
         else:   # glass
-            col = np.array((46, 62, 84)) + (190*spec**30)[:, None] + 40*np.clip(N[:, 2], 0, 1)[:, None]
-            alpha = np.full(len(u), 0.45)
+            col = np.array((8, 9, 12)) + (90*spec**30)[:, None] + 14*np.clip(N[:, 2], 0, 1)[:, None]
         region = img[y0:y1+1, x0:x1+1]
         cur = region[ok]
         region[ok] = cur*(1-alpha[:, None]) + np.clip(col, 0, 255)*alpha[:, None]
-        if mat != "glass":
-            zs = sub[ok]
-            sub[ok] = np.where(alpha > 0.5, Z[ok], zs)
+        zs = sub[ok]
+        sub[ok] = np.where(alpha > 0.5, Z[ok], zs)
     return Image.fromarray(np.clip(img, 0, 255).astype(np.uint8))
 
 

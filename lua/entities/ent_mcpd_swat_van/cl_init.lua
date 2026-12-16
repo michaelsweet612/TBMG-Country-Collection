@@ -16,6 +16,7 @@ end
 
 function ENT:Think()
     local now = CurTime()
+    if not (TBMG_JEEP_BODY and TBMG_JEEP_BODY.NightNear and TBMG_JEEP_BODY.NightNear(self)) then return end
     if self:GetDriverPresent() or self:GetNWBool("TBMG_PlayerDriven", false) then
         local hlight = DynamicLight(self:EntIndex() + 8400)
         if hlight then

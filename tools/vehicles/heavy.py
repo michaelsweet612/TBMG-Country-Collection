@@ -20,8 +20,6 @@ def express(key, police=False, coroner=False):
              zm=32, crown=1.4, wt=1.4, arches=[(-64, 21.4), (68, 21.4)], wz=17.5, rocker=C(DARK),
              gh=dict(rb=-112.4, rt=-109.5, ft=30, fb=63, zr=[(-110, 85.5), (-60, 88), (10, 87), (30, 84)], wr=39, solid_rear=True,
                      windows=[[(56.5, 53.6), (34.5, 76.6), (15, 77.4), (15, 53.2)]])).build()
-    interior(m, 52, 50, 42, 18, rear=False, floor=22)
-    steering(v, -16, 44, 47)
     v.seat = (-16, 18, 29)
     m.box((0, 2, 50), (36, 1.2, 28), C((30, 31, 36)), bevel=0.4)
     black = C((18, 19, 22))
@@ -92,8 +90,6 @@ def bearcat():
                      windows=[[(39.5, 76), (27.5, 91), (12, 91.5), (12, 76)],
                               [(-6, 80), (-6, 88), (-18, 88), (-18, 80)], [(-34, 80), (-34, 88), (-46, 88), (-46, 80)],
                               [(-62, 80), (-62, 88), (-74, 88), (-74, 80)], [(-90, 80), (-90, 88), (-100, 88), (-100, 80)]])).build()
-    interior(m, 33, 72, 43, 8, rear=False, floor=30)
-    steering(v, -17, 25, 68)
     v.seat = (-17, 9, 50)
     black, matte = C((16, 17, 20)), C((48, 52, 58))
     seams(b, [(42, 72), (9, 93), (-86, 93)])
@@ -170,8 +166,6 @@ def cab_front(v):
              zm=32, crown=1.4, wt=1.4, arches=[(68, 21.4)], wz=17.5, rocker=C(DARK),
              gh=dict(rb=1.6, rt=4.5, ft=30, fb=63, zr=[(4, 86), (30, 84)], wr=39, solid_rear=True,
                      windows=[[(56.5, 53.6), (34.5, 76.6), (11, 77.4), (11, 53.2)]])).build()
-    interior(m, 52, 50, 41, 20, rear=False, floor=22)
-    steering(v, -16, 44, 47)
     v.seat = (-16, 19, 29)
     black = C((18, 19, 22))
     seams(b, [(59, 51), (8, 80)])
@@ -226,18 +220,6 @@ def ambulance():
     m.box((0, y0-3.2, 28), (hw-4, 3.6, 2.4), C(STEEL, shiny=True), bevel=1.0)       # rear step
     for s in (1, -1):
         lamps(m, [(s*40, y0-1.0, 31.5)], (5, 0.8, 3.0), LAMP_R)
-    # ---- patient compartment
-    m.box((34, -62, fz+8), (11, 38, 8), C((40, 74, 140)), bevel=2.4)                 # squad bench
-    m.box((44, -62, fz+26), (2, 38, 10), C((40, 74, 140)), bevel=1.6)
-    m.box((-40.2, -52, fz+46), (6, 44, 14), C((238, 240, 244)), bevel=1.0)           # cabinets
-    for y in (-82, -52, -22):
-        m.box((-34.0, y, fz+46), (0.5, 12, 11), C(GLASS_DARK), bevel=0.3)
-        m.box((-33.5, y, fz+37), (0.4, 4, 0.7), chrome, bevel=0.3)
-    m.box((-40.2, -16, fz+12), (6, 12, 12), C((200, 36, 40)), bevel=1.4)
-    m.box((0, -62, top-1.6), (6, 52, 0.6), C((255, 250, 232), glow=True))           # ceiling light
-    m.tube([(14, -108, top), (14, -108, top-6), (14, -16, top-6), (14, -16, top)], 0.8, chrome)   # grab rail
-    m.box((24, -2, fz+34), (9, 4, 8), C((52, 56, 66)), bevel=1.2)                    # monitor
-    m.box((24, -6.4, fz+36), (6, 0.4, 4), C((80, 220, 140), glow=True))
     # ---- livery
     for s in (1, -1):
         b.band(red, 4, 92, 40, 46, sides=(s,))
@@ -275,7 +257,29 @@ def ambulance():
     return v
 
 
-def amb_door(side):
+def amb_inside():
+    """The patient compartment, a model of its own: the game only draws it while the rear doors are open.
+    Same origin as the ambulance."""
+    v = Vehicle("amb_inside", [(244, 246, 250)])
+    m = v.m
+    fz, top = AMB["floor"], AMB["top"]
+    chrome = C(CHROME, shiny=True)
+    # ---- patient compartment
+    m.box((34, -62, fz+8), (11, 38, 8), C((40, 74, 140)), bevel=2.4)                 # squad bench
+    m.box((44, -62, fz+26), (2, 38, 10), C((40, 74, 140)), bevel=1.6)
+    m.box((-40.2, -52, fz+46), (6, 44, 14), C((238, 240, 244)), bevel=1.0)           # cabinets
+    for y in (-82, -52, -22):
+        m.box((-34.0, y, fz+46), (0.5, 12, 11), C(GLASS_DARK), bevel=0.3)
+        m.box((-33.5, y, fz+37), (0.4, 4, 0.7), chrome, bevel=0.3)
+    m.box((-40.2, -16, fz+12), (6, 12, 12), C((200, 36, 40)), bevel=1.4)
+    m.box((0, -62, top-1.6), (6, 52, 0.6), C((255, 250, 232), glow=True))           # ceiling light
+    m.tube([(14, -108, top), (14, -108, top-6), (14, -16, top-6), (14, -16, top)], 0.8, chrome)   # grab rail
+    m.box((24, -2, fz+34), (9, 4, 8), C((52, 56, 66)), bevel=1.2)                    # monitor
+    m.box((24, -6.4, fz+36), (6, 0.4, 4), C((80, 220, 140), glow=True))
+    return v
+
+
+def amb_door(side, atlas=None):
     """side -1 = left door (hinged on the left edge), +1 = right. Origin at the hinge, bottom edge."""
     v = Vehicle("amb_door_l" if side < 0 else "amb_door_r", [(244, 246, 250)])
     m = v.m
@@ -290,7 +294,7 @@ def amb_door(side):
     for y in (-1.45, 1.0):
         m.tube([(cx-wx, y, z0), (cx+wx, y, z0), (cx+wx, y, z1), (cx-wx, y, z1)], 0.6, C(BLACK), 6, closed=True)
     m.box((cx, -1.45, 6), (w/2-1, 0.2, 3.0), C(RED))
-    flat_decal(m, v.atlas.add("star", star_of_life()), (cx, -1.75, h-42), 17, "back")
+    flat_decal(m, (atlas or v.atlas).add("star", star_of_life()), (cx, -1.75, h-42), 17, "back")
     m.box((-side*(w-4.5), -2.0, 26), (0.9, 0.7, 4.6), C(CHROME, shiny=True), bevel=0.4)
     for zz in (10, h-10):
         m.cyl((-side*0.8, -1.2, zz-4), (-side*0.8, -1.2, zz+4), 1.1, C(CHROME, shiny=True))
@@ -389,8 +393,6 @@ def big_cab(v):
              zm=38, crown=1.0, wt=1.2, arches=[(72, 25)], wz=20.5, rocker=C(DARK), flare=(C((20, 22, 26)), 2.0),
              gh=dict(rb=5.6, rt=8, ft=62, fb=88, zr=96, wr=41, solid_rear=True, black=[(36, 39)],
                      windows=[[(83, 61), (64, 87), (41, 87.6), (41, 60.6)], [(34, 60.6), (34, 87.6), (13, 87.6), (13, 60.6)]])).build()
-    interior(m, 72, 55, 44, 44, rear=True, floor=30)
-    steering(v, -17, 68, 53)
     v.seat = (-17, 43, 38)
     black, chrome, white = C((18, 19, 22)), C(CHROME, shiny=True), C((240, 242, 246))
     silver = C((190, 194, 202), shiny=True)
@@ -615,8 +617,6 @@ def heavywrecker():
                crown=1.0, wt=1.6,
                gh=dict(rb=59.6, rt=62, ft=82, fb=98.5, zr=117, wr=39, solid_rear=True,
                        windows=[[(93.5, 84), (83, 108), (68, 109), (68, 84)]])).build()
-    interior(m, 90, 82, 40, 68, rear=False, floor=54)
-    steering(v, -18, 86, 76)
     v.seat = (-18, 68, 58)
     seams(cab, [(96, 80), (65, 112)])
     handles(cab, [70], 76, CHROME)
@@ -702,8 +702,6 @@ def semi(key, police=False):
                w=[(22, 46), (60, 46), (70, 43)], zb=38, zs=[(22, 86), (70, 85)], zm=62, crown=1.0, wt=1.6,
                gh=dict(rb=21.6, rt=24, ft=56, fb=71, zr=123, wr=43, solid_rear=True,
                        windows=[[(65, 88), (55, 113), (33, 114), (33, 88)]])).build()
-    interior(m, 62, 84, 43, 34, rear=False, floor=58)
-    steering(v, -20, 52, 80)
     v.seat = (-20, 34, 62)
     m.box((0, -8, 90), (46, 30, 52), v.paint, bevel=8)                                  # sleeper
     for s in (1, -1):
@@ -1144,8 +1142,6 @@ def rollback(key):
                crown=1.2, wt=1.6,
                gh=dict(rb=3.6, rt=6, ft=36, fb=56.5, zr=104, wr=36, solid_rear=True,
                        windows=[[(51, 72), (39, 97), (17, 98), (17, 72)]])).build()
-    interior(m, 46, 68, 40, 22, rear=False, floor=40)
-    steering(v, -17, 40, 63)
     v.seat = (-17, 22, 45)
     seams(cab, [(53, 66), (12, 99)])
     handles(cab, [18], 62, CHROME if mv else BLACK)

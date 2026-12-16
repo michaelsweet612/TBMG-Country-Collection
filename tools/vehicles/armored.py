@@ -167,8 +167,6 @@ def armored(key="armored_truck", company=None):
         m.box((x, 90.6, 113.4), (1.6, 0.8, 1.1), amber, bevel=0.5)
     for s in (1, -1):                                                                  # wipers
         m.tube([(s*4, 93.4, 80), (s*22, 90.4, 89), (s*26, 89.8, 90)], 0.45, black, 5)
-    interior(m, 79, 80, 45, 46, rear=False, floor=50)
-    steering(v, -19, 68, 75)
     v.seat = (-19, 54, 54)
 
     # ---- side doors, ports, windows, handles and the black rub rails

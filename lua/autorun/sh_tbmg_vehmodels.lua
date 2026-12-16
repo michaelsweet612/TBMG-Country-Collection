@@ -18,7 +18,6 @@ TBMG_VEHMODELS = {
         rev = { Vector(16.5, -110, 33.5), Vector(-16.5, -110, 33.5) },
         strobes = { { pos = Vector(-14.4, -14, 62.65), col = Color(30, 110, 255), phase = 1 }, { pos = Vector(14.4, -14, 62.65), col = Color(255, 40, 40), phase = 2 }, { pos = Vector(14, 113, 30), col = Color(255, 40, 40), phase = 2 }, { pos = Vector(-14, 113, 30), col = Color(30, 110, 255), phase = 1 } },
         seat = Vector(-15, -13, 17),
-        steer = Vector(-15, 19, 36.5),
         hasBar = true,
     },
     ["parking_enforce"] = {
@@ -37,7 +36,6 @@ TBMG_VEHMODELS = {
         rev = { Vector(16.5, -110, 33.5), Vector(-16.5, -110, 33.5) },
         strobes = { { pos = Vector(-14.4, -14, 62.65), col = Color(30, 110, 255), phase = 1 }, { pos = Vector(14.4, -14, 62.65), col = Color(255, 176, 24), phase = 2 }, { pos = Vector(14, 113, 30), col = Color(255, 176, 24), phase = 2 }, { pos = Vector(-14, 113, 30), col = Color(30, 110, 255), phase = 1 } },
         seat = Vector(-15, -13, 17),
-        steer = Vector(-15, 19, 36.5),
         hasBar = true,
     },
     ["crown_civ"] = {
@@ -55,7 +53,6 @@ TBMG_VEHMODELS = {
         turnr = { Vector(33, -109, 33.5), Vector(-33, -109, 33.5) },
         rev = { Vector(16.5, -110, 33.5), Vector(-16.5, -110, 33.5) },
         seat = Vector(-15, -13, 17),
-        steer = Vector(-15, 19, 36.5),
     },
     ["pink_interceptor"] = {
         model = "models/tbmg/vehicles/pink_interceptor.mdl",
@@ -73,7 +70,6 @@ TBMG_VEHMODELS = {
         rev = { Vector(10, -106, 33), Vector(-10, -106, 33) },
         strobes = { { pos = Vector(-13.8, -15, 60.45), col = Color(30, 110, 255), phase = 1 }, { pos = Vector(13.8, -15, 60.45), col = Color(255, 40, 40), phase = 2 }, { pos = Vector(14, 114, 28), col = Color(255, 40, 40), phase = 2 }, { pos = Vector(-14, 114, 28), col = Color(30, 110, 255), phase = 1 } },
         seat = Vector(-15, -13, 15),
-        steer = Vector(-15, 20, 35.5),
         hasBar = true,
     },
     ["charger_civ"] = {
@@ -91,7 +87,6 @@ TBMG_VEHMODELS = {
         turnr = { Vector(31, -106, 36.2), Vector(-31, -106, 36.2) },
         rev = { Vector(10, -106, 33), Vector(-10, -106, 33) },
         seat = Vector(-15, -13, 15),
-        steer = Vector(-15, 20, 35.5),
     },
     ["suspect"] = {
         model = "models/tbmg/vehicles/suspect.mdl",
@@ -108,7 +103,6 @@ TBMG_VEHMODELS = {
         turnr = { Vector(31, -106, 36.2), Vector(-31, -106, 36.2) },
         rev = { Vector(10, -106, 33), Vector(-10, -106, 33) },
         seat = Vector(-15, -13, 15),
-        steer = Vector(-15, 20, 35.5),
     },
     ["interceptor"] = {
         model = "models/tbmg/vehicles/interceptor.mdl",
@@ -126,7 +120,6 @@ TBMG_VEHMODELS = {
         rev = { Vector(14, -106, 26), Vector(-14, -106, 26) },
         strobes = { { pos = Vector(-12.6, -12, 51.24), col = Color(30, 110, 255), phase = 1 }, { pos = Vector(12.6, -12, 51.24), col = Color(255, 40, 40), phase = 2 } },
         seat = Vector(-15, -12, 7),
-        steer = Vector(-15, 24, 27.5),
         hasBar = true,
     },
     ["foot_explorer"] = {
@@ -145,7 +138,6 @@ TBMG_VEHMODELS = {
         rev = { Vector(20, -103, 36), Vector(-20, -103, 36) },
         strobes = { { pos = Vector(-15.6, -4, 76.16), col = Color(30, 110, 255), phase = 1 }, { pos = Vector(15.6, -4, 76.16), col = Color(255, 40, 40), phase = 2 }, { pos = Vector(14, 113, 33), col = Color(255, 40, 40), phase = 2 }, { pos = Vector(-14, 113, 33), col = Color(30, 110, 255), phase = 1 } },
         seat = Vector(-15, -9, 22),
-        steer = Vector(-15, 22, 40.5),
         hasBar = true,
     },
     ["civilian"] = {
@@ -163,7 +155,6 @@ TBMG_VEHMODELS = {
         turnr = { Vector(33, -102, 36), Vector(-33, -102, 36) },
         rev = { Vector(14, -104, 32), Vector(-14, -104, 32) },
         seat = Vector(-15, -13, 16),
-        steer = Vector(-15, 21, 35),
     },
     ["f150"] = {
         model = "models/tbmg/vehicles/f150.mdl",
@@ -180,7 +171,6 @@ TBMG_VEHMODELS = {
         turnr = { Vector(39, -117, 48), Vector(-39, -117, 48) },
         rev = { Vector(30, -117, 30), Vector(-30, -117, 30) },
         seat = Vector(-16, -1, 30),
-        steer = Vector(-16, 26, 47),
     },
     ["rancher"] = {
         model = "models/tbmg/vehicles/rancher.mdl",
@@ -197,7 +187,6 @@ TBMG_VEHMODELS = {
         turnr = { Vector(39, -117, 48), Vector(-39, -117, 48) },
         rev = { Vector(30, -117, 30), Vector(-30, -117, 30) },
         seat = Vector(-16, -1, 30),
-        steer = Vector(-16, 26, 47),
     },
     ["van"] = {
         model = "models/tbmg/vehicles/van.mdl",
@@ -214,7 +203,6 @@ TBMG_VEHMODELS = {
         turnr = { Vector(40, -113, 57), Vector(-40, -113, 57) },
         rev = { Vector(30, -113, 30), Vector(-30, -113, 30) },
         seat = Vector(-16, 18, 29),
-        steer = Vector(-16, 44, 47),
     },
     ["police_van"] = {
         model = "models/tbmg/vehicles/police_van.mdl",
@@ -232,7 +220,6 @@ TBMG_VEHMODELS = {
         rev = { Vector(30, -113, 30), Vector(-30, -113, 30) },
         strobes = { { pos = Vector(-16.8, 24, 90.36), col = Color(30, 110, 255), phase = 1 }, { pos = Vector(16.8, 24, 90.36), col = Color(255, 40, 40), phase = 2 }, { pos = Vector(14, 114, 36), col = Color(255, 40, 40), phase = 2 }, { pos = Vector(-14, 114, 36), col = Color(30, 110, 255), phase = 1 } },
         seat = Vector(-16, 18, 29),
-        steer = Vector(-16, 44, 47),
         hasBar = true,
     },
     ["coroner_van"] = {
@@ -251,7 +238,6 @@ TBMG_VEHMODELS = {
         rev = { Vector(30, -113, 30), Vector(-30, -113, 30) },
         strobes = { { pos = Vector(-14.4, 24, 90.36), col = Color(255, 176, 24), phase = 1 }, { pos = Vector(14.4, 24, 90.36), col = Color(255, 176, 24), phase = 2 } },
         seat = Vector(-16, 18, 29),
-        steer = Vector(-16, 44, 47),
         hasBar = true,
     },
     ["swat_van"] = {
@@ -270,7 +256,6 @@ TBMG_VEHMODELS = {
         rev = { Vector(24, -112, 40), Vector(-24, -112, 40) },
         strobes = { { pos = Vector(-19.2, 20, 101.36), col = Color(30, 110, 255), phase = 1 }, { pos = Vector(19.2, 20, 101.36), col = Color(255, 40, 40), phase = 2 }, { pos = Vector(12, 118, 48), col = Color(255, 40, 40), phase = 2 }, { pos = Vector(-12, 118, 48), col = Color(30, 110, 255), phase = 1 } },
         seat = Vector(-17, 9, 50),
-        steer = Vector(-17, 25, 68),
         hasBar = true,
     },
     ["armored_truck"] = {
@@ -290,7 +275,6 @@ TBMG_VEHMODELS = {
         turnr = { Vector(37, -125, 46), Vector(-37, -125, 46) },
         rev = {  },
         seat = Vector(-19, 54, 54),
-        steer = Vector(-19, 68, 75),
     },
     ["armored_tbmg"] = {
         model = "models/tbmg/vehicles/armored_tbmg.mdl",
@@ -309,7 +293,6 @@ TBMG_VEHMODELS = {
         turnr = { Vector(37, -125, 46), Vector(-37, -125, 46) },
         rev = {  },
         seat = Vector(-19, 54, 54),
-        steer = Vector(-19, 68, 75),
     },
     ["armored_blinks"] = {
         model = "models/tbmg/vehicles/armored_blinks.mdl",
@@ -328,7 +311,6 @@ TBMG_VEHMODELS = {
         turnr = { Vector(37, -125, 46), Vector(-37, -125, 46) },
         rev = {  },
         seat = Vector(-19, 54, 54),
-        steer = Vector(-19, 68, 75),
     },
     ["armored_lumis"] = {
         model = "models/tbmg/vehicles/armored_lumis.mdl",
@@ -347,7 +329,6 @@ TBMG_VEHMODELS = {
         turnr = { Vector(37, -125, 46), Vector(-37, -125, 46) },
         rev = {  },
         seat = Vector(-19, 54, 54),
-        steer = Vector(-19, 68, 75),
     },
     ["ambulance"] = {
         model = "models/tbmg/vehicles/ambulance.mdl",
@@ -367,7 +348,6 @@ TBMG_VEHMODELS = {
         rev = { Vector(30, -127, 31.5), Vector(-30, -127, 31.5) },
         strobes = { { pos = Vector(-14.4, 19, 90.21), col = Color(255, 40, 40), phase = 1 }, { pos = Vector(14.4, 19, 90.21), col = Color(255, 40, 40), phase = 2 }, { pos = Vector(-41, 4.7, 106), col = Color(255, 40, 40), phase = 1 }, { pos = Vector(-41, -126.1, 106), col = Color(255, 40, 40), phase = 1 }, { pos = Vector(41, 4.7, 106), col = Color(255, 40, 40), phase = 2 }, { pos = Vector(41, -126.1, 106), col = Color(255, 40, 40), phase = 2 } },
         seat = Vector(-16, 19, 29),
-        steer = Vector(-16, 44, 47),
         hasBar = true,
         doors = { { model = "models/tbmg/vehicles/amb_door_l.mdl", hinge = Vector(-43.5, -124, 39), swing = -105 }, { model = "models/tbmg/vehicles/amb_door_r.mdl", hinge = Vector(43.5, -124, 39), swing = 105 } },
     },
@@ -389,7 +369,6 @@ TBMG_VEHMODELS = {
         rev = { Vector(26, -143, 24), Vector(-26, -143, 24) },
         strobes = { { pos = Vector(-19.2, 52, 100.84), col = Color(255, 40, 40), phase = 1 }, { pos = Vector(19.2, 52, 100.84), col = Color(255, 40, 40), phase = 2 }, { pos = Vector(-40, -139, 92), col = Color(255, 40, 40), phase = 1 }, { pos = Vector(40, -139, 92), col = Color(255, 40, 40), phase = 2 } },
         seat = Vector(-17, 43, 38),
-        steer = Vector(-17, 68, 53),
         hasBar = true,
     },
     ["semi_police"] = {
@@ -415,7 +394,6 @@ TBMG_VEHMODELS = {
         rev = {  },
         strobes = { { pos = Vector(8, 18, 155.35), col = Color(30, 110, 255), phase = 1 }, { pos = Vector(8, -18, 155.35), col = Color(255, 40, 40), phase = 2 }, { pos = Vector(168, -16, 56), col = Color(255, 40, 40), phase = 2 }, { pos = Vector(168, 16, 56), col = Color(30, 110, 255), phase = 1 } },
         seat = Vector(34, 20, 62),
-        steer = Vector(52, 20, 80),
         hasBar = true,
         stacks = { Vector(-40, -48.5, 160), Vector(-40, 48.5, 160) },
     },
@@ -441,7 +419,6 @@ TBMG_VEHMODELS = {
         turnr = { Vector(-121, -38, 36), Vector(-121, 38, 36) },
         rev = {  },
         seat = Vector(34, 20, 62),
-        steer = Vector(52, 20, 80),
         hasBull = true,
         stacks = { Vector(-40, -48.5, 160), Vector(-40, 48.5, 160) },
     },
@@ -526,7 +503,6 @@ TBMG_VEHMODELS = {
         rev = { Vector(28, -212, 25), Vector(-28, -212, 25) },
         strobes = { { pos = Vector(-15.6, 19, 90.21), col = Color(255, 176, 24), phase = 1 }, { pos = Vector(15.6, 19, 90.21), col = Color(255, 176, 24), phase = 2 } },
         seat = Vector(-16, 19, 29),
-        steer = Vector(-16, 44, 47),
         hasBar = true,
     },
     ["flatbed_ts"] = {
@@ -547,7 +523,6 @@ TBMG_VEHMODELS = {
         rev = { Vector(26, -209, 28), Vector(-26, -209, 28) },
         strobes = { { pos = Vector(-14.4, 12, 108.97), col = Color(255, 176, 24), phase = 1 }, { pos = Vector(14.4, 12, 108.97), col = Color(255, 176, 24), phase = 2 } },
         seat = Vector(-17, 22, 45),
-        steer = Vector(-17, 40, 63),
         hasBar = true,
     },
     ["flatbed_mv"] = {
@@ -568,7 +543,6 @@ TBMG_VEHMODELS = {
         rev = { Vector(26, -209, 28), Vector(-26, -209, 28) },
         strobes = { { pos = Vector(-14.4, 12, 108.97), col = Color(255, 176, 24), phase = 1 }, { pos = Vector(14.4, 12, 108.97), col = Color(255, 176, 24), phase = 2 } },
         seat = Vector(-17, 22, 45),
-        steer = Vector(-17, 40, 63),
         hasBar = true,
     },
     ["heavy_wrecker"] = {
@@ -593,7 +567,6 @@ TBMG_VEHMODELS = {
         rev = { Vector(44, -141, 42), Vector(-44, -141, 42) },
         strobes = { { pos = Vector(-20.4, 23, 131.75), col = Color(255, 176, 24), phase = 1 }, { pos = Vector(20.4, 23, 131.75), col = Color(255, 176, 24), phase = 2 } },
         seat = Vector(-18, 68, 58),
-        steer = Vector(-18, 86, 76),
         hasBar = true,
         stacks = { Vector(48.6, 55, 158), Vector(-48.6, 55, 158) },
     },
@@ -613,7 +586,6 @@ TBMG_VEHMODELS = {
         rev = { Vector(30, -117, 30), Vector(-30, -117, 30) },
         strobes = { { pos = Vector(-14.4, 2, 81.05), col = Color(255, 176, 24), phase = 1 }, { pos = Vector(14.4, 2, 81.05), col = Color(255, 176, 24), phase = 2 } },
         seat = Vector(-16, -1, 30),
-        steer = Vector(-16, 26, 47),
         hasBar = true,
     },
     ["taxi"] = {
@@ -631,7 +603,6 @@ TBMG_VEHMODELS = {
         turnr = { Vector(33, -109, 33.5), Vector(-33, -109, 33.5) },
         rev = { Vector(16.5, -110, 33.5), Vector(-16.5, -110, 33.5) },
         seat = Vector(-15, -13, 17),
-        steer = Vector(-15, 19, 36.5),
         hasBar = true,
     },
     ["detective_car"] = {
@@ -650,23 +621,8 @@ TBMG_VEHMODELS = {
         rev = { Vector(16.5, -110, 33.5), Vector(-16.5, -110, 33.5) },
         strobes = { { pos = Vector(-3.8, 33.2, 42.4), col = Color(30, 110, 255), phase = 1 }, { pos = Vector(3.8, 33.2, 42.4), col = Color(255, 40, 40), phase = 2 } },
         seat = Vector(-15, -13, 17),
-        steer = Vector(-15, 19, 36.5),
     },
 }
-
-TBMG_VEHMODEL_WHEELS = {
-    cop = "models/tbmg/vehicles/wheel_cop.mdl",
-    steel = "models/tbmg/vehicles/wheel_steel.mdl",
-    alloy = "models/tbmg/vehicles/wheel_alloy.mdl",
-    sport = "models/tbmg/vehicles/wheel_sport.mdl",
-    lambo = "models/tbmg/vehicles/wheel_lambo.mdl",
-    offroad = "models/tbmg/vehicles/wheel_offroad.mdl",
-    pickup = "models/tbmg/vehicles/wheel_pickup.mdl",
-    truck = "models/tbmg/vehicles/wheel_truck.mdl",
-    alum = "models/tbmg/vehicles/wheel_alum.mdl",
-}
-
-TBMG_VEHMODEL_STEER = "models/tbmg/vehicles/steer.mdl"
 
 if SERVER then
     for _, path in ipairs({
@@ -676,6 +632,9 @@ if SERVER then
         "models/tbmg/vehicles/amb_door_r.dx90.vtx",
         "models/tbmg/vehicles/amb_door_r.mdl",
         "models/tbmg/vehicles/amb_door_r.vvd",
+        "models/tbmg/vehicles/amb_inside.dx90.vtx",
+        "models/tbmg/vehicles/amb_inside.mdl",
+        "models/tbmg/vehicles/amb_inside.vvd",
         "models/tbmg/vehicles/ambulance.dx90.vtx",
         "models/tbmg/vehicles/ambulance.mdl",
         "models/tbmg/vehicles/ambulance.phy",
@@ -785,9 +744,6 @@ if SERVER then
         "models/tbmg/vehicles/semi_police.mdl",
         "models/tbmg/vehicles/semi_police.phy",
         "models/tbmg/vehicles/semi_police.vvd",
-        "models/tbmg/vehicles/steer.dx90.vtx",
-        "models/tbmg/vehicles/steer.mdl",
-        "models/tbmg/vehicles/steer.vvd",
         "models/tbmg/vehicles/stretcher.dx90.vtx",
         "models/tbmg/vehicles/stretcher.mdl",
         "models/tbmg/vehicles/stretcher.vvd",
@@ -826,33 +782,6 @@ if SERVER then
         "models/tbmg/vehicles/van.mdl",
         "models/tbmg/vehicles/van.phy",
         "models/tbmg/vehicles/van.vvd",
-        "models/tbmg/vehicles/wheel_alloy.dx90.vtx",
-        "models/tbmg/vehicles/wheel_alloy.mdl",
-        "models/tbmg/vehicles/wheel_alloy.vvd",
-        "models/tbmg/vehicles/wheel_alum.dx90.vtx",
-        "models/tbmg/vehicles/wheel_alum.mdl",
-        "models/tbmg/vehicles/wheel_alum.vvd",
-        "models/tbmg/vehicles/wheel_cop.dx90.vtx",
-        "models/tbmg/vehicles/wheel_cop.mdl",
-        "models/tbmg/vehicles/wheel_cop.vvd",
-        "models/tbmg/vehicles/wheel_lambo.dx90.vtx",
-        "models/tbmg/vehicles/wheel_lambo.mdl",
-        "models/tbmg/vehicles/wheel_lambo.vvd",
-        "models/tbmg/vehicles/wheel_offroad.dx90.vtx",
-        "models/tbmg/vehicles/wheel_offroad.mdl",
-        "models/tbmg/vehicles/wheel_offroad.vvd",
-        "models/tbmg/vehicles/wheel_pickup.dx90.vtx",
-        "models/tbmg/vehicles/wheel_pickup.mdl",
-        "models/tbmg/vehicles/wheel_pickup.vvd",
-        "models/tbmg/vehicles/wheel_sport.dx90.vtx",
-        "models/tbmg/vehicles/wheel_sport.mdl",
-        "models/tbmg/vehicles/wheel_sport.vvd",
-        "models/tbmg/vehicles/wheel_steel.dx90.vtx",
-        "models/tbmg/vehicles/wheel_steel.mdl",
-        "models/tbmg/vehicles/wheel_steel.vvd",
-        "models/tbmg/vehicles/wheel_truck.dx90.vtx",
-        "models/tbmg/vehicles/wheel_truck.mdl",
-        "models/tbmg/vehicles/wheel_truck.vvd",
         "materials/models/tbmg/vehicles/decal_amb_door_l.vmt",
         "materials/models/tbmg/vehicles/decal_amb_door_l.vtf",
         "materials/models/tbmg/vehicles/decal_amb_door_r.vmt",

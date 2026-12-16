@@ -4,6 +4,7 @@ local GlowMat = Material("sprites/light_glow02_add")
 
 function ENT:Think()
     if not self:GetSirenActive() then return end
+    if not (TBMG_JEEP_BODY and TBMG_JEEP_BODY.NightNear and TBMG_JEEP_BODY.NightNear(self)) then return end
     local now      = CurTime()
     local flashRed = (math.floor(now * 7.5) % 2 == 0)
 
@@ -25,13 +26,14 @@ function ENT:Draw()
 end
 
 function ENT:DrawTranslucent()
+    render.SetMaterial(GlowMat)
+    -- Twin front headlights (+Y nose!), on by themselves when it is dark
+    if TBMG_JEEP_BODY and TBMG_JEEP_BODY.IsDark and TBMG_JEEP_BODY.IsDark(self) then
+        render.DrawSprite(self:LocalToWorld(Vector( 42, 118, 44)), 38, 38, Color(220, 240, 255, 225))
+        render.DrawSprite(self:LocalToWorld(Vector(-42, 118, 44)), 38, 38, Color(220, 240, 255, 225))
+    end
     if not self:GetSirenActive() then return end
     local flashRed = (math.floor(CurTime() * 7.5) % 2 == 0)
-
-    render.SetMaterial(GlowMat)
-    -- Twin front headlights (+Y nose!)
-    render.DrawSprite(self:LocalToWorld(Vector( 42, 118, 44)), 38, 38, Color(220, 240, 255, 225))
-    render.DrawSprite(self:LocalToWorld(Vector(-42, 118, 44)), 38, 38, Color(220, 240, 255, 225))
 
     -- Bright alternating RED & BLUE roof emergency strobes!
     if flashRed then

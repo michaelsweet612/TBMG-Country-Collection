@@ -355,22 +355,9 @@ def lightbar(bars, y, z, hw, left, right, mid=(232, 238, 248), skirt=None):
 def lamps(m, pts, half, col, bezel=True):
     for x, y, z in pts:
         if bezel: m.box((x, y-0.5*(1 if y > 0 else -1), z), (half[0]+0.8, half[1], half[2]+0.8), C(BLACK), bevel=0.6)
-        m.box((x, y, z), half, C(col, glow=True), bevel=min(half)*0.6)
+        lens = C((196, 202, 212), shiny=True) if col == LAMP_W else C(col, glow=True)     # headlamps are off until the game lights them
+        m.box((x, y, z), half, lens, bevel=min(half)*0.6)
 
 def antenna(m, x, y, z, h):
     m.cyl((x, y, z-0.6), (x, y, z+1.4), 1.1, C(BLACK), 8)
     m.tube([(x, y, z), (x, y-h*0.12, z+h)], 0.32, C(BLACK), 5)
-
-def interior(m, dashy, belt, hw, seat_y, rear=True, floor=14, van=False):
-    dark, seat = C((30, 31, 36)), C((52, 50, 54))
-    m.box((0, (dashy+seat_y)/2-12, floor), ((hw-6), (dashy-seat_y)/2+22, 0.8), dark)
-    m.box((0, dashy, belt-4.5), (hw-4.5, 4.0, 4.0), dark, bevel=2.5)
-    m.box((-15, dashy-4.6, belt-2.4), (6.5, 0.6, 1.7), C((70, 150, 200), glow=True))
-    m.box((0, dashy-4.4, belt-6), (4.5, 0.6, 2.6), C((24, 90, 70), glow=True))
-    rows = [seat_y] + ([seat_y-28] if rear else [])
-    for i, yy in enumerate(rows):
-        for x in ((-15, 15) if i == 0 else (0,)):
-            wdt = 9.5 if i == 0 else hw-9
-            m.box((x, yy, floor+6), (wdt, 8, 3.2), seat, bevel=2.2)
-            m.box((x, yy-9, floor+18), (wdt, 2.8, 11), seat, bevel=2.2, pitch=12)
-            if i == 0: m.box((x, yy-12.5, floor+32), (4.2, 1.8, 3.4), seat, bevel=1.5)

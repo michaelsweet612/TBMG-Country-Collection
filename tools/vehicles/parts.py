@@ -8,7 +8,7 @@ from carbody import *
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 NAVY, ROYAL, GOLD, PINK = (16, 34, 74), (14, 78, 196), (232, 188, 52), (244, 150, 196)
-GLASS_DARK = (30, 40, 52)
+GLASS_DARK = (8, 9, 12)              # the black of the windows
 BLUE_LAMP, RED_LAMP, AMBER_LAMP = (30, 110, 255), (255, 40, 40), (255, 176, 24)
 WHEELS = ["cop", "steel", "alloy", "sport", "lambo", "offroad", "pickup", "truck", "alum"]
 
@@ -31,7 +31,6 @@ class Vehicle:
         self.head, self.tail, self.turnf, self.turnr, self.rev = [], [], [], [], []
         self.strobes = []
         self.seat = (-15, -12, 19)
-        self.steer = None
         self.extra = {}
         self.xnose = False        # semi cab / trailer entities point their nose down +X
 
@@ -57,10 +56,6 @@ class Vehicle:
 
     def grille_strobes(self, y, z, x, left, right):
         self.strobes += [dict(p=(x, y, z), c=right, ph=2), dict(p=(-x, y, z), c=left, ph=1)]
-
-
-def steering(v, x, y, z):
-    v.steer = (x, y, z)
 
 
 # Number plates (rear only). The two designs are pictures in plates/; each model gets its number
@@ -168,7 +163,7 @@ def wheel_model(style):
     rubber, black = C(RUBBER), C((16, 17, 20))
     R, W = 16.0, 5.0
 
-    def revolve(profile, mat, n=28):
+    def revolve(profile, mat, n=18):
         m.new_group()
         for (x1, r1), (x2, r2) in zip(profile, profile[1:]):
             for i in range(n):
@@ -182,7 +177,7 @@ def wheel_model(style):
     revolve([(-W, rim), (-W+1.0, 0.1)], black)
     lip = {"cop": black, "steel": black, "alloy": C(SILVER, shiny=True), "sport": black, "lambo": C((26, 34, 60)),
            "offroad": black, "pickup": C(SILVER, shiny=True), "truck": C(CHROME, shiny=True), "alum": C(CHROME, shiny=True)}[style]
-    m.tube([(W-0.2, (rim-0.2)*math.cos(t), (rim-0.2)*math.sin(t)) for t in np.linspace(0, 2*math.pi, 29)[:-1]], 0.75, lip, 6, closed=True)
+    m.tube([(W-0.2, (rim-0.2)*math.cos(t), (rim-0.2)*math.sin(t)) for t in np.linspace(0, 2*math.pi, 19)[:-1]], 0.75, lip, 4, closed=True)
     spokes, sw, col = {"cop": (0, 0, black), "steel": (0, 0, black), "alloy": (5, 2.2, C(SILVER, shiny=True)), "sport": (10, 1.0, black),
                        "lambo": (5, 1.4, C((30, 44, 82))), "offroad": (8, 1.8, black),
                        "pickup": (6, 2.0, C(SILVER, shiny=True)), "truck": (10, 1.4, C(CHROME, shiny=True)),
@@ -230,16 +225,4 @@ def wheel_model(style):
         for i in range(22):
             a = 2*math.pi*i/22
             m.box((0, (R+0.2)*math.cos(a), (R+0.2)*math.sin(a)), (W-0.9, 1.4, 0.7), black, pitch=math.degrees(a)-90)
-    return v
-
-
-def steering_model():
-    v = Vehicle("steer")
-    m = v.m
-    black = C((20, 21, 24))
-    m.tube([(7*math.cos(t), 0, 7*math.sin(t)) for t in np.linspace(0, 2*math.pi, 25)[:-1]], 0.9, black, 8, closed=True)
-    for a in (math.pi*0.5+2.1, math.pi*0.5-2.1, math.pi*1.5):
-        m.tube([(0, 0, 0), (6.6*math.cos(a), 0, 6.6*math.sin(a))], 0.7, black, 6)
-    m.cyl((0, -0.8, 0), (0, 1.0, 0), 2.2, C(STEEL, shiny=True))
-    m.tube([(0, 0, 0), (0, 8, 0)], 1.0, black, 6)
     return v
