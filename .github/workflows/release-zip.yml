@@ -1,0 +1,35 @@
+name: Release zip
+
+# When a release is published, attach a zip with only the game files, ready for GM Publisher.
+# No README or other extra files: GMA addons don't accept them.
+on:
+  release:
+    types: [published]
+
+permissions:
+  contents: read
+
+jobs:
+  zip:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    permissions:
+      contents: write          # to attach the zip to the release
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Build and attach the zip
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TAG: ${{ github.event.release.tag_name }}
+        run: |
+          git archive --format=zip --prefix=npc_grigori_brother/ -o npc_grigori_brother.zip HEAD -- addon.json gamemodes lua maps materials models sound
+          # stop here if anything that is not a game file got in
+          allowed='^npc_grigori_brother/(addon\.json|lua/.*\.lua|maps/[^/]*\.(bsp|nav|ain)|maps/thumb/[^/]*\.png|materials/.*\.(vmt|vtf|png|jpg)|models/.*\.(mdl|vtx|phy|ani|vvd)|sound/.*\.(wav|mp3|ogg)|gamemodes/[^/]+/[^/]+\.txt)$'
+          if unzip -Z1 npc_grigori_brother.zip | grep -v '/$' | grep -Ev "$allowed"; then
+            echo "::error::The files listed above can't go in a GMA addon."
+            exit 1
+          fi
+          gh release upload "$TAG" npc_grigori_brother.zip --clobber

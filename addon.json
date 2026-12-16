@@ -8,6 +8,8 @@
   "ignore": [
     "tools/*",
     "docs/*",
+    "*.md",
+    "LICENSE",
     "*.psd",
     "*.vcproj",
     "*.svn*",
