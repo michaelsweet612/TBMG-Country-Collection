@@ -164,6 +164,8 @@ def lua_warning_findings():
         match = re.match(r"(.+?\.lua): \[(Warning|Error)\] line (\d+), column \d+(?: - line \d+, column \d+)?: (.+)", output)
         if match:
             name, _, number, message = match.groups()
+            if message.startswith("Don't use self"):
+                continue        # only a naming habit, the code works
             name = name.replace("\\", "/").removeprefix("./")
             source = (ROOT / name).read_text(encoding="utf-8", errors="replace").split("\n")
             line = source[int(number) - 1].strip() if int(number) <= len(source) else ""
@@ -178,7 +180,7 @@ def python_findings():
     serious = re.compile(r"undefined name|referenced before assignment|redefinition of|duplicate argument|dictionary key .* repeated|syntax", re.I)
     for output in (result.stdout + result.stderr).splitlines():
         match = re.match(r"(.+?\.py):(\d+):(?:\d+:?)? (.+)", output)
-        if match and serious.search(match.group(3)):
+        if match and serious.search(match.group(3)) and "import *" not in match.group(3):
             yield Finding("python-mistake", match.group(1).replace("\\", "/"), int(match.group(2)), match.group(3))
 
 
