@@ -41,3 +41,5 @@ It is one addon. You don't need any of the parts separately.
 | [Glossary](Glossary) | What the words mean |
 
 The addon is open source under the MIT license.
+
+Planning a shopping trip? See [Shopping Baskets](Shopping-Baskets).
