@@ -1,0 +1,7 @@
+# Which costs more: Fresh Watermelon or First Aid Medkit (+50 HP)?
+
+**First Aid Medkit (+50 HP)** costs more: $150 against $25 for Fresh Watermelon, a difference of $125.
+
+Buying both costs $175. Fresh Watermelon is sold by the Normal Shop Dealer and First Aid Medkit (+50 HP) by the Normal Shop Dealer.
+
+[All price comparisons](Price-Comparisons)

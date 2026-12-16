@@ -37,6 +37,7 @@ It is one addon. You don't need any of the parts separately.
 | [Vehicle Stats](Vehicle-Stats) | How tough each vehicle is |
 | [Creature Stats](Creature-Stats) | How tough each creature is |
 | [Shop Price List](Shop-Price-List) | Every item and price |
+| [Price Comparisons](Price-Comparisons) | Which of two items costs more |
 | [Settings Reference](Settings-Reference) | Every console variable |
 | [Glossary](Glossary) | What the words mean |
 

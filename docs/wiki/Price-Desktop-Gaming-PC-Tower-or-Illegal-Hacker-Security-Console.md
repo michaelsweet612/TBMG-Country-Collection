@@ -1,0 +1,7 @@
+# Which costs more: Desktop Gaming PC Tower or Illegal Hacker Security Console?
+
+**Illegal Hacker Security Console** costs more: $650 against $450 for Desktop Gaming PC Tower, a difference of $200.
+
+Buying both costs $1,100. Desktop Gaming PC Tower is sold by the Computer Shop Dealer and Illegal Hacker Security Console by the Sketchy Shop Dealer.
+
+[All price comparisons](Price-Comparisons)
