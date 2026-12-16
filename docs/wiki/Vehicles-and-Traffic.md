@@ -6,7 +6,7 @@ Spawn them from the **Vehicles** tab.
 
 | Type | Vehicles |
 |---|---|
-| Cars and pickups | Civilian Sedan, Focus Crown Victoria, Dodge Charger, Focus A-250, TbMg Rancher 1500 |
+| Cars and pickups | Civilian Sedan, Focus Crown Victoria, Duke Stallion, Focus A-250, TbMg Rancher 1500 |
 | Vans and armored trucks | Civilian Cargo Van, Armored Truck, TBMG Bank Truck, Blink's Truck, Lumis Truck |
 | Big trucks | Semi Truck and Trailer, Fuel Tanker |
 | Emergency and city | Ambulance, Fire Truck, Coroner Van, Unmarked Detective Car, DOT trucks |

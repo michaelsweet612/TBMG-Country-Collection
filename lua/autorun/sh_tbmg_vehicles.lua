@@ -13,7 +13,7 @@ local VEHICLE_CATALOG = {
     -- Civilian & Commercial Vehicles
     { key = "tbmg_veh_civilian_car", model = "civilian",        name = "Civilian Sedan",              icon = "entities/tbmg_civilian_car.png" },
     { key = "tbmg_veh_crown_civ", model = "crown_civ",           name = "Focus Crown Victoria",         icon = "entities/tbmg_crown_civ.png" },
-    { key = "tbmg_veh_charger", model = "charger_civ",             name = "Dodge Charger",               icon = "entities/tbmg_charger_civ.png" },
+    { key = "tbmg_veh_charger", model = "charger_civ",             name = "Duke Stallion",               icon = "entities/tbmg_charger_civ.png" },
     { key = "tbmg_veh_f150", model = "f150",                name = "Focus A-250",                  icon = "entities/tbmg_f150.png" },
     { key = "tbmg_veh_rancher", model = "rancher",             name = "TbMg Rancher 1500",           icon = "entities/tbmg_rancher.png" },
     { key = "tbmg_veh_civilian_van", model = "van",        name = "Civilian Cargo Van",          icon = "entities/tbmg_civilian_van.png" },
@@ -51,7 +51,7 @@ local VEHICLE_CATALOG = {
     { key = "tbmg_veh_mcpd_crown_vic", model = "police",      name = "MCPD Crown Vic Interceptor",              icon = "entities/tbmg_mcpd_crown_vic.png" },
     { key = "tbmg_veh_mcpd_explorer", model = "foot_explorer",       name = "MCPD Foot Explorer SUV",      icon = "entities/tbmg_mcpd_foot_explorer.png" },
     { key = "tbmg_veh_mcpd_interceptor", model = "interceptor",    name = "MCPD Street Interceptor",     icon = "entities/tbmg_mcpd_interceptor.png" },
-    { key = "tbmg_veh_mcpd_pink_interceptor", model = "pink_interceptor", name = "MCPD Pink Dodge Charger",     icon = "entities/tbmg_mcpd_pink_interceptor.png" },
+    { key = "tbmg_veh_mcpd_pink_interceptor", model = "pink_interceptor", name = "MCPD Pink Duke Stallion",     icon = "entities/tbmg_mcpd_pink_interceptor.png" },
     { key = "tbmg_veh_mcpd_parking", model = "parking_enforce",        name = "MCPD Parking Enforcement",    icon = "entities/tbmg_mcpd_parking_car.png" },
     { key = "tbmg_veh_mcpd_police_van", model = "police_van",     name = "MCPD Police Transport Van",   icon = "entities/tbmg_mcpd_police_van.png" },
     { key = "tbmg_veh_mcpd_swat_van", model = "swat_van",       name = "MCPD SWAT BearCat Van",       icon = "entities/tbmg_mcpd_swat_van.png" },
