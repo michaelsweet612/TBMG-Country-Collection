@@ -1,4 +1,4 @@
-# TbMg's Country Collection
+# TBMG's Country Collection
 
 This is a collection of Garry's Mod addons put together in one. Everything shows up in the spawn menu under **TbMg's Country Collection**.
 
