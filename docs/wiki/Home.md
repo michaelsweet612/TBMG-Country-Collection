@@ -4,6 +4,8 @@ A Garry's Mod addon with a police force (MCPD), civilians, gangs, vehicles that 
 
 It is one addon. You don't need any of the parts separately.
 
+There is also a page for [every setting, item, weapon, vehicle and creature](All-The-Things).
+
 ## Pages
 
 | Page | What's on it |
