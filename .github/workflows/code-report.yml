@@ -1,0 +1,46 @@
+name: Code report
+
+# Looks for possible mistakes and opens an Issue about them. It never changes the code.
+on:
+  push:
+    branches: [main]
+  pull_request:          # a practice run: prints what it finds, opens nothing
+  schedule:
+    - cron: "0 13 * * 3"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  report:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    permissions:
+      contents: read
+      issues: write
+
+    concurrency:
+      group: code-report
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Get the Lua and Python checkers
+        run: |
+          curl -fsSL -o "$RUNNER_TEMP/glualint.zip" https://github.com/FPtje/GLuaFixer/releases/download/1.30.0/glualint-1.30.0-x86_64-linux.zip
+          echo "ddceb69c949a8a09d320b4f810e1baae1b46f0efa77aa31ca326a14dc4f6193a  $RUNNER_TEMP/glualint.zip" | sha256sum -c -
+          unzip -q "$RUNNER_TEMP/glualint.zip" -d "$RUNNER_TEMP/glualint"
+          chmod +x "$RUNNER_TEMP/glualint/glualint"
+          echo "GLUALINT=$RUNNER_TEMP/glualint/glualint" >> "$GITHUB_ENV"
+          echo "pyflakes==4.1.0 --hash=sha256:b2e05e6bac8e49b67be2a6ffa63422c60f7193fc72e8180255907b41ec997dc1" > "$RUNNER_TEMP/requirements.txt"
+          python3 -m venv "$RUNNER_TEMP/venv"
+          "$RUNNER_TEMP/venv/bin/pip" install -q --require-hashes -r "$RUNNER_TEMP/requirements.txt"
+          echo "$RUNNER_TEMP/venv/bin" >> "$GITHUB_PATH"
+
+      - name: Look for code mistakes
+        env:
+          GH_TOKEN: ${{ github.token }}
+          DRY_RUN: ${{ github.event_name == 'pull_request' && '--dry-run' || '' }}
+        run: python3 .github/scripts/report.py code $DRY_RUN

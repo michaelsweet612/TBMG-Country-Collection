@@ -1,0 +1,35 @@
+name: Security report
+
+# Looks for possible mistakes and opens an Issue about them. It never changes the code.
+on:
+  push:
+    branches: [main]
+  pull_request:          # a practice run: prints what it finds, opens nothing
+  schedule:
+    - cron: "0 13 * * 1"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  report:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    permissions:
+      contents: read
+      issues: write
+      security-events: read      # to read the CodeQL alerts
+    concurrency:
+      group: security-report
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+
+      - name: Look for security mistakes
+        env:
+          GH_TOKEN: ${{ github.token }}
+          DRY_RUN: ${{ github.event_name == 'pull_request' && '--dry-run' || '' }}
+        run: python3 .github/scripts/report.py security $DRY_RUN
