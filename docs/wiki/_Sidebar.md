@@ -2,6 +2,10 @@
 
 - [Home](Home)
 - [FAQ](FAQ)
+- [Getting Started](Getting-Started)
+- [Playing as a Cop](Playing-as-a-Cop)
+- [Playing as a Criminal](Playing-as-a-Criminal)
+- [Things to Try](Things-to-Try)
 - [Installation](Installation)
 - [MCPD](MCPD)
 - [Weapons](Weapons)
@@ -14,3 +18,14 @@
 - [Creatures and More](Creatures-and-More)
 - [Settings and Commands](Settings)
 - [Troubleshooting](Troubleshooting)
+
+**Lists and numbers**
+
+- [Spawn List](Spawn-List)
+- [Police Ranks](Police-Ranks)
+- [Weapon Stats](Weapon-Stats)
+- [Vehicle Stats](Vehicle-Stats)
+- [Creature Stats](Creature-Stats)
+- [Shop Price List](Shop-Price-List)
+- [Settings Reference](Settings-Reference)
+- [Glossary](Glossary)
