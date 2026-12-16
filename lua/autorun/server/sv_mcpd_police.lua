@@ -6292,16 +6292,42 @@ local function UpdateWantedAndPrison(now)
                 elseif pullOverEnabled and not w.surrenderOpen and now >= (w.graceUntil or 0) and now >= (w.nextPullOverRoll or 0) then
                     -- Speeding violations ONLY apply when actually driving ANY car (NEVER on foot or while noclipping!)
                     -- And ONLY when an MCPD officer or MCPD Patrol Cruiser can actually see you speeding!
-                    local speeding = inAnyCar and anySees and curSpeed >= (CONFIG.PullOverSpeedVeh or 420)
+                    -- speed is nobody's business: the police only care if you BRAKE CHECK one of their cars (twice)
+                    local speeding = false
+                    local ride = ent:InVehicle() and ent:GetVehicle()
+                    local vel = IsValid(ride) and (IsValid(ride.TBMG_ParentVehicle) and ride.TBMG_ParentVehicle or ride):GetVelocity()
+                    if vel and inAnyCar then
+                        local last = w.lastVel
+                        if last and last:Length2D() > 250 and last:Length2D() - vel:Length2D() > 170 then
+                            local way = last:GetNormalized()
+                            for _, cr in ipairs(ents.FindByClass("ent_mcpd_cruiser")) do
+                                local rel = IsValid(cr) and (cr:GetPos() - ent:GetPos())
+                                if rel and rel:Length2D() < 430 and rel:GetNormalized():Dot(way) < -0.8 and cr:GetVelocity():Dot(way) > 120 then
+                                    -- not if there was something in front to brake for
+                                    local tr = util.TraceHull({ start = ent:GetPos() + Vector(0, 0, 40), endpos = ent:GetPos() + Vector(0, 0, 40) + way * 320,
+                                        mins = Vector(-24, -24, 0), maxs = Vector(24, 24, 24), filter = { ent, ride, ride.TBMG_ParentVehicle }, mask = MASK_SOLID })
+                                    if not tr.Hit then
+                                        if now - (w.lastBrakeCheck or 0) > 20 then w.brakeChecks = 0 end
+                                        w.lastBrakeCheck, w.brakeChecks = now, (w.brakeChecks or 0) + 1
+                                        if w.brakeChecks >= 2 then speeding, w.brakeChecks = true, 0 end
+                                        break
+                                    end
+                                end
+                            end
+                        end
+                        w.lastVel = vel
+                    else
+                        w.lastVel = nil
+                    end
                     if speeding then
                         w.nextPullOverRoll = now + 2.5
-                        if math.random() < 0.42 then
+                        if true then
                             local dur = CONFIG.PullOverSeconds or 15.0
                             w.pullOverActive      = true
                             w.pullOverEnd         = now + dur
                             w.pullOverStoppedSecs = 0
                             SendPullOverState(ent, true, w.pullOverEnd)
-                            if TBMG_NotifyEvent then TBMG_NotifyEvent(ent, "[MCPD] TRAFFIC STOP! You are going too fast! You have " .. math.floor(dur) .. " seconds to pull over (stop completely) or you will automatically become a wanted suspect!") end
+                            if TBMG_NotifyEvent then TBMG_NotifyEvent(ent, "[MCPD] TRAFFIC STOP! Brake checking a police car! You have " .. math.floor(dur) .. " seconds to pull over (stop completely) or you will automatically become a wanted suspect!") end
 
                             -- Dispatch/activate a siren cruiser right behind the speeding player!
                             local assignedCruiser = false

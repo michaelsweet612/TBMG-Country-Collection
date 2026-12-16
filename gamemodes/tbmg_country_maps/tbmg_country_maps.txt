@@ -1,0 +1,7 @@
+"tbmg_country_maps"
+{
+	"base"		"sandbox"
+	"title"		"TbMg Country Maps"
+	"category"	"other"
+	"maps"		"^tbmg_"
+}

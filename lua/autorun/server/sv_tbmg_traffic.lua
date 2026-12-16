@@ -746,6 +746,10 @@ function TBMG_TRAFFIC.ApplyJeepSuspensionPhysics(ent, phys, dt, desiredSteer, de
     else
         accelRate = (math.abs(desiredSpeed) < absSpeed) and 500 or 490
     end
+    -- on the highway (sv_tbmg_roads.lua) they need to get up to 200 km/h and back down again
+    if ent.TBMG_Highway and not isPlayerDriven then
+        accelRate = (math.abs(desiredSpeed) < absSpeed) and 900 or 750
+    end
     local speedDiff = desiredSpeed - fwdSpeed
     if not isPlayerDriven then
         if speedDiff < 0 then
@@ -753,7 +757,7 @@ function TBMG_TRAFFIC.ApplyJeepSuspensionPhysics(ent, phys, dt, desiredSteer, de
             accelRate = Lerp(math.Clamp(-speedDiff / 210, 0, 1), 230, accelRate)
         else
             -- the engine pulls less hard the faster it already goes
-            accelRate = accelRate * Lerp(math.Clamp(absSpeed / 520, 0, 1), 1.0, 0.5)
+            if not ent.TBMG_Highway then accelRate = accelRate * Lerp(math.Clamp(absSpeed / 520, 0, 1), 1.0, 0.5) end
         end
     end
     local clampedDelta = math.Clamp(speedDiff, -accelRate * dt, accelRate * dt)
@@ -1013,6 +1017,7 @@ function TBMG_TRAFFIC.SpawnCivilianCar(pos, yaw, spawnerPly, isGlobalTraffic, va
     end
     if isGlobalTraffic then
         TrafficVehicles[car] = true
+        car.TBMG_Reckless = math.random() < 0.15          -- a few drive too fast and chance the lights
     end
     return car
 end

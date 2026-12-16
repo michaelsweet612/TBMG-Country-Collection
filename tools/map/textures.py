@@ -48,6 +48,56 @@ def road():
     return im
 
 
+def highway():
+    """a wide carriageway: a double line down the middle, dashed lanes either side, solid edges"""
+    im = asphalt(512, 512, (48, 49, 52))
+    d = ImageDraw.Draw(im)
+    for x in (249, 259):
+        d.rectangle((x, 0, x + 4, 511), fill=(214, 170, 36))
+    for x in (8, 499):
+        d.rectangle((x, 0, x + 5, 511), fill=(212, 214, 210))
+    for x in (128, 381):
+        for y in range(0, 512, 128):
+            d.rectangle((x, y, x + 4, y + 62), fill=(212, 214, 210))
+    return im
+
+
+def sludge():
+    """bright green wastewater with darker swirls and a scum of foam"""
+    rng2 = np.random.default_rng(5)
+    a = np.zeros((512, 512))
+    for cells, weight in ((6, 1.0), (14, 0.6), (40, 0.35), (120, 0.2)):
+        small = rng2.random((cells, cells))
+        small = np.pad(small, ((0, 1), (0, 1)), mode="wrap")                 # so that it tiles
+        big = Image.fromarray((small * 255).astype(np.uint8)).resize((512 + 512 // cells, 512 + 512 // cells), Image.BICUBIC)
+        a += np.asarray(big, float)[:512, :512] / 255 * weight
+    a = (a - a.min()) / (a.max() - a.min())
+    dark, mid, pale = np.array((26, 62, 14.)), np.array((94, 184, 30.)), np.array((214, 246, 110.))
+    t = a[..., None]
+    rgb = np.where(t < 0.62, dark + (mid - dark) * (t / 0.62), mid + (pale - mid) * ((t - 0.62) / 0.38))
+    return Image.fromarray(rgb.clip(0, 255).astype(np.uint8), "RGB"), Image.fromarray((60 + a * 120).astype(np.uint8), "L")
+
+
+def floor_light():
+    im = noise(256, 256, (168, 164, 154), 4)
+    d = ImageDraw.Draw(im)
+    for k in range(0, 256, 64):
+        d.line((k, 0, k, 255), fill=(128, 124, 116), width=2)
+        d.line((0, k, 255, k), fill=(128, 124, 116), width=2)
+    return im
+
+
+def limit(speed):
+    """a speed limit sign as on the road: red ring, black number"""
+    im = Image.new("RGB", (256, 256), (232, 232, 228))
+    d = ImageDraw.Draw(im)
+    d.ellipse((6, 6, 249, 249), fill=(196, 24, 28))
+    d.ellipse((34, 34, 221, 221), fill=(246, 246, 242))
+    d.text((128, 118), str(speed), font=font(96 if speed > 99 else 116), fill=(20, 20, 22), anchor="mm")
+    d.text((128, 186), "km/h", font=font(30), fill=(20, 20, 22), anchor="mm")
+    return im
+
+
 def crosswalk():
     im = asphalt(512, 128)
     d = ImageDraw.Draw(im)
@@ -156,11 +206,53 @@ def put(name, im, surface="concrete", lit=None, extra=None):
     vmt(os.path.join(OUT, name + ".vmt"), "LightmappedGeneric", params)
 
 
+def wastewater():
+    """Looks like radioactive sludge (the game's own slime picture) but is plain water: it hurts nobody."""
+    with open(os.path.join(OUT, "wastewater.vmt"), "w", newline="\n") as f:
+        f.write('''"LightmappedGeneric"
+{
+	"$basetexture" "tbmg/map/sludge"
+	"$selfillum" 1
+	"$surfaceprop" "water"
+	"%compilewater" 1
+	"$abovewater" 1
+	"$bottommaterial" "tbmg/map/wastewater"
+	"$fogenable" 1
+	"$fogcolor" "{46 118 30}"
+	"$fogstart" 1
+	"$fogend" 140
+	"$bumpmap" "dev/waterB_normal"
+	"Proxies"
+	{
+		"TextureScroll"
+		{
+			"texturescrollvar" "$basetexturetransform"
+			"texturescrollrate" 0.025
+			"texturescrollangle" 8
+		}
+		"TextureScroll"
+		{
+			"texturescrollvar" "$bumptransform"
+			"texturescrollrate" 0.07
+			"texturescrollangle" 100
+		}
+	}
+}
+''')
+
+
 def main():
     os.makedirs(OUT, exist_ok=True)
     put("road_lane", road())
     put("road_plain", asphalt())
     put("road_cross", crosswalk())
+    put("highway", highway())
+    put("plaster", noise(256, 256, (206, 200, 188), 3), "plaster")
+    put("floor_light", floor_light(), "tile")
+    scum, shine = sludge()
+    put("sludge", scum, "water", lit=shine)
+    for speed in (40, 60, 200):
+        put("limit_%d" % speed, limit(speed))
     put("sidewalk", sidewalk())
     put("curb", noise(64, 64, (178, 176, 170), 6))
     put("lot", lot())
@@ -179,6 +271,7 @@ def main():
         put("sign_" + key, sign(text, back), lit=None)
         glow = Image.new("L", (512, 128), 200)
         put("sign_%s_lit" % key, sign(text, back), lit=glow)
+    wastewater()
     print("painted", len(os.listdir(OUT)) // 2, "materials")
 
 

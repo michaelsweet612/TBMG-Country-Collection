@@ -39,6 +39,7 @@ CreateConVar("tbmg_show_guides",        "0",  bit.bor(FCVAR_ARCHIVE, FCVAR_REPLI
 CreateConVar("mcpd_stop_bail_seconds",  "50", bit.bor(FCVAR_ARCHIVE, FCVAR_REPLICATED), "Seconds a wanted player must stay stopped before police bail out to shoot (default 50).", 5, 120)
 CreateConVar("tbmg_traffic_trucks",     "1",  bit.bor(FCVAR_ARCHIVE, FCVAR_REPLICATED), "Allow TBMG Truck Driver semis (with killable drivers) in Global Traffic (1 = on, 0 = off).", 0, 1)
 CreateConVar("tbmg_traffic_vans",       "1",  bit.bor(FCVAR_ARCHIVE, FCVAR_REPLICATED), "Allow Civilian Vans in Global Traffic (1 = on, 0 = off).", 0, 1)
+CreateConVar("tbmg_signals",            "1",  bit.bor(FCVAR_ARCHIVE, FCVAR_REPLICATED), "TBMG traffic lights (0 = off, 1 = on TbMg maps, 2 = on every map with roads).", 0, 2)
 CreateConVar("tbmg_roads_auto",         "1",  bit.bor(FCVAR_ARCHIVE, FCVAR_REPLICATED), "TBMG cars find the map's roads by themselves (1 = on, 0 = off).", 0, 1)
 CreateConVar("tbmg_autopilot_traffic_lights", "1", bit.bor(FCVAR_ARCHIVE, FCVAR_REPLICATED), "Enable AI vehicles stopping at detected red traffic lights and auto-learning fake static lights (1 = on [default], 0 = off).", 0, 1)
 CreateConVar("tbmg_pocket_cash_limit_enabled", "1",      bit.bor(FCVAR_ARCHIVE, FCVAR_REPLICATED), "Enable physical pocket cash limit (1 = ON [default, capped by tbmg_max_pocket_cash], 0 = OFF [unlimited cash in physical pockets]).", 0, 1)
@@ -381,6 +382,7 @@ TBMG_SAVED_CONVARS = {
     tbmg_traffic_trucks           = true,
     tbmg_traffic_vans             = true,
     tbmg_roads_auto               = true,
+    tbmg_signals                  = true,
     tbmg_autopilot_traffic_lights = true,
     mcpd_random_wanted_spawns     = true,
     mcpd_random_wanted_max        = true,

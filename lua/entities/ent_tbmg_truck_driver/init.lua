@@ -655,6 +655,15 @@ function ENT:Think()
         targetSpeed  = 0
         forcedSignal = 3
     else
+        -- the moment a peaceful driver touches the highway they turn aggressive; off it they calm down again
+        if self.TBMG_Highway and self:GetIsPeaceful() then
+            self.TBMG_CalmAfter = true
+            self:SetIsPeaceful(false)
+        elseif not self.TBMG_Highway and self.TBMG_CalmAfter and (CurTime() - (self.TBMG_LastHighway or 0)) > 2 then
+            self.TBMG_CalmAfter = nil
+            self:SetIsPeaceful(true)
+        end
+        if self.TBMG_Highway then self.TBMG_LastHighway = CurTime() end
         local isPeaceful = self:GetIsPeaceful()
         if TBMG_AUTOPILOT and TBMG_AUTOPILOT.ComputeDriveCommand then
             local cmd = TBMG_AUTOPILOT.ComputeDriveCommand(self, pos, fwd, right, self.CurSpeed or 0, {
@@ -703,6 +712,7 @@ function ENT:Think()
 
     -- Realistic diesel acceleration (slower rolling coast when driver just died!)
     local accel = coastingDead and 185 or ((math.abs(targetSpeed) > math.abs(self.CurSpeed)) and 320 or 440)
+    if self.TBMG_Highway and not coastingDead then accel = (math.abs(targetSpeed) > math.abs(self.CurSpeed)) and 750 or 900 end
     local spdDelta = math.Clamp(targetSpeed - self.CurSpeed, -accel * dt, accel * dt)
     self.CurSpeed = self.CurSpeed + spdDelta
     self:SetCabSpeed(self.CurSpeed)

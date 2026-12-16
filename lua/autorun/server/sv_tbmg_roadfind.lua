@@ -83,7 +83,7 @@ function F.ReadRoadFaces(map)
     f:Close()
     if #faces == 0 or #models < 48 then return nil, "no faces" end
 
-    local roadTex = {}
+    local roadTex, fast = {}, {}
     local function isRoad(ti)
         local known = roadTex[ti]
         if known == nil then
@@ -91,7 +91,10 @@ function F.ReadRoadFaces(map)
             local nameId = i32(texdata, td * 32 + 12)
             local at = i32(strtab, nameId * 4)
             local stop = string.find(strdata, "\0", at + 1, true)
-            known = F.IsRoadName(sub(strdata, at + 1, (stop or at + 1) - 1))
+            local name = sub(strdata, at + 1, (stop or at + 1) - 1)
+            known = F.IsRoadName(name)
+            name = string.lower(name)
+            fast[ti] = string.find(name, "highway", 1, true) ~= nil or string.find(name, "freeway", 1, true) ~= nil
             roadTex[ti] = known
         end
         return known
@@ -116,6 +119,7 @@ function F.ReadRoadFaces(map)
                     z = z + f32(verts, v * 12 + 8)
                 end
                 if n >= 3 then
+                    poly.hw = fast[ti]
                     poly.z = z / n
                     local pz = f32(planes, plane * 20 + 8)
                     poly.sx, poly.sy = -f32(planes, plane * 20) / pz, -f32(planes, plane * 20 + 4) / pz     -- rise per unit east / north
@@ -151,7 +155,7 @@ local DY = { 1, 1, 0, -1, -1, -1, 0, 1 }
 
 --- returns the grid: x, y, z of every square and nb[(k - 1) * 8 + dir] = the square that way (or false)
 local function Paint(polys)
-    local at, gx, gy, gz = {}, {}, {}, {}
+    local at, gx, gy, gz, fast = {}, {}, {}, {}, {}
     local count = 0
     for _, p in ipairs(polys) do
         local x0, x1, y0, y1 = 1e9, -1e9, 1e9, -1e9
@@ -173,7 +177,9 @@ local function Paint(polys)
                         count = count + 1
                         here[#here + 1] = count
                         gx[count], gy[count], gz[count] = ix, iy, z
+                        same = count
                     end
+                    if p.hw then fast[same] = true end
                 end
             end
         end
@@ -192,7 +198,7 @@ local function Paint(polys)
             nb[(k - 1) * 8 + d] = best
         end
     end
-    local grid = { count = count, x = {}, y = {}, z = gz, nb = nb }
+    local grid = { count = count, x = {}, y = {}, z = gz, nb = nb, fast = fast }
     for k = 1, count do grid.x[k], grid.y[k] = (gx[k] + 0.5) * CELL, (gy[k] + 0.5) * CELL end
     return grid
 end
@@ -386,6 +392,13 @@ local function Graph(grid, on, cells)
     return nodes, edges
 end
 
+--- is this stretch of the middle line mostly highway?
+local function Fast(grid, path)
+    local n = 0
+    for _, k in ipairs(path) do if grid.fast[k] then n = n + 1 end end
+    return n > #path * 0.5
+end
+
 local function Length(grid, path)
     local len = 0
     for i = 2, #path do
@@ -559,6 +572,8 @@ function F.Lanes(polys)
             local forward = Lane(mid, offset, cut(e.a), cut(e.b))
             local reverse = Lane(back, offset, cut(e.b), cut(e.a))
             if #forward >= 2 and #reverse >= 2 then
+                local hw = Fast(grid, e.path)
+                forward.hw, reverse.hw = hw, hw
                 lanes[#lanes + 1] = forward
                 add(outs, e.a, { lane = #lanes, edge = e }) add(ins, e.b, { lane = #lanes, edge = e })
                 lanes[#lanes + 1] = reverse
@@ -574,7 +589,14 @@ function F.Lanes(polys)
         for _, i in ipairs(arriving) do
             local any = false
             for _, o in ipairs(outs[node] or {}) do
-                if o.edge ~= i.edge then links[#links + 1] = { i.lane, o.lane, junction = busy and junction or nil } any = true end
+                if o.edge ~= i.edge then
+                    -- no doubling back: at a slip or a fork, only joins a car could actually steer round
+                    local a, b = lanes[i.lane], lanes[o.lane]
+                    local ax, ay = a[#a].x - a[#a - 1].x, a[#a].y - a[#a - 1].y
+                    local bx, by = b[2].x - b[1].x, b[2].y - b[1].y
+                    local dot = (ax * bx + ay * by) / max(1, sqrt((ax * ax + ay * ay) * (bx * bx + by * by)))
+                    if dot > -0.55 then links[#links + 1] = { i.lane, o.lane, junction = busy and junction or nil } any = true end
+                end
             end
             if not any then                                     -- a dead end: turn round
                 for _, o in ipairs(outs[node] or {}) do

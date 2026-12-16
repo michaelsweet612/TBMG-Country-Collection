@@ -22,6 +22,9 @@ TBMG_ROADS = TBMG_ROADS or {}
 local R = TBMG_ROADS
 
 local STEP, BEND_STEP = 80, 40      -- a point every so often, closer together in bends
+R.CityLimit     = 437               -- 40 km/h in map units a second
+R.HighwaySpeed  = 2187              -- 200 km/h
+local CITY_BRAKE, FAST_BRAKE = 200, 650
 local JOIN       = 200              -- lines this close make a junction
 local MAX_POINTS = 8000
 local CELL       = 256
@@ -164,7 +167,7 @@ function R.Build()
             if i > 1 then s = s + Flat(pts[i - 1], p) end
             local a, b = pts[max(i - 1, 1)], pts[min(i + 1, #pts)]
             local dx, dy = Unit(b.x - a.x, b.y - a.y)
-            local node = { pos = p, dx = dx, dy = dy, road = r, s = s, turns = {}, id = #nodes + 1, auto = r <= autoCount }
+            local node = { pos = p, dx = dx, dy = dy, road = r, s = s, turns = {}, id = #nodes + 1, auto = r <= autoCount, hw = pts.hw }
             nodes[node.id] = node
             ids[i] = node.id
             local gx, gy = floor(p.x / CELL), floor(p.y / CELL)
@@ -243,6 +246,27 @@ function R.Build()
             turnCount = turnCount + 1
         end
     end
+
+    -- junctions: which lanes arrive (sv_tbmg_signals.lua puts lights on the busy ones)
+    R.Junctions = {}
+    for _, link in ipairs(R.Auto.links) do
+        local a = roads[link[1]]
+        if link.junction and a then
+            local e = nodes[a[#a]]
+            local j = R.Junctions[link.junction]
+            if not j then j = { id = link.junction, approaches = {}, seen = {}, x = 0, y = 0, z = e.pos.z } R.Junctions[link.junction] = j end
+            if not j.seen[e.id] then
+                j.seen[e.id] = true
+                j.approaches[#j.approaches + 1] = { pos = e.pos, dx = e.dx, dy = e.dy, hw = e.hw }
+                j.x, j.y = j.x + e.pos.x, j.y + e.pos.y
+                if e.hw then j.highway = true end
+            end
+        end
+    end
+    for _, j in pairs(R.Junctions) do
+        j.x, j.y = j.x / #j.approaches, j.y / #j.approaches
+    end
+    hook.Run("TBMG_RoadsBuilt")
 end
 
 function R.HasRoads() return #nodes > 0 end
@@ -361,11 +385,11 @@ local function Choose(n, rp)
     return list[#list][1]
 end
 
-local function Push(rp, pos, kind, junction)
+local function Push(rp, pos, kind, junction, hw, from)
     local last = rp.q[#rp.q]
     local len = last and Flat(last.pos, pos) or 0
     if last and len < 4 then return end
-    rp.q[#rp.q + 1] = { pos = pos, kind = kind, len = len, junction = junction }
+    rp.q[#rp.q + 1] = { pos = pos, kind = kind, len = len, junction = junction, hw = hw, from = from }
     rp.len = rp.len + len
 end
 
@@ -373,17 +397,19 @@ local function Extend(rp, want)
     local guard = 0
     while rp.len < want and guard < 60 and not rp.turnRound do
         guard = guard + 1
-        local c = Choose(nodes[rp.tail], rp)
+        local e = nodes[rp.tail]
+        local c = Choose(e, rp)
         if not c then break end
         if c.threePoint then
             rp.turnRound = c.to                       -- drive to the end of the lane, then turn in the road
             break
         end
         if c.via then
-            for _, p in ipairs(c.via) do Push(rp, p, c.kind, c.junction) end
+            local hw = e.hw and nodes[c.to].hw or nil
+            for _, p in ipairs(c.via) do Push(rp, p, c.kind, c.junction, hw, e) end
             rp.skip = 4                     -- no turning again straight out of a turn
         else
-            Push(rp, nodes[c.to].pos, 0)
+            Push(rp, nodes[c.to].pos, 0, nil, nodes[c.to].hw)
             rp.skip = rp.skip - 1
         end
         rp.tail = c.to
@@ -401,7 +427,7 @@ local function Acquire(pos, nose)
     end)
     if not best then return nil end
     local rp = { q = {}, len = 0, tail = best.id, skip = 0, stamp = nodes }
-    Push(rp, best.pos, 0)
+    Push(rp, best.pos, 0, nil, best.hw)
     Extend(rp, 200)
     return rp
 end
@@ -438,25 +464,65 @@ end
 -- One car at a time in a junction: whoever gets there first goes, the others stop short and wait.
 local claims = {}
 
---- how far to the next junction on our way (0 when we are in it), and which one
-local function NextJunction(rp)
+--- how far to the next junction on our way (0 when we are in it), and the point that starts it
+local function NextJunction(rp, reach)
     local along = 0
     for i = 2, #rp.q do
-        local j = rp.q[i].junction
-        if j then return along, j end
+        if rp.q[i].junction then return along, rp.q[i] end
         along = along + rp.q[i].len
-        if along > 500 then break end
+        if along > reach then break end
     end
     return nil
 end
 
+local driving = setmetatable({}, { __mode = "k" })          -- who is on the roads just now
+R.Driving = driving
+
+--- is anything coming along the highway towards this junction?
+local function HighwayBusy(ent, j, now)
+    local junction = R.Junctions and R.Junctions[j]
+    if not junction then return false end
+    for car, t in pairs(driving) do
+        if car ~= ent and IsValid(car) and now - t < 1 and car.TBMG_Highway then
+            local p = car:GetPos()
+            local dx, dy = junction.x - p.x, junction.y - p.y
+            local d = dx * dx + dy * dy
+            if d < 2600 * 2600 then
+                local v = car:GetVelocity()
+                if car.CurSpeed then v = car:GetForward() * car.CurSpeed end
+                if v.x * dx + v.y * dy > 0 and d > 100 * 100 then return true end       -- and still on its way in
+            end
+        end
+    end
+    return false
+end
+
 --- may we go on?  Returns nil, or how far short of the junction we are and must stop
-local function JunctionWait(ent, rp, pos, now)
-    local far, j = NextJunction(rp)
+local function JunctionWait(ent, rp, pos, now, absSpd, opts, onFast)
+    local far, point = NextJunction(rp, max(500, absSpd * absSpd / (2 * FAST_BRAKE) + 400))
+    local j = point and point.junction
     local mine = ent.RP_Junction
     if mine and mine ~= j and claims[mine] and claims[mine].ent == ent then claims[mine] = nil end      -- we are through
     ent.RP_Junction = nil
-    if not j or far > 320 then return nil end
+    if not j then return nil end
+    local from = point.from
+    -- on the highway you go straight through: it is for those joining to wait
+    if onFast and point.kind == 0 then return nil end
+    if from and TBMG_SIGNALS and not opts.brushOnly and not opts.isEmergency and far > 20 then
+        local state = TBMG_SIGNALS.State(j, from.dx, from.dy, ent)
+        if state then
+            local reckless = ent.TBMG_Reckless and (ent.RP_RunLight == j or (ent.RP_RunLight ~= -j and math.random() < 0.4))
+            ent.RP_RunLight = reckless and j or -j
+            local stops = state == "red" or (state == "yellow" and far > absSpd * absSpd / (2 * 320) + 30)
+            if stops and not reckless then return far end
+            if stops and far < 60 then ent.TBMG_RanRed = now end
+            if (point.kind or 0) ~= 1 then return nil end           -- only those turning left take turns on green
+        end
+    end
+    if far > 320 then return nil end
+    local joining = R.Junctions and R.Junctions[j] and R.Junctions[j].highway and not (from and from.hw)
+    if joining and far > 20 and HighwayBusy(ent, j, now) then return far end
+    if ent.TBMG_Reckless and math.random() < 0.02 then ent.TBMG_CutOff = now return nil end     -- barges in
     local c = claims[j]
     local taken = c and c.ent ~= ent and IsValid(c.ent) and c.ent.RP_Junction == j and now < c.until_
         and c.ent:GetPos():DistToSqr(pos) < 900 * 900
@@ -467,7 +533,9 @@ local function JunctionWait(ent, rp, pos, now)
 end
 
 --- the fastest we may go now, given the bends coming (and the end of the line, if that's near)
-local function BendSpeed(rp, from, cruise)
+local function BendSpeed(rp, from, cruise, fast, slow)
+    local brake = fast and FAST_BRAKE or CITY_BRAKE
+    local reach = fast and max(900, cruise * cruise / (2 * brake) + 500) or 700
     local limit, along = cruise, 0
     local prev, hx, hy = from, nil, nil
     local turn, over = 0, 0
@@ -482,16 +550,17 @@ local function BendSpeed(rp, from, cruise)
                 over = min(140, over + d)
                 local k = turn / max(over, 80)
                 if k > 0.0004 then
-                    local bend = max(95, sqrt(190 / k))
-                    limit = min(limit, sqrt(bend * bend + 2 * 200 * max(0, along - 40)))
+                    local bend = max(95, sqrt((fast and 250 or 190) / k))
+                    limit = min(limit, sqrt(bend * bend + 2 * brake * max(0, along - 40)))
                 end
             end
             hx, hy, prev, along = nx, ny, p, along + d
+            if fast and not rp.q[i].hw then limit = min(limit, sqrt(slow * slow + 2 * brake * along)) end
         end
-        if along > 700 then break end
+        if along > reach then break end
     end
     local n = nodes[rp.tail]
-    if rp.turnRound or (not n.next and #n.turns == 0) then limit = min(limit, sqrt(2 * 200 * max(0, along - 40)) + 25) end
+    if rp.turnRound or (not n.next and #n.turns == 0) then limit = min(limit, sqrt(2 * brake * max(0, along - 40)) + 25) end
     return limit, along
 end
 
@@ -530,13 +599,16 @@ end
 
 --- Returns a drive command following the roads, or nil to leave it to the ordinary autopilot.
 function R.Drive(ent, pos, nose, absSpd, prof, opts, cruise, filter, redStop, redDist)
-    ent.RP_Seek = nil
+    ent.RP_Seek, ent.TBMG_Highway = nil, nil
     if #nodes == 0 then return nil end
     local now = CurTime()
+    driving[ent] = now
     if now < (ent.RP_YieldUntil or 0) then return nil end
 
-    local goal = not opts.isFleeing and opts.goalPos or nil
-    if goal and pos:DistToSqr(goal) < 900 * 900 then ent.RP = nil return nil end     -- the last stretch
+    local stop = ent.TBMG_Stopping
+    if stop and not IsValid(stop.car) then stop = nil end
+    local goal = stop and stop.car:GetPos() or (not opts.isFleeing and opts.goalPos) or nil
+    if not stop and goal and pos:DistToSqr(goal) < 900 * 900 then ent.RP = nil return nil end     -- the last stretch
 
     if ent.RP_Turn then
         local cmd = ThreePoint(ent, pos, nose, now)
@@ -568,17 +640,23 @@ function R.Drive(ent, pos, nose, absSpd, prof, opts, cruise, filter, redStop, re
         here, off = Project(rp, pos)
     end
 
-    if goal then
+    if goal and not (stop and pos:DistToSqr(goal) < 700 * 700) then
         if now >= (rp.nextRoute or 0) or not rp.goal or rp.goal:DistToSqr(goal) > 500 * 500 then
             rp.nextRoute, rp.goal = now + 4, goal
             rp.plan = R.Route(rp.tail, goal)
         end
-        if not rp.plan then return nil end
+        if not rp.plan and not stop then return nil end
     else
         rp.plan = nil
     end
 
-    Extend(rp, 950)
+    local fast = rp.q[1] and rp.q[1].hw or (rp.q[2] and rp.q[2].hw) or false
+    local slow = cruise                                              -- what we would do in town
+    if ent.TBMG_Reckless then slow = slow * 1.4 end
+    if stop then slow = math.max(slow, 620) end                       -- catching up with somebody
+    if fast then cruise = R.HighwaySpeed * (ent.AP_SpeedHabit or 1) else cruise = slow end
+    if fast then ent.TBMG_Highway = true end
+    Extend(rp, fast and max(950, absSpd * absSpd / (2 * FAST_BRAKE) + 900) or 950)
     if rp.turnRound and rp.len - Flat(rp.q[1].pos, here) < 70 and absSpd < 130 then
         local n = nodes[rp.tail]
         ent.RP_Turn = { phase = 1, to = rp.turnRound, fx = n.dx, fy = n.dy, from = pos, since = now }
@@ -597,7 +675,7 @@ function R.Drive(ent, pos, nose, absSpd, prof, opts, cruise, filter, redStop, re
     if nextX * nose.x + nextY * nose.y < -0.5 then return Yield(ent, now, 3) end      -- facing the wrong way: turn about
 
     -- steer: the arc that reaches a point a little way up the road, turned into wheel angle
-    local look = math.Clamp(105 + absSpd * 0.42, 115, 320)
+    local look = math.Clamp(105 + absSpd * 0.42, 115, fast and 950 or 320)
     if (prof.halfL or 100) > 130 then look = look + 50 end
     local aim = PointAt(rp, here, look)
     local ax, ay = aim.x - pos.x, aim.y - pos.y
@@ -608,7 +686,7 @@ function R.Drive(ent, pos, nose, absSpd, prof, opts, cruise, filter, redStop, re
     local dyn = TBMG_TRAFFIC.GetDyn(ent)
     local steer = math.Clamp(math.atan(2 * sinA * dyn.L / dist) / math.rad(dyn.maxDeg), -1, 1)
 
-    local speed, remaining = BendSpeed(rp, here, cruise)
+    local speed, remaining = BendSpeed(rp, here, cruise, fast, slow)
     local braking, honk = false, false
 
     -- anything in the way, looking along the road itself rather than straight ahead (the map's own walls
@@ -619,7 +697,12 @@ function R.Drive(ent, pos, nose, absSpd, prof, opts, cruise, filter, redStop, re
             rp.nextLook = now + 0.1
             local gap, hit = 1e9, nil
             local from, travelled = pos, 0
-            for _, reach in ipairs({ 170, 190 + min(200, absSpd * 0.45) }) do
+            local reaches = { 170, 190 + min(200, absSpd * 0.45) }
+            if fast then
+                local need = absSpd * absSpd / (2 * FAST_BRAKE) + 300 - 380
+                while need > 0 do reaches[#reaches + 1] = min(550, need) need = need - 550 end
+            end
+            for _, reach in ipairs(reaches) do
                 local to = PointAt(rp, here, travelled + reach)
                 local d = to - from
                 d.z = 0
@@ -642,7 +725,10 @@ function R.Drive(ent, pos, nose, absSpd, prof, opts, cruise, filter, redStop, re
         if hit and hit.RP_WaitFor == ent and ent:EntIndex() < hit:EntIndex() and rp.gap > 30 then hit = nil end
         ent.RP_WaitFor = nil
         if hit then
-            local safe = sqrt(2 * 260 * max(0, rp.gap - 34))
+            local v = hit:GetVelocity()
+            if hit.CurSpeed then v = hit:GetForward() * hit.CurSpeed end
+            local lead = max(0, v.x * nose.x + v.y * nose.y)                 -- how fast they are going our way
+            local safe = sqrt(lead * lead + 2 * (fast and FAST_BRAKE or 260) * max(0, rp.gap - (fast and 90 or 34)))
             if safe < speed then
                 speed = safe
                 braking = safe < absSpd - 25
@@ -660,7 +746,7 @@ function R.Drive(ent, pos, nose, absSpd, prof, opts, cruise, filter, redStop, re
         else
             ent.RP_Blocked = nil
         end
-        if not opts.ignoreTrafficYield and TBMG_TRAFFIC.ComputeTrafficFollowSpeed then
+        if not fast and not opts.ignoreTrafficYield and TBMG_TRAFFIC.ComputeTrafficFollowSpeed then
             local cap, brake = TBMG_TRAFFIC.ComputeTrafficFollowSpeed(ent, pos, nose, cruise)
             if cap and not (ent.RP_WaitFor == nil and hit == nil and rp.hit and cap < 20) then
                 speed, braking = min(speed, cap), braking or brake
@@ -668,9 +754,9 @@ function R.Drive(ent, pos, nose, absSpd, prof, opts, cruise, filter, redStop, re
         end
     end
 
-    local short = not ram and JunctionWait(ent, rp, pos, now)
+    local short = not ram and JunctionWait(ent, rp, pos, now, absSpd, opts, fast)
     if short then
-        local stop = sqrt(2 * 230 * max(0, short - 130))
+        local stop = sqrt(2 * (fast and FAST_BRAKE or 230) * max(0, short - 60))
         if stop < speed then speed, braking = stop, stop < absSpd - 20 end
     end
 
@@ -694,6 +780,15 @@ function R.Drive(ent, pos, nose, absSpd, prof, opts, cruise, filter, redStop, re
         if now - ent.RP_End > 2 then ent.RP_End = nil return Yield(ent, now, 8) end   -- a dead end
     else
         ent.RP_End = nil
+    end
+
+    if stop then
+        if ent.SetSirenActive then ent:SetSirenActive(true) end       -- cars pull over for this
+        local d = pos:Distance(stop.car:GetPos())
+        local theirs = stop.car:GetVelocity():Length2D()
+        if d < 300 and theirs < 40 then speed, braking = 0, true                         -- pull up behind
+        elseif d < 450 then speed = min(speed, theirs + 90) end
+        if speed < 1 then ent.RP_Stuck, ent.RP_Blocked = nil, nil end
     end
 
     return {

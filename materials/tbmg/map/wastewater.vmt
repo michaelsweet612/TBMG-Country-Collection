@@ -1,0 +1,29 @@
+"LightmappedGeneric"
+{
+	"$basetexture" "tbmg/map/sludge"
+	"$selfillum" 1
+	"$surfaceprop" "water"
+	"%compilewater" 1
+	"$abovewater" 1
+	"$bottommaterial" "tbmg/map/wastewater"
+	"$fogenable" 1
+	"$fogcolor" "{46 118 30}"
+	"$fogstart" 1
+	"$fogend" 140
+	"$bumpmap" "dev/waterB_normal"
+	"Proxies"
+	{
+		"TextureScroll"
+		{
+			"texturescrollvar" "$basetexturetransform"
+			"texturescrollrate" 0.025
+			"texturescrollangle" 8
+		}
+		"TextureScroll"
+		{
+			"texturescrollvar" "$bumptransform"
+			"texturescrollrate" 0.07
+			"texturescrollangle" 100
+		}
+	}
+}
