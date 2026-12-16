@@ -10,7 +10,7 @@ There is also a page for [every setting, item, weapon, vehicle and creature](All
 
 | Page | What's on it |
 |---|---|
-| [Player Questions](Player-Questions) | 79 pages, one for each "how do I" question |
+| [Player Questions](Player-Questions) | 120 pages, one for each question players ask |
 | [FAQ](FAQ) | Questions and answers, and why things are the way they are |
 | [Getting Started](Getting-Started) | Your first ten minutes |
 | [Playing as a Cop](Playing-as-a-Cop) | A guide to the police side |
