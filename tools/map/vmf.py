@@ -44,6 +44,8 @@ class Vmf:
     def __init__(self):
         self.solids, self.ents, self.next = [], [], 10
         self.details = []
+        self.holes = []                     # spaces to leave empty in anything made with carve()
+        self.spots, self.barred = [], []
         self.walls = []                     # building footprints (x0, y0, x1, y1)
         self.brushes = 0
         self.boxes = []                     # the space every solid takes: (x0, y0, z0, x1, y1, z1)
@@ -202,6 +204,34 @@ class Vmf:
             faces.append(((lo[i], lo[j], top[j]), side))
         self.solid(faces, detail, lm)
 
+    def carve(self, x0, y0, z0, x1, y1, z1, mats, detail=False, lm=32):
+        """a box with every hole in self.holes cut out of it (ground, roads and walls that have openings)"""
+        if isinstance(mats, dict):                                    # seen from the sewers and cellars below
+            mats = dict({"bottom": "concrete/concretewall008a"}, **mats)
+        pieces = [(x0, y0, z0, x1, y1, z1)]
+        for h in self.holes:
+            out = []
+            for p in pieces:
+                if not all(h[i] < p[i + 3] and h[i + 3] > p[i] for i in range(3)):
+                    out.append(p)
+                    continue
+                p = list(p)
+                for i in range(3):                                    # slice off what sticks out on each side
+                    if p[i] < h[i]:
+                        q = list(p)
+                        q[i + 3] = h[i]
+                        out.append(tuple(q))
+                        p[i] = h[i]
+                    if p[i + 3] > h[i + 3]:
+                        q = list(p)
+                        q[i] = h[i + 3]
+                        out.append(tuple(q))
+                        p[i + 3] = h[i + 3]
+            pieces = out
+        for p in pieces:
+            if p[3] - p[0] >= 1 and p[4] - p[1] >= 1 and p[5] - p[2] >= 1:
+                self.box(*p, mats, detail=detail, lm=lm)
+
     def extrude(self, outline, a0, a1, mat, along="y", detail=True, lm=32):
         """a flat shape standing upright, given thickness: outline is [(x or y, z)], stretched from a0 to a1 along `along`"""
         P = (lambda a, p: (p[0], a, p[1])) if along == "y" else (lambda a, p: (a, p[0], p[1]))
@@ -229,6 +259,8 @@ class Vmf:
 
     def static(self, model, x, y, z, yaw=0, solid=6, fade=0, **keys):
         v = dict(origin="%d %d %d" % (x, y, z), angles="0 %d 0" % yaw, model=model, solid=solid, skin=0)
+        if not fade and ("props_interiors/" in model or "props_junk/" in model or "furniture" in model):
+            fade = 1800                                   # small things fade away at a distance
         if fade:
             v.update(fademindist=fade, fademaxdist=fade + 1200)
         v.update(keys)
@@ -258,6 +290,18 @@ class Vmf:
         self.ent("info_node", origin="%d %d %d" % (x, y, z))
         return self.nodes
 
+    def bar_links(self):
+        """NPCs may not plan a way across any of the lines in self.barred (a gate that stays shut for them)"""
+        def side(p, q, r):
+            return (q[0] - p[0]) * (r[1] - p[1]) - (q[1] - p[1]) * (r[0] - p[0])
+        for p, q in self.barred:
+            near = [s for s in self.spots if abs(s[1] - p[0]) < 1000 and abs(s[2] - p[1]) < 1000 and s[3] < 150]
+            for i, a in enumerate(near):
+                for b in near[i + 1:]:
+                    u, w = a[1:3], b[1:3]
+                    if side(p, q, u) * side(p, q, w) < 0 and side(u, w, p) * side(u, w, q) < 0:
+                        self.ent("info_node_link", origin="0 0 0", startnode=a[0], endnode=b[0], initialstate=0, linktype=1)
+
     def link(self, a, b):
         """make sure NPCs know they can walk from one node to the other (through a door or a gate)"""
         self.ent("info_node_link", origin="0 0 0", startnode=a, endnode=b, initialstate=1, linktype=1)
@@ -266,6 +310,8 @@ class Vmf:
         if classname in ("info_node", "info_node_air"):
             self.nodes += 1
             keys["nodeid"] = self.nodes
+            if classname == "info_node":
+                self.spots.append((self.nodes,) + tuple(float(k) for k in keys["origin"].split()))
         body = "".join('\t"%s" "%s"\n' % (k.rstrip("_"), v) for k, v in keys.items())
         self.ents.append('entity\n{\n\t"id" "%d"\n\t"classname" "%s"\n%s}\n' % (self.uid(), classname, body))
 
@@ -275,12 +321,11 @@ class Vmf:
                 % sky + "".join(self.solids) + "}\n" + "".join(self.ents) + ('entity\n{\n\t"id" "%d"\n\t"classname" "func_detail"\n%s}\n' % (self.uid(), "".join(self.details))))
 
 
-def board(v, name, x, y, z, w, h, facing, pixels=(512, 128)):
+def board(v, name, x, y, z, w, h, facing, pixels=(512, 128), plain="tbmg/map/curb"):
     """a painted board `w` x `h` standing at (x, y, z = its bottom), readable from `facing` (n, s, e or w)"""
     su, sv = w / pixels[0], h / pixels[1]
     down = "[0 0 -1 %g] %g" % ((z + h) / sv, sv)
     half = w / 2
-    plain = "tbmg/map/curb"
     mats = {"sides": plain, "top": plain, "bottom": plain}
     if facing in "ns":
         u = "[1 0 0 %g] %g" % (-(x - half) / su, su) if facing == "s" else "[-1 0 0 %g] %g" % ((x + half) / su, su)

@@ -2,6 +2,7 @@
 
 The game joins two ground nodes that are less than 720 apart and can walk to one another.
 """
+import hills
 import re
 
 import canals
@@ -50,7 +51,6 @@ class Room:
 
 def build(v, city, streets, blocks, cuts_ns, cuts_ew):
     """city = the city's rectangle; blocks = the building blocks; cuts = where the streets' edges are"""
-    ditch = countryside.HOLES[0]
     room = Room(v)
     seen = set()
     for text in v.ents:                                                     # the ones placed by hand
@@ -60,7 +60,7 @@ def build(v, city, streets, blocks, cuts_ns, cuts_ew):
 
     def put(x, y, z, force=False):
         key = (int(x // 130), int(y // 130), int(z // 100))
-        if key in seen or (not force and not room.free(x, y, z)):
+        if key in seen or hills.height(x, y) > 30 or (not force and not room.free(x, y, z)):
             return 0
         seen.add(key)
         v.ent("info_node", origin="%d %d %d" % (x, y, z + 8))
@@ -113,21 +113,29 @@ def build(v, city, streets, blocks, cuts_ns, cuts_ew):
                 v.link(a, b)
     # the open country, the woods, the corrupted forest and along the roads out
     # the crossing roads over the highway
-    for (cx, cy), o, a in highway.JUNCTIONS:
+    for (cx, cy), o, a, out in highway.JUNCTIONS:
         chain = []
-        for u in range(highway.START - 200, 13401, 300):
-            z = 8 if u <= highway.START else min(highway.BRIDGE, 2 + (highway.BRIDGE - 2) * (u - highway.START) // (10850 - highway.START)) + 8
+        start, end = out - 2800, out + (2800 if out == highway.SOUTH else 1200)
+        for u in range(start - 200, end + 1, 300):
+            rise = min(1.0, (u - start) / 1450.0, (out + 2800 - u) / 1450.0) if out == highway.SOUTH else min(1.0, (u - start) / 1450.0)
+            z = 8 if rise <= 0 else int(2 + (highway.BRIDGE - 2) * rise) + 8
             chain.append(v.node(cx + o[0] * u, cy + o[1] * u, z))
         for p, q in zip(chain, chain[1:]):
             v.link(p, q)
     edge = highway.INNER - 240
-    for x in span(-edge, edge, 600):
-        for y in span(-edge, edge, 600):
+    for x in span(-edge, edge, 700):
+        for y in span(-(highway.SOUTH - highway.FOOT - 240), edge, 700):
             inside_city = city[0] - 128 < x < city[2] + 128 and city[1] - 128 < y < city[3] + 128
             in_canal = any(c[0] - 120 < x < c[2] + 120 and c[1] - 180 < y < c[3] + 180 for c in canals.CANALS)
+            if not inside_city and not in_canal and not highway.busy(x, y, 100):
+                made += put(x, y, 0)
+    # the open countryside, away from its roads (those have their own)
+    made += put(4330, canals.CANALS[1][1] - 460, 0, True)            # between the city and the north canal's ramp
+    for x in span(countryside.REGION[0] + 300, countryside.REGION[2] - 300, 600):
+        for y in span(countryside.REGION[1] + 300, countryside.REGION[3] - 200, 600):
+            ditched = countryside.DITCH[0] - 80 < x < countryside.DITCH[1] + 80
             hill = mountain.FOOT[0] - 80 < x < mountain.FOOT[2] + 80 and mountain.FOOT[1] - 80 < y < mountain.FOOT[3] + 80
-            ditched = ditch[0] - 80 < x < ditch[2] + 80 and ditch[1] < y < ditch[3]
-            if not inside_city and not in_canal and not hill and not ditched and not highway.busy(x, y, 100):
+            if not ditched and not hill and not highway.busy(x, y, 100):
                 made += put(x, y, 0)
     rx0, ry0, rx1, ry1 = extras.ROT
     for x in span(rx0 + 160, rx1 - 120, 380):

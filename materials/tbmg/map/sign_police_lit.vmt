@@ -1,6 +1,6 @@
 "LightmappedGeneric"
 {
-	"$basetexture" "tbmg/map/sign_mcpd_lit"
+	"$basetexture" "tbmg/map/sign_police_lit"
 	"$surfaceprop" "metal"
 	"$selfillum" "1"
 }

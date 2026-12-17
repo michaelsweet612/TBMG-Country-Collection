@@ -23,7 +23,7 @@ local MAX_CHAOS = 14            -- the most monsters and burning things at once,
 S.On = S.On or {}
 local made = {}                 -- everything chaos has spawned, so that switching off takes it away
 
-local function ourMap() return string.StartWith(game.GetMap(), "tbmg_city") end
+local function ourMap() return string.StartWith(game.GetMap(), "tbmg_main_city") end
 
 local function lamps(name)
     for _, e in ipairs(ents.FindByName("tbmg_lamp_" .. name .. "_green")) do e:Fire(S.On[name] and "Enable" or "Disable") end

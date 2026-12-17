@@ -1,10 +1,10 @@
-"""Build the TbMg City maps (tbmg_city by day, tbmg_city_night) from scratch and compile them.
+"""Build the TbMg Main City maps (tbmg_main_city_optimized by day, tbmg_main_city_night_optimized) from scratch and compile them.
 
 The city, a highway ring round it, two concrete canals with bridges (canals.py), buildings you can walk
 into (interiors.py), and a gas station, a corrupted forest and the far skyline with the Citadel (extras.py).
 
 usage: python city.py            (both)      python city.py day | night
-Needs textures.py and lamp.py to have been run. Uses Garry's Mod's own vbsp, vvis and vrad.
+Needs textures.py, rail.py and trafficlight.py to have been run. Uses Garry's Mod's own vbsp, vvis and vrad.
 """
 import filecmp
 import math
@@ -16,12 +16,16 @@ import sys
 
 import canals
 import countryside
+import hills
 import extras
+import haunted
 import highway
 import mansion
 import mountain
 import nodes
 import secret
+import town
+import under
 from vmf import Vmf, board, facade, strip
 
 HERE = os.path.dirname(os.path.abspath(__file__))
@@ -39,7 +43,7 @@ EW = [(-3200, 512), (-500, 512), (2200, 640), (4900, 512), (7400, 512)]         
 CITY = (NS[0][0] - 256, EW[0][0] - 256, NS[-1][0] + 256, EW[-1][0] + 256)                  # x0, y0, x1, y1
 # roads from the city out to where they climb over the highway: (runs north-south?, middle, from, to)
 LINKS = [(False, 2200, -highway.START, CITY[0]), (False, 2200, CITY[2], highway.START), (True, -1100, CITY[3], highway.START),
-         (True, -1100, -highway.START, CITY[1])]
+         (True, -1100, -(highway.SOUTH - 2800), CITY[1])]
 INNER = highway.INNER
 
 
@@ -68,7 +72,7 @@ def streets(v):
             ns, ew = road_at(NS, x0, x1), road_at(EW, y0, y1)
             w, h = x1 - x0, y1 - y0
             if ns and ew:                                            # a junction
-                v.box(x0, y0, -64, x1, y1, 0, {"top": "tbmg/map/road_plain"}, lm=32)
+                v.carve(x0, y0, -64, x1, y1, 0, {"top": "tbmg/map/road_plain"}, detail=FLOOR_DETAIL, lm=32)
             elif ns or ew:
                 north = bool(ns)
                 lo, hi = (y0, y1) if north else (x0, x1)
@@ -78,7 +82,7 @@ def streets(v):
                         tex = "tbmg/map/road_plain"
                     else:
                         tex = strip("tbmg/map/road_lane", north, x0 if north else y0, w if north else h)
-                    v.box(r[0], r[1], -64, r[2], r[3], 0, {"top": tex}, lm=32)
+                    v.carve(r[0], r[1], -64, r[2], r[3], 0, {"top": tex}, detail=FLOOR_DETAIL, lm=32)
             else:
                 blocks.append((x0, y0, x1, y1))
     return blocks
@@ -89,11 +93,11 @@ def pave(v, block, ground):
     x0, y0, x1, y1 = block
     ix0, iy0, ix1, iy1 = x0 + SIDE, y0 + SIDE, x1 - SIDE, y1 - SIDE
     walk = {"top": "tbmg/map/sidewalk", "sides": "tbmg/map/curb"}
-    v.box(x0, y0, -64, ix0, y1, CURB, walk, lm=32)
-    v.box(ix1, y0, -64, x1, y1, CURB, walk, lm=32)
-    v.box(ix0, y0, -64, ix1, iy0, CURB, walk, lm=32)
-    v.box(ix0, iy1, -64, ix1, y1, CURB, walk, lm=32)
-    v.box(ix0, iy0, -64, ix1, iy1, CURB, {"top": ground}, lm=48)
+    v.carve(x0, y0, -64, ix0, y1, CURB, walk, detail=FLOOR_DETAIL, lm=32)
+    v.carve(ix1, y0, -64, x1, y1, CURB, walk, detail=FLOOR_DETAIL, lm=32)
+    v.carve(ix0, y0, -64, ix1, iy0, CURB, walk, detail=FLOOR_DETAIL, lm=32)
+    v.carve(ix0, iy1, -64, ix1, y1, CURB, walk, detail=FLOOR_DETAIL, lm=32)
+    v.carve(ix0, iy0, -64, ix1, iy1, CURB, {"top": ground}, detail=FLOOR_DETAIL, lm=48)
     return ix0, iy0, ix1, iy1
 
 
@@ -109,7 +113,8 @@ UPPER = {"001d": [], "002c": [(.12, .21, .37, .74), (.61, .21, .87, .74)], "003d
          "004c": [(.11, .13, .37, .62), (.62, .13, .87, .62)], "005c": [(.16, .20, .42, .68), (.59, .20, .86, .68)],
          "005d": [(.15, .24, .41, .73), (.59, .24, .85, .73)], "012c": [(.16, .26, .39, .78), (.60, .26, .83, .78)],
          "019c": [(.16, .19, .40, .68), (.60, .19, .83, .68)], "019d": [(.14, .32, .37, .81), (.57, .32, .80, .81)]}
-MAX_LAMPS = 600                     # each is a brush, and a map may only have 8192
+FLOOR_DETAIL = os.environ.get("TBMG_NO_DETAIL") is None          # flat ground and roads are detail: they need not split the world
+MAX_LAMPS = 260                     # each is a brush, and a map may only have 8192
 
 
 def lit_windows(v, rng, x0, y0, x1, y1, base, floors, rects):
@@ -119,7 +124,7 @@ def lit_windows(v, rng, x0, y0, x1, y1, base, floors, rects):
         for floor in range(floors):
             for i in range((along1 - along0) // 128):
                 for u0, v0, u1, v1 in rects:
-                    if v.lamps >= MAX_LAMPS or rng.random() > 0.022:
+                    if v.lamps >= MAX_LAMPS or rng.random() > 0.011:
                         continue
                     a, b = along0 + (i + u0) * 128, along0 + (i + u1) * 128
                     top = base + (floor + 1) * 128 - v0 * 128
@@ -128,7 +133,8 @@ def lit_windows(v, rng, x0, y0, x1, y1, base, floors, rects):
                     out = -1 if face in "sw" else 1
                     mid = (a + b) / 2
                     x, y = (mid, at + out) if face in "sn" else (at + out, mid)
-                    board(v, "tbmg/map/lit_window", round(x), round(y), round(low), round(b - a), round(top - low), face, pixels=(64, 128))
+                    board(v, "tbmg/map/lit_window", round(x), round(y), round(low), round(b - a), round(top - low), face, pixels=(64, 128),
+                          plain="tools/toolsnodraw")          # only the pane itself: the map is near its limit
                     v.lamps += 1
 
 
@@ -170,14 +176,16 @@ def column_row(block):
 
 
 # which block (column from the west, row from the south) holds what
-SPECIAL = {(1, 1): "hotel", (2, 1): "mcpd", (3, 1): "market", (1, 2): "hospital", (2, 2): "bank", (3, 2): "hotdog",
-           (1, 0): "plaza", (2, 0): "park", (3, 0): "lot", (4, 3): "mansion"}
+SPECIAL = {(1, 1): "hotel", (2, 1): "square", (3, 1): "market", (1, 2): "hospital", (2, 2): "bank", (3, 2): "hotdog",
+           (1, 0): "plaza", (2, 0): "park", (3, 0): "lot", (4, 3): "mansion", (0, 3): "haunted", (2, 3): "president",
+           (4, 1): "parking"}
 
 
 def city_blocks(v, rng, blocks, night, interiors):
     for block in blocks:
         kind = SPECIAL.get(column_row(block), "houses")
-        ground = {"park": "tbmg/map/grass", "lot": "tbmg/map/lot", "mansion": "tbmg/map/grass"}.get(kind, "tbmg/map/sidewalk")
+        ground = {"park": "tbmg/map/grass", "lot": "tbmg/map/lot", "mansion": "tbmg/map/grass", "haunted": "tbmg/map/rot",
+                  "president": "tbmg/map/grass", "parking": "tbmg/map/lot", "square": "tbmg/map/stone"}.get(kind, "tbmg/map/sidewalk")
         ix0, iy0, ix1, iy1 = pave(v, block, ground)
         cx, cy = (ix0 + ix1) // 2, (iy0 + iy1) // 2
         if kind == "park":
@@ -192,6 +200,16 @@ def city_blocks(v, rng, blocks, night, interiors):
             mansion.build(v, rng, ix0, iy0, ix1, iy1, night)
         elif kind == "lot":
             extras.gas_station(v, rng, ix0, iy0, ix1, iy1, night)
+        elif kind == "haunted":
+            haunted.build(v, rng, night)
+        elif kind == "president":
+            town.president(v, rng, ix0, iy0, ix1, iy1, night, tree, street_lamp)
+        elif kind == "parking":
+            town.parking(v, rng, ix0, iy0, ix1, iy1, night, street_lamp)
+        elif kind == "square":
+            town.square(v, rng, ix0, iy0, ix1, iy1, night, tree, street_lamp)
+            for a, b in split(ix0 + 100, ix1 - 100, 560):                 # shops along the north side
+                building(v, rng, a, iy1 - 420, b - 60, iy1 - 40, night, floors=rng.randint(1, 2))
         elif kind in interiors.BUILDERS:
             interiors.BUILDERS[kind](v, rng, cx, iy0, night)
         else:                                                         # ordinary blocks: buildings round a yard
@@ -233,32 +251,41 @@ def outskirts(v, rng, night):
 
 
 # ------------------------------------------------------------------ open country, roads out and the highway
-def country(v, rng):
+def country(v, rng, land):
     """flat ground everywhere outside the city, the canals and the corrupted forest (which make their own)"""
-    holes = [CITY, extras.ROT] + countryside.HOLES + [canals.outside(c) for c in canals.CANALS]
+    holes = [CITY, extras.ROT, countryside.REGION] + [canals.outside(c) for c in canals.CANALS] + hills.RECTS
     xs = sorted({-HALF, HALF} | {h[0] for h in holes} | {h[2] for h in holes})
     ys = sorted({-HALF, HALF} | {h[1] for h in holes} | {h[3] for h in holes})
-    for x0, x1 in zip(xs, xs[1:]):
-        for y0, y1 in zip(ys, ys[1:]):
+    for y0, y1 in zip(ys, ys[1:]):                                       # long strips, not a box for every square
+        start = None
+        for x0, x1 in zip(xs, xs[1:]):
             mx, my = (x0 + x1) / 2, (y0 + y1) / 2
-            if not any(inside(h, mx, my) for h in holes):
-                v.box(x0, y0, -64, x1, y1, 0, {"top": "tbmg/map/yard"}, lm=96)
-    keep_off = [(CITY[0] - 900, CITY[1] - 500, CITY[2] + 900, CITY[3] + 900), extras.ROT, mountain.FOOT] + countryside.TAKEN \
-        + [canals.outside(c) for c in canals.CANALS]
+            if any(inside(h, mx, my) for h in holes):
+                if start is not None:
+                    v.box(start, y0, -64, x0, y1, 0, {"top": "tbmg/map/yard"}, detail=FLOOR_DETAIL, lm=96)
+                    start = None
+            elif start is None:
+                start = x0
+        if start is not None:
+            v.box(start, y0, -64, xs[-1], y1, 0, {"top": "tbmg/map/yard"}, detail=FLOOR_DETAIL, lm=96)
+    keep_off = [(CITY[0] - 900, CITY[1] - 500, CITY[2] + 900, CITY[3] + 900), extras.ROT, mountain.FOOT] + town.KEEP_OFF \
+        + [canals.outside(c) for c in canals.CANALS] + hills.RECTS
     placed = 0
     while placed < 220:                                                # woods between the city and the highway
         x, y = rng.randint(-INNER + 200, INNER - 200), rng.randint(-INNER + 200, INNER - 200)
         model, room = rng.choice(TREES)
         if any(inside((a - room, b - room, c + room, d + room), x, y) for a, b, c, d in keep_off):
             continue
-        if highway.busy(x, y, room) or abs(y - 2200) < 260 + room or abs(x + 1100) < 260 + room or max(abs(x), abs(y)) > INNER - room or (abs(x) > 8000 and abs(y) > 8000):
+        if highway.busy(x, y, room) or abs(y - 2200) < 260 + room or abs(x + 1100) < 260 + room or max(abs(x), y) > INNER - room \
+                or y < -(highway.SOUTH - highway.FOOT - room) or (abs(x) > 8000 and (y > 8000 or y < -5000)):
             continue
         tree(v, rng, x, y, 0, model)
         placed += 1
     placed = 0
-    while placed < 170:                                                # pine woods beyond the highway
-        x, y = rng.randint(-HALF + 200, HALF - 200), rng.randint(-HALF + 200, HALF - 200)
-        if max(abs(x), abs(y)) < highway.OUTER + 200 or highway.busy(x, y, 500):
+    while placed < 240:                                                # pine woods beyond the highway, and in the countryside
+        x, y = rng.randint(-HALF + 200, HALF - 200), rng.randint(-HALF + 100, HALF - 200)
+        beyond = abs(x) > highway.OUTER + 200 or y > highway.OUTER + 200 or y < -(highway.SOUTH + highway.FOOT + 300)
+        if not beyond or highway.busy(x, y, 300) or not land.clear(x, y, 180):
             continue
         tree(v, rng, x, y, 0, rng.choice(["tree_pine05", "tree_pine06"]))
         placed += 1
@@ -304,23 +331,24 @@ def speed_signs(v):
                 speed_sign(v, 60, mid + 320, at, True)
             else:
                 speed_sign(v, 60, at, mid - 320, False)
-    edge = INNER - 90
-    for at in (-6800, -5600, 4600, 6500):                              # the highway: 200
-        for x, y, north in ((edge, at, True), (-edge, at, True), (at, edge, False), (at, -edge, False)):
+    edge, south = INNER - 90, -(highway.SOUTH - highway.FOOT - 90)
+    for at in (-4200, -2600, 4600, 6500):                              # the highway: 200
+        for x, y, north in ((edge, at, True), (-edge, at, True), (at, edge, False), (at, south, False)):
             if not highway.busy(x, y, 100):
                 speed_sign(v, 200, x, y, north)
 
 
 # ------------------------------------------------------------------ lights, signs of life, edges
 def street_lamp(v, night, x, y, z, yaw):
-    v.ent("prop_static", origin="%d %d %d" % (x, y, z), angles="0 %d 0" % yaw, model="models/tbmg/props/street_lamp.mdl",
-          solid=6, skin=1 if night else 0, fademindist=-1)
+    """the Half-Life 2 lamp post, its arm reaching `yaw` (the model's own arm points along +Y)"""
+    v.ent("prop_static", origin="%d %d %d" % (x, y, z), angles="0 %d 0" % ((yaw - 90) % 360),
+          model="models/props_c17/lamppost03a_%s.mdl" % ("on" if night else "off"), solid=6, fademindist=4200, fademaxdist=5400)
     if night:
         a = math.radians(yaw)
-        hx, hy, hz = x + 98 * math.cos(a), y + 98 * math.sin(a), z + 306
-        v.ent("light_spot", origin="%.1f %.1f %.1f" % (hx, hy, hz), angles="-90 0 0", pitch=-90, _cone=72, _inner_cone=34,
-              _exponent=1, _light="255 210 140 520", _constant_attn=0, _linear_attn=0, _quadratic_attn=1, _fifty_percent_distance=300,
-              _zero_percent_distance=760)
+        hx, hy, hz = x + 88 * math.cos(a), y + 88 * math.sin(a), z + 432
+        v.ent("light_spot", origin="%.1f %.1f %.1f" % (hx, hy, hz), angles="-90 0 0", pitch=-90, _cone=70, _inner_cone=34,
+              _exponent=1, _light="255 210 140 900", _constant_attn=0, _linear_attn=0, _quadratic_attn=1, _fifty_percent_distance=420,
+              _zero_percent_distance=1100)
 
 
 def lamps(v, night, ring):
@@ -357,22 +385,23 @@ def lamps(v, night, ring):
         x, y = ax + dy * (highway.FOOT + 60), ay - dx * (highway.FOOT + 60)          # anticlockwise: right is outwards
         if not highway.busy(x, y, 200):
             spots.append((round(x), round(y), 0, round(math.degrees(math.atan2(dx, -dy))) % 360))
+    spots = [s for s in spots if not any(abs(s[0] - x) < 130 and abs(s[1] - y) < 130 for x, y in under.CHAMBERS)]      # not down a manhole
     for s in spots:
         street_lamp(v, night, *s)
     return len(spots)
 
 
 def places(v, night):
-    spawns = [(-2400, -2400), (-2600, 150), (300, -2100), (3000, -1850), (300, 1420), (-5050, 850)]
+    spawns = town.square_spawns()                                      # everyone starts in the town square
     for x, y in spawns:
         hit = [b for b in v.walls if b[0] - 24 < x < b[2] + 24 and b[1] - 24 < y < b[3] + 24]
         assert not hit, "a spawn point is inside a building at %d, %d" % (x, y)
     for i, (x, y) in enumerate(spawns):
-        v.ent("info_player_start", origin="%d %d %d" % (x, y, CURB + 8), angles="0 %d 0" % (90 * i % 360))
+        v.ent("info_player_start", origin="%d %d %d" % (x, y, CURB + 8), angles="0 90 0")
     # flying points for helicopters and gunships.  The game only joins two of them when they are less than
-    # 1440 apart, so they are laid 1150 apart, high enough to clear the tallest roof.
-    for x in range(-12650, 12651, 1150):
-        for y in range(-12650, 12651, 1150):
+    # 1440 apart, so they are laid 1250 apart, high enough to clear the tallest roof.
+    for x in range(-12500, 12501, 1250):
+        for y in range(-12500, 12501, 1250):
             v.ent("info_node_air", origin="%d %d %d" % (x, y, 1900), nodeheight=0)
 
 
@@ -391,27 +420,36 @@ def make(night):
     import interiors
     v, rng = Vmf(), random.Random(20261215)
     v.lamps = 0
+    iy_bank = EW[2][0] + EW[2][1] // 2 + SIDE
+    wx0, wy0, wx1, wy1 = interiors.bank_well(332, iy_bank)
+    v.holes = under.holes() + haunted.holes() + [(wx0, wy0, under.CEIL, wx1, wy1, CURB + 3)]
     shell(v)
     blocks = streets(v)
     v.blocks = blocks
     city_blocks(v, rng, blocks, night, interiors)
+    under.build(v, rng, night)
     outskirts(v, rng, night)
-    country(v, rng)
     link_roads(v)
     ring = highway.build(v)
-    countryside.build(v, rng, night)
+    land = countryside.build(v, rng, night)
+    town.police(v, rng, night)
+    town.hood(v, rng, night, countryside.shut_house, street_lamp)
+    town.abandoned(v, rng)
+    country(v, rng, land)
+    hills.build(v)
     mountain.build(v, rng, night)
     canals.build(v, rng, night, strip("tbmg/map/road_lane", True, canals.ROAD_X - 256, 512))
     extras.corrupted_forest(v, rng, night)
     extras.skyline(v, rng, night, HALF)
     v.ent("env_fog_controller", origin="0 0 1000", fogenable=1, fogcolor="26 32 48" if night else "164 172 180",
-          fogcolor2="0 0 0", fogdir="1 0 0", fogstart=2500, fogend=30000, fogmaxdensity="0.55", farz=-1)
+          fogcolor2="0 0 0", fogdir="1 0 0", fogstart=2500, fogend=19000, fogmaxdensity="0.85", farz=20000)
     v.ent("water_lod_control", origin="0 0 500", cheapwaterstartdistance=2000, cheapwaterenddistance=3000)
     speed_signs(v)
     count = lamps(v, night, ring)
     places(v, night)
     secret.build(v)
     nodes.build(v, CITY, NS + EW, v.blocks, cuts(NS), cuts(EW))
+    v.bar_links()
     if night:
         v.ent("light_environment", origin="0 0 1500", angles="0 130 0", pitch=-48, _light="92 116 170 42", _ambient="50 64 100 24",
               _lightHDR="-1 -1 -1 1", _ambientHDR="-1 -1 -1 1", SunSpreadAngle=4)
@@ -427,7 +465,7 @@ def make(night):
 
 # ------------------------------------------------------------------ compiling
 def lend(folder):
-    """the compilers only look in the game folder: lend it our materials and lamp, and remember what to take back"""
+    """the compilers only look in the game folder: lend it our materials and models, and remember what to take back"""
     lent = []
     for rel in ("materials/tbmg/map", "materials/models/tbmg/props", "models/tbmg/props"):
         src, dst = os.path.join(REPO, *rel.split("/")), os.path.join(GAME, *rel.split("/"))
@@ -461,7 +499,9 @@ def compile_map(name, night):
     threads = ["-threads", os.environ.get("TBMG_MAP_THREADS", "1")]
     # TBMG_MAP_FAST=1 gives rough lighting in a couple of minutes, for looking at while working on the map
     light = ["-fast", "-bounce", "1"] if os.environ.get("TBMG_MAP_FAST") else ["-StaticPropLighting", "-bounce", "8"]
-    for exe, args in (("vbsp.exe", ["-low"]), ("vvis.exe", ["-low", "-fast", *threads]),
+    # the full visibility pass is what keeps the game from drawing the whole city at once; only the rough lighting builds skip it
+    vis = ["-low", "-fast", *threads] if os.environ.get("TBMG_MAP_FAST") else ["-low", *threads]
+    for exe, args in (("vbsp.exe", ["-low"]), ("vvis.exe", vis),
                       ("vrad.exe", ["-low", *threads, *light])):
         r = subprocess.run([os.path.join(TOOLS, exe), *args, "-game", GAME, base], capture_output=True, text=True, errors="replace", cwd=WORK)
         out = r.stdout + r.stderr
@@ -481,7 +521,7 @@ def main():
     lent = lend(WORK)
     try:
         for w in which:
-            compile_map("tbmg_city_night" if w == "night" else "tbmg_city", w == "night")
+            compile_map("tbmg_main_city_night_optimized" if w == "night" else "tbmg_main_city_optimized", w == "night")
     finally:
         give_back(lent)
         print("took back", len(lent), "lent files")

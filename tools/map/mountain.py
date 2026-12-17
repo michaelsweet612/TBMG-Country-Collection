@@ -5,12 +5,11 @@ import math
 from interiors import PLASTER, WOODFLOOR, WOODWALL, door, light, prop, stairs
 from vmf import board
 
-X0, Y0, X1, Y1 = 6200, -9300, 7300, -8500        # the flat top
+X0, Y0, X1, Y1 = 6200, -13300, 7300, -12500        # the flat top
 HIGH = 900
 WEST, SIDES = 2300, 850                          # how far the slopes reach: the trail side and the others
 FOOT = (X0 - WEST, Y0 - SIDES, X1 + SIDES, Y1 + SIDES)
 TRAIL = (Y0 + Y1) // 2
-ROCK = "tbmg/map/mountain"                       # rock, with a dirt trail painted into it
 ROOF = "tbmg/map/slate"
 
 
@@ -24,7 +23,7 @@ def height(x, y):
     reach = SIDES + (WEST - SIDES) * west ** 3
     h = HIGH * max(0.0, 1 - d / reach)
     # two rocky peaks behind the house make it a mountain, not a heap
-    for px, py, tall, wide in ((7650, -8150, 420, 330), (7750, -9500, 260, 300)):
+    for px, py, tall, wide in ((7650, -12150, 420, 330), (7750, -13500, 260, 300)):
         h += tall * math.exp(-((x - px) ** 2 + (y - py) ** 2) / (wide * wide)) * min(1.0, h / 200.0)
     # lumps in the rock, but not on the trail nor right beside the house
     on_trail = x < X0 and abs(y - TRAIL) < 190
@@ -34,16 +33,20 @@ def height(x, y):
     return max(0.0, h)
 
 
-def trail(x, y):
-    """how much of the dirt picture shows here"""
+def paint(x, y):
+    """how much bare earth shows here: the trail up, and wherever it is too steep for grass (0..1)"""
+    if not (FOOT[0] - 100 < x < FOOT[2] + 100 and FOOT[1] - 100 < y < FOOT[3] + 100):
+        return 0.0
     wiggle = 34 * math.sin(x / 230.0)
-    if x < X0 + 500 and abs(y - TRAIL - (wiggle if x < X0 else 0)) < 100:
-        return 255
-    return 0
+    if x < X0 + 500 and abs(y - TRAIL - (wiggle if x < X0 else 0)) < 100 and height(x, y) > 8:
+        return 1.0
+    slope = math.hypot(height(x + 24, y) - height(x - 24, y), height(x, y + 24) - height(x, y - 24)) / 48.0
+    patchy = 0.16 * math.sin(x / 130.0 + y / 90.0) + 0.1 * math.sin(y / 57.0 - x / 71.0)
+    return max(0.0, min(0.9, (slope - 0.34) * 1.7 + (patchy if slope > 0.1 else 0)))
 
 
 def house(v, night):
-    x0, y0, x1, y1, g = 6500, -8780, 6820, -8540, HIGH + 2
+    x0, y0, x1, y1, g = 6500, -12780, 6820, -12540, HIGH + 2
     top = g + 140
     v.box(x0 + 16, y0 + 16, HIGH - 8, x1 - 16, y1 - 16, g, {"top": WOODFLOOR, "sides": WOODFLOOR}, detail=True, lm=16)
     out = {"sides": WOODWALL, "top": WOODWALL, "bottom": WOODWALL}
@@ -67,7 +70,7 @@ def house(v, night):
 
 def tower(v, night):
     """the lookout: stairs up to a little platform with a rail, a roof and a lamp"""
-    x0, y0, x1, y1 = 7090, -9270, 7280, -9080
+    x0, y0, x1, y1 = 7090, -13270, 7280, -13080
     deck = HIGH + 256
     stairs(v, 6700, x0, y0 + 40, y0 + 136, HIGH, rise=256)
     for px in (x0, x1 - 16):
@@ -83,22 +86,15 @@ def tower(v, night):
 
 
 def build(v, rng, night):
+    """the house, the tower, the way up and the trees: the hill itself is part of the land (countryside.py)"""
     x0, y0, x1, y1 = FOOT
-    cols, rows = int(math.ceil((x1 - x0) / 460)), int(math.ceil((y1 - y0) / 460))
-    for i in range(cols):
-        for j in range(rows):
-            a, b = x0 + (x1 - x0) * i // cols, x0 + (x1 - x0) * (i + 1) // cols
-            c, d = y0 + (y1 - y0) * j // rows, y0 + (y1 - y0) * (j + 1) // rows
-            if not any(height(a + (b - a) * p / 4, c + (d - c) * q / 4) > 0 for p in range(5) for q in range(5)):
-                continue
-            v.terrain([(a, c), (a, d), (b, d), (b, c)], 0, height, ROCK, power=3, alpha=trail)
     house(v, night)
     tower(v, night)
     # the way up for those on foot
     chain = [v.node(x, TRAIL, height(x, TRAIL) + 10) for x in range(X0 - WEST - 150, X0 + 201, 220)]
     for p, q in zip(chain, chain[1:]):
         v.link(p, q)
-    for x, y in ((6400, TRAIL), (6660, -8860), (6660, -9000), (7000, -8900), (6500, -9200), (7150, -8700)):
+    for x, y in ((6400, TRAIL), (6660, -12860), (6660, -13000), (7000, -12900), (6500, -13200), (7150, -12700)):
         v.node(x, y, HIGH + 10)
     # pines clinging to the slopes
     planted = 0

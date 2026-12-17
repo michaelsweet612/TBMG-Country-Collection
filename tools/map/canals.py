@@ -124,24 +124,6 @@ def build(v, rng, night, road):
         for i, x in enumerate((-6600, -4500, -2200, 700, 3600, 6800)):
             south = i % 2 == n % 2
             drain(v, x, y0 if south else y1, 1 if south else -1, lit=i in (1, 3))
-        # what washes up and gets dumped on the ledges
-        for _ in range(60):
-            x = rng.randint(x0 + 150, x1 - 150)
-            if any(min(t, b) - 260 < x < max(t, b) + 260 for t, b, _ in RAMPS) or abs(x - ROAD_X) < 320:
-                continue
-            y = rng.choice([y0 + rng.randint(24, 52), y1 - rng.randint(24, 52)])
-            kind = rng.random()
-            if kind < 0.45:
-                v.static("models/props_wasteland/rockgranite03b.mdl", x, y, floor + rng.randint(4, 14), rng.randint(0, 359))
-            elif kind < 0.65:
-                v.ent("prop_physics", origin="%d %d %d" % (x, y, floor + 2), angles="0 %d 0" % rng.randint(0, 359),
-                      model="models/props_c17/oildrum001.mdl", spawnflags=1)
-            elif kind < 0.85:
-                v.ent("prop_physics", origin="%d %d %d" % (x, y, floor + 22), angles="0 %d 0" % rng.randint(0, 359),
-                      model="models/props_junk/wood_crate001a.mdl", spawnflags=0)
-            else:                                                      # a slab of broken concrete
-                v.extrude([(x - 70, floor), (x + 60, floor), (x + 30, floor + rng.randint(30, 60)), (x - 50, floor + 20)],
-                          y - 30, y + 30, "concrete/concretefloor028a", along="y")
         v.ent("env_cubemap", origin="%d %d %d" % (ROAD_X - 500, (y0 + y1) // 2, floor + 96))
         if night:
             for x in range(x0 + 500, x1, 1500):

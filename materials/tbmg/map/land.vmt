@@ -1,7 +1,7 @@
 "WorldVertexTransition"
 {
-	"$basetexture" "nature/rockfloor002a"
+	"$basetexture" "nature/grassfloor002a"
 	"$basetexture2" "nature/dirtfloor012a"
-	"$surfaceprop" "rock"
+	"$surfaceprop" "concrete"
 	"$surfaceprop2" "concrete"
 }

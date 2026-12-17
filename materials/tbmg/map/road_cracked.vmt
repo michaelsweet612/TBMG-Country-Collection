@@ -1,5 +1,5 @@
 "LightmappedGeneric"
 {
-	"$basetexture" "nature/dirtroad001a"
+	"$basetexture" "tbmg/map/road_cracked"
 	"$surfaceprop" "concrete"
 }

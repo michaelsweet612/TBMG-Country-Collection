@@ -160,8 +160,10 @@ def house(v, rng, cx, hy0, night):
         for px in (cx - 200, cx + 200):
             light(v, px, y0 + 190, floor + STOREY - 40, night, 260)
         light(v, x0 + 120, y1 - 90, floor + STOREY - 40, night, 180)
-        for px, py in ((cx, y0 + 100), (cx - 200, y0 + 140), (cx + 60, y0 + 250), (cx + 200, y1 - 90), (x1 - 100, y1 - 90)):
-            v.node(px, py, floor + 8)
+        spare = (cx + 60, y0 + 250) if floor == g else (cx + 200, y0 + 180)       # not on the stairs
+        ids = [v.node(px, py, floor + 8) for px, py in ((cx, y0 + 100), (cx - 200, y0 + 140), spare, (cx + 200, y1 - 90), (x1 - 100, y1 - 90))]
+        for other in ids[1:]:
+            v.link(ids[0], other)
 
 
 def build(v, rng, x0, y0, x1, y1, night):

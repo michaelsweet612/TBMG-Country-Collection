@@ -663,6 +663,11 @@ function F.Find(map)
         local pos, dir = e:GetPos(), e:GetAngles():Forward()
         oneway[#oneway + 1] = { x = pos.x, y = pos.y, z = pos.z, dx = dir.x, dy = dir.y }
     end
+    local a, b = ents.FindByName("tbmg_roadfill_a")[1], ents.FindByName("tbmg_roadfill_b")[1]
+    if IsValid(a) and IsValid(b) then
+        local p, q = a:GetPos(), b:GetPos()
+        polys[#polys + 1] = { p.x, p.y, p.x, q.y, q.x, q.y, q.x, p.y, z = p.z, sx = 0, sy = 0, base = p.z, hw = false }
+    end
     local lanes, links = F.Lanes(polys, oneway)
     return lanes, links, #polys .. " road surfaces"
 end

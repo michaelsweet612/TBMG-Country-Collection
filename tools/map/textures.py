@@ -7,10 +7,11 @@ The roads keep "road" or "highway" in their name: that is how the cars find them
 
 usage: python textures.py
 """
+import math
 import os
 import sys
 import numpy as np
-from PIL import Image, ImageDraw, ImageFont
+from PIL import Image, ImageDraw, ImageFilter, ImageFont
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, os.path.join(HERE, "..", "vehicles"))
@@ -35,8 +36,9 @@ STOCK = {   # our name: (Half-Life 2 texture, what it is underfoot and when shot
     "grass": ("nature/grassfloor002a", "concrete"),
     "sludge": ("nature/mudfloor001a", "slime"),                  # squelches underfoot
     "rot": ("nature/mudfloor004a", "slime"),                     # the corrupted forest's ground
-    "dirt": ("nature/dirtroad001a", "concrete"),                 # country tracks: two wheel marks, grass between
-    "mud": ("nature/mudfloor001a", "slime"),                     # the off-road trails
+    "earth": ("nature/dirtfloor012a", "concrete"),               # bare ground, matching the worn roads
+    "lane_country": ("concrete/concretefloor037a", "concrete"),
+    "stone": ("concrete/concretefloor027a", "concrete"),  # the road down into the countryside: traffic stays off it
     "field": ("nature/mudfloor004a", "concrete"),
 }
 
@@ -65,10 +67,116 @@ def limit(speed):
     return im
 
 
-SIGNS = {"mcpd": ("MCPD POLICE", (18, 44, 110)), "hospital": ("+ TBMG HOSPITAL", (140, 30, 34)), "bank": ("TBMG BANK", (30, 76, 52)),
+SIGNS = {"authorized": ("AUTHORIZED PEOPLE ONLY", (150, 30, 30)), "square": ("TOWN SQUARE", (36, 62, 44)),
+         "hood": ("THE WRONG HOOD", (34, 30, 32)), "parking": ("P   PARKING", (24, 60, 140)), "hospital": ("+ TBMG HOSPITAL", (140, 30, 34)), "bank": ("TBMG BANK", (30, 76, 52)),
          "hotdog": ("TBMG HOT DOGS", (160, 86, 24)), "market": ("TBMG MARKET", (80, 40, 100)), "hotel": ("TBMG HOTEL", (40, 40, 48)),
          "gas": ("TBMG GAS", (150, 40, 28)), "corrupted": ("CORRUPTED", (44, 16, 58)), "keepout": ("PRIVATE - KEEP OUT", (40, 44, 40)),
          "sheriff": ("TBMG SHERIFF", (96, 66, 30))}
+
+
+def police_sign():
+    """MAIN CITY POLICE DEPARTMENT, with the little MCPD badge"""
+    im = Image.new("RGB", (512, 128), (16, 38, 94))
+    d = ImageDraw.Draw(im)
+    d.rectangle((5, 5, 506, 122), outline=(214, 180, 84), width=5)
+    shield = [(22, 22), (64, 12), (106, 22), (100, 82), (64, 116), (28, 82)]
+    d.polygon(shield, fill=(214, 180, 84))
+    d.polygon([(29, 28), (64, 20), (99, 28), (94, 80), (64, 108), (34, 80)], fill=(22, 50, 118))
+    d.text((64, 48), "\u2605", font=ImageFont.truetype("C:/Windows/Fonts/seguisym.ttf", 26), fill=(214, 180, 84), anchor="mm")
+    d.text((64, 76), "MCPD", font=font(21), fill=(240, 238, 230), anchor="mm")
+    d.text((306, 42), "MAIN CITY", font=font(44), fill=(244, 242, 234), anchor="mm")
+    d.text((306, 92), "POLICE DEPARTMENT", font=font(34), fill=(244, 242, 234), anchor="mm")
+    return im
+
+
+def seal():
+    """a seal of our own for the President's: a gold star in a ring of lettering"""
+    im = Image.new("RGB", (256, 256), (18, 30, 74))
+    d = ImageDraw.Draw(im)
+    d.ellipse((6, 6, 249, 249), outline=(214, 180, 84), width=10)
+    d.ellipse((52, 52, 203, 203), outline=(214, 180, 84), width=4)
+    star = []
+    for i in range(10):
+        a, r = math.radians(-90 + i * 36), 68 if i % 2 == 0 else 28
+        star.append((128 + r * math.cos(a), 128 + r * math.sin(a)))
+    d.polygon(star, fill=(214, 180, 84))
+    for text, start, way in (("TBMG COUNTRY", -90, 1), ("PRESIDENT", 90, -1)):
+        for i, ch in enumerate(text):
+            a = start + way * (i - (len(text) - 1) / 2) * 11
+            x, y = 128 + 90 * math.cos(math.radians(a)), 128 + 90 * math.sin(math.radians(a))
+            d.text((x, y), ch, font=font(24), fill=(240, 238, 230), anchor="mm")
+    return im
+
+
+def screen():
+    """what is on the guard's computer"""
+    im = Image.new("RGB", (64, 64), (8, 22, 30))
+    d = ImageDraw.Draw(im)
+    d.rectangle((0, 0, 63, 9), fill=(40, 90, 150))
+    for i, y in enumerate(range(16, 58, 7)):
+        d.line((5, y, 20 + (i * 23) % 38, y), fill=(90, 230, 150), width=2)
+    return im
+
+
+def dead_mirror():
+    im = noise(128, 128, (112, 122, 128), 5).convert("RGB")
+    d = ImageDraw.Draw(im)
+    for i in range(0, 128, 9):
+        d.line((i, 0, i - 60, 127), fill=(128, 138, 144), width=2)
+    d.rectangle((0, 0, 127, 127), outline=(70, 66, 58), width=7)
+    return im.filter(ImageFilter.GaussianBlur(1.2))
+
+
+def cracked_road():
+    """the stretch by the bank that is already breaking up"""
+    im = noise(256, 256, (112, 110, 106), 10).convert("RGB")
+    d = ImageDraw.Draw(im)
+    for _ in range(26):
+        x, y = float(rng.integers(0, 256)), float(rng.integers(0, 256))
+        a = float(rng.random()) * math.tau
+        for _ in range(int(rng.integers(6, 14))):
+            a += float(rng.random() - 0.5) * 1.3
+            nx, ny = x + 13 * math.cos(a), y + 13 * math.sin(a)
+            d.line((x, y, nx, ny), fill=(30, 29, 28), width=int(rng.integers(1, 4)))
+            x, y = nx, ny
+    for _ in range(9):
+        x, y, r = int(rng.integers(20, 236)), int(rng.integers(20, 236)), int(rng.integers(6, 16))
+        d.ellipse((x - r, y - r, x + r, y + r), fill=(66, 62, 56))
+    return im
+
+
+def ritual():
+    """the circle painted on the floor in the back room"""
+    im = noise(256, 256, (40, 30, 24), 6).convert("RGB")
+    d = ImageDraw.Draw(im)
+    red = (138, 16, 12)
+    for r in (118, 104, 40):
+        d.ellipse((128 - r, 128 - r, 128 + r, 128 + r), outline=red, width=5)
+    for turn in (0, 180):
+        pts = [(128 + 104 * math.cos(math.radians(turn - 90 + i * 120)), 128 + 104 * math.sin(math.radians(turn - 90 + i * 120))) for i in range(3)]
+        d.line(pts + [pts[0]], fill=red, width=4)
+    for i in range(12):
+        a = math.radians(i * 30 + 15)
+        x, y = 128 + 111 * math.cos(a), 128 + 111 * math.sin(a)
+        d.line((x - 4, y - 5, x + 3, y + 5), fill=red, width=2)
+        d.line((x + 4, y - 4, x - 4, y + 2), fill=red, width=2)
+    return im
+
+
+def cloth(base):
+    """a curtain's folds"""
+    im = noise(128, 128, base, 3).convert("RGB")
+    a = np.asarray(im, float) * (0.72 + 0.28 * (0.5 + 0.5 * np.sin(np.arange(128) / 128 * math.tau * 6))[None, :, None])
+    return Image.fromarray(a.clip(0, 255).astype(np.uint8), "RGB")
+
+
+def flag():
+    im = Image.new("RGB", (128, 64), (170, 28, 32))
+    d = ImageDraw.Draw(im)
+    d.rectangle((0, 22, 127, 42), fill=(236, 234, 226))
+    d.rectangle((0, 0, 56, 63), fill=(20, 36, 96))
+    d.text((28, 32), "\u2605", font=ImageFont.truetype("C:/Windows/Fonts/seguisym.ttf", 34), fill=(236, 234, 226), anchor="mm")
+    return im
 
 
 def sign(text, back):
@@ -153,6 +261,26 @@ def noentry():
 SWITCH_WORDS = {"traffic": "TRAFFIC", "snow": "SNOW", "rain": "RAIN", "chaos": "CHAOS"}
 
 
+def blood_splat():
+    """one splash, see-through round the edges (cl_tbmg_places.lua draws them in the bedroom)"""
+    size = 256
+    im = Image.new("RGBA", (size, size), (0, 0, 0, 0))
+    d = ImageDraw.Draw(im)
+
+    def blob(x, y, r, tone):
+        d.ellipse((x - r, y - r, x + r, y + r), fill=(tone, 4, 4, 240))
+    for _ in range(46):
+        a, r = float(rng.random()) * math.tau, float(rng.random()) ** 1.6 * 62
+        blob(128 + r * math.cos(a), 128 + r * math.sin(a), int(rng.integers(8, 30)), int(rng.integers(60, 116)))
+    for _ in range(90):
+        a, r = float(rng.random()) * math.tau, 40 + float(rng.random()) * 80
+        blob(128 + r * math.cos(a), 128 + r * math.sin(a), int(rng.integers(1, 6)), int(rng.integers(70, 120)))
+    for _ in range(9):
+        x = int(rng.integers(70, 186))
+        d.line((x, 140, x, int(rng.integers(180, 250))), fill=(92, 4, 4, 235), width=int(rng.integers(2, 7)))
+    return im.filter(ImageFilter.GaussianBlur(0.8))
+
+
 def put(name, im, surface="concrete", glow=False):
     img = im.convert("RGBA")
     img.putalpha(255)
@@ -170,15 +298,27 @@ def main():
             os.remove(os.path.join(OUT, name))
     for name, (base, surface) in STOCK.items():
         vmt(os.path.join(OUT, name + ".vmt"), "LightmappedGeneric", {"$basetexture": base, "$surfaceprop": surface})
-    # the mountain: rock, with the trail's dirt blended in where the map paints it
-    vmt(os.path.join(OUT, "mountain.vmt"), "WorldVertexTransition", {"$basetexture": "nature/rockfloor002a", "$basetexture2": "nature/dirtfloor012a",
-                                                                      "$surfaceprop": "rock", "$surfaceprop2": "concrete"})
-    vmt(os.path.join(OUT, "dirt_holes.vmt"), "WorldVertexTransition", {"$basetexture": "nature/dirtroad001a", "$basetexture2": "nature/mudfloor001a",
-                                                                        "$surfaceprop": "concrete", "$surfaceprop2": "slime"})
+    # the shaped land: grass, with bare earth (or mud) blended in where the map paints it
+    for name, second, surface in (("land", "nature/dirtfloor012a", "concrete"), ("land_mud", "nature/mudfloor001a", "slime")):
+        vmt(os.path.join(OUT, name + ".vmt"), "WorldVertexTransition", {"$basetexture": "nature/grassfloor002a", "$basetexture2": second,
+                                                                        "$surfaceprop": "concrete", "$surfaceprop2": surface})
     # running water: the game's canal water without reflections, so it works at any height
     with open(os.path.join(OUT, "creek.vmt"), "w", newline="\n") as f:
         f.write('"patch"\n{\n\t"include" "materials/nature/water_canals_city_murky.vmt"\n\t"insert"\n\t{\n\t\t"$forcecheap" "1"\n\t}\n}\n')
+    fx = os.path.join(REPO, "materials", "tbmg", "fx")
+    os.makedirs(fx, exist_ok=True)
+    build.write_vtf(os.path.join(fx, "blood.vtf"), blood_splat())
+    vmt(os.path.join(fx, "blood.vmt"), "UnlitGeneric", {"$basetexture": "tbmg/fx/blood", "$translucent": 1, "$vertexcolor": 1, "$vertexalpha": 1})
     put("barn", planks((132, 40, 34)), "wood")
+    put("sign_police", police_sign(), "metal")
+    put("sign_police_lit", police_sign(), "metal", glow=True)
+    put("seal", seal(), "metal", glow=True)
+    put("screen", screen(), "glass", glow=True)
+    put("deadmirror", dead_mirror(), "glass")
+    put("road_cracked", cracked_road())
+    put("ritual", ritual(), "wood")
+    put("curtain", cloth((132, 26, 34)), "carpet")
+    put("flag", flag(), "carpet")
     put("hay", straw(), "grass")
     put("noentry", noentry(), "metal", glow=True)
     for speed in (40, 60, 200):

@@ -21,15 +21,20 @@ def gas_station(v, rng, x0, y0, x1, y1, night):
         v.box(cx - 180, cy + row - 28, CURB, cx + 180, cy + row + 28, CURB + 6, "tbmg/map/curb", detail=True)
         for px in (cx - 110, cx + 110):
             v.static("models/props_wasteland/gaspump001a.mdl", px, cy + row, CURB + 6, 0)
+    # the way a driver sometimes pulls in, waits by the pumps and goes again (sv_tbmg_places.lua)
+    for i, (px, py) in enumerate(((1900, -3330), (2350, -3300), (2540, -2900), (2580, -2350), (2740, -2100), (3000, -2085),
+                                  (3380, -2100), (3580, -2420), (3640, -2980), (3850, -3300), (4300, -3330))):
+        v.ent("info_target", targetname="tbmg_gas_%02d" % (i + 1), origin="%d %d %d" % (px, py, CURB), angles="0 0 0", spawnflags=1)
     # the kiosk
     kx, ky = x0 + 170, y1 - 200
     v.walls.append((kx - 120, ky - 90, kx + 120, ky + 90))
     v.box(kx - 120, ky - 90, CURB, kx + 120, ky + 90, CURB + 128,
           {"sides": "building_template/building_template010c", "top": "tbmg/map/roof_top"}, detail=True)
-    v.ent("prop_physics", origin="%d %d %d" % (kx + 200, ky + 20, CURB + 26), angles="0 0 0", model="models/props_junk/trashdumpster01a.mdl", spawnflags=1)
+    v.ent("prop_dynamic", origin="%d %d %d" % (kx + 200, ky + 20, CURB + 26), angles="0 0 0", model="models/props_junk/trashdumpster01a.mdl", solid=6,
+          fademindist=2200, fademaxdist=3000)
     for i in range(3):
-        v.ent("prop_physics", origin="%d %d %d" % (x1 - 120 - i * 34, y1 - 110, CURB + 2), angles="0 %d 0" % rng.randint(0, 359),
-              model="models/props_c17/oildrum001.mdl", spawnflags=1)
+        v.ent("prop_dynamic", origin="%d %d %d" % (x1 - 120 - i * 34, y1 - 110, CURB + 2), angles="0 %d 0" % rng.randint(0, 359),
+              model="models/props_c17/oildrum001.mdl", solid=6, fademindist=1800, fademaxdist=2600)
     if night:
         v.ent("light", origin="%d %d %d" % (cx, cy, roof - 24), _light="255 232 190 300", _quadratic_attn=1,
               _fifty_percent_distance=300, _zero_percent_distance=900)
