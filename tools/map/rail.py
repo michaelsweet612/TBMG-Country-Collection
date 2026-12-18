@@ -3,6 +3,7 @@
 Design space: the rail runs along X, 256 long and centred on the origin; z = 0 is the ground.
 usage: python rail.py
 """
+import math
 import os
 import random
 import shutil
@@ -41,16 +42,38 @@ def steel():
     return im.filter(ImageFilter.GaussianBlur(0.6))
 
 
+# the beam's shape seen end on, bottom to top: (how far out towards the road, height) - two ridges and a valley
+PROFILE = [(1.0, 24.0), (4.6, 27.0), (4.6, 28.8), (1.6, 32.0), (4.6, 35.2), (4.6, 37.0), (1.0, 40.0)]
+THICK = 0.8
+PIECE = 64                                   # the picture repeats along the beam this often
+
+
 def design():
+    """+Y is the road side.  The beam is a thin pressed sheet, seen (and textured) from both sides; the posts
+    stand behind it with a dark spacer block between, and a yellow reflector on top of each."""
     m = Mesh()
-    for x in (-64, 64):                                                        # posts
-        m.box((x, 0, 22), (3, 2.5, 22), "rail_steel")
-        m.box((x, 0, 44.5), (3.6, 3.2, 0.8), "rail_steel")
-    for side in (-1, 1):                                                       # a corrugated beam on both faces
-        for z, lean in ((24.5, 35), (29.5, -35), (34.5, 35), (39.5, -35)):
-            m.box((0, side * 4.6, z), (LENGTH / 2, 0.8, 3.1), "rail_steel", pitch=lean * side)
-    # lay the picture along the rail (boxes on their own only take one spot of it)
-    m.tris = [(mat, group, pos, [(p[0] / 128.0, (p[2] + p[1]) / 48.0) for p in pos]) for mat, group, pos, _ in m.tris]
+    for x in (-64, 64):
+        m.box((x, -5.0, 21), (2.2, 0.5, 21), "rail_steel")              # the post: an H of three plates
+        m.box((x - 2.2, -5.0, 21), (0.5, 2.6, 21), "rail_steel")
+        m.box((x + 2.2, -5.0, 21), (0.5, 2.6, 21), "rail_steel")
+        m.box((x, -1.4, 32), (2.4, 1.9, 7.5), "rail_block")            # the spacer
+        m.box((x, -5.0, 42.6), (2.8, 3.0, 0.6), "rail_reflect")         # the cap with its reflector
+    for i in range(int(LENGTH / PIECE)):
+        x0, x1 = -LENGTH / 2 + i * PIECE, -LENGTH / 2 + (i + 1) * PIECE
+        m.new_group()
+        run = 0.0
+        for (ya, za), (yb, zb) in zip(PROFILE, PROFILE[1:]):
+            step = math.hypot(yb - ya, zb - za) / 24.0
+            uv = [(0, run), (1, run), (1, run + step), (0, run + step)]
+            front = [(x0, ya, za), (x1, ya, za), (x1, yb, zb), (x0, yb, zb)]
+            back = [(x, y - THICK, z) for x, y, z in front]
+            m.quad(front[0], front[3], front[2], front[1], "rail_steel", [uv[0], uv[3], uv[2], uv[1]])
+            m.quad(back[0], back[1], back[2], back[3], "rail_steel", uv)
+            run += step
+        for y, z in (PROFILE[0], PROFILE[-1]):                           # its rolled edges
+            m.quad((x0, y, z), (x1, y, z), (x1, y - THICK, z), (x0, y - THICK, z), "rail_steel", [(0, 0), (1, 0), (1, 0.05), (0, 0.05)])
+    for x in (-96, -32, 32, 96):                                         # bolt heads
+        m.box((x, 2.2, 32), (0.9, 0.6, 0.9), "rail_steel")
     return m
 
 
@@ -61,12 +84,17 @@ def main():
     vmt(os.path.join(MAT, "rail_steel.vmt"), "VertexLitGeneric",
         {"$basetexture": "models/tbmg/props/rail_steel", "$halflambert": 1, "$envmap": "env_cubemap", "$envmaptint": "[0.12 0.12 0.13]"})
 
+    build.write_vtf(os.path.join(MAT, "white.vtf"), Image.new("RGBA", (8, 8), (255, 255, 255, 255)))
+    for name, colour in (("rail_block", "{46 46 48}"), ("rail_reflect", "{240 190 30}")):
+        vmt(os.path.join(MAT, name + ".vmt"), "VertexLitGeneric",
+            {"$basetexture": "models/tbmg/props/white", "$color2": colour, "$halflambert": 1})
+
     work = os.path.join(build.WORK, "guardrail")
     os.makedirs(work, exist_ok=True)
     write_smd(os.path.join(work, "body.smd"), design())
     blank_smd(os.path.join(work, "idle.smd"))
     # solid from the ground up, so that wheels cannot get under it
-    write_phys_smd(os.path.join(work, "phys.smd"), [cuboid(-LENGTH / 2, LENGTH / 2, -5, 5, 0, 46)])
+    write_phys_smd(os.path.join(work, "phys.smd"), [cuboid(-LENGTH / 2, LENGTH / 2, -7, 5, 0, 43)])
     qc = ['$modelname "tbmg/props/guardrail.mdl"', "$staticprop", '$cdmaterials "models/tbmg/props/"', '$surfaceprop "metal"',
           '$body "body" "body.smd"', '$sequence "idle" "idle.smd"', '$collisionmodel "phys.smd"\n{\n\t$mass 600\n}']
     with open(os.path.join(work, "model.qc"), "w", newline="\n") as f:

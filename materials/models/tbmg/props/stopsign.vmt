@@ -1,0 +1,6 @@
+"VertexLitGeneric"
+{
+	"$basetexture" "models/tbmg/props/stopsign"
+	"$halflambert" "1"
+	"$nocull" "1"
+}

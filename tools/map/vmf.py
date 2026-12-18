@@ -47,6 +47,7 @@ class Vmf:
         self.holes = []                     # spaces to leave empty in anything made with carve()
         self.spots, self.barred = [], []
         self.walls = []                     # building footprints (x0, y0, x1, y1)
+        self.stops = []                     # STOP signs (x, y, the way that stops: 1 east-west | 2 north-south)
         self.brushes = 0
         self.boxes = []                     # the space every solid takes: (x0, y0, z0, x1, y1, z1)
         self.into = None                    # solids go here while a brush entity is being made

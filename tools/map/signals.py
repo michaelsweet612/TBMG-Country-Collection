@@ -35,13 +35,15 @@ def build(v, spots):
     return table
 
 
-def write_lua(path, table, lamps):
+def write_lua(path, table, lamps, stops):
     lines = ["-- Written by tools/map/city.py when it builds tbmg_main_city.  Do not edit by hand.",
              "if SERVER then AddCSLuaFile() end", "", "TBMG_MAPDATA = {", "    signals = {"]
     for x, y, posts in table:
         lines.append("        { x = %d, y = %d, posts = {" % (x, y))
         lines += ["            { pos = Vector(%d, %d, %d), yaw = %d, phase = %d }," % p for p in posts]
         lines.append("        } },")
+    lines += ["    },", "    stops = {"]
+    lines += ["        { x = %d, y = %d, phase = %d }," % s for s in stops]
     lines += ["    },", "    lamps = {"]
     lines += ["        Vector(%d, %d, %d)," % p for p in lamps]
     lines += ["    },", "}", ""]

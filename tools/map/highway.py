@@ -7,6 +7,7 @@ Across the ring, measured outwards from its middle line:
 """
 import math
 
+import signs
 from vmf import board, strip
 
 RING, BEND = 12200, 4500                # the straights are at +-RING, the corners turn this tightly
@@ -36,8 +37,11 @@ def busy(x, y, pad=0):
     return False
 
 
-def rails(v, p, q):
-    """guard rail from p to q = (x, y, z): the rail model laid end to end, tilted to follow a slope"""
+def rails(v, p, q, road):
+    """guard rail from p to q = (x, y, z): the rail model laid end to end, tilted to follow a slope.  `road` is a point on
+    the side the traffic is: the beam faces it and the posts stand behind."""
+    if (q[0] - p[0]) * (road[1] - p[1]) - (q[1] - p[1]) * (road[0] - p[0]) < 0:
+        p, q = q, p                                        # the model's beam is on the left of the way it is laid
     dx, dy, dz = q[0] - p[0], q[1] - p[1], q[2] - p[2]
     flat = math.hypot(dx, dy)
     if flat < 40:
@@ -113,7 +117,7 @@ def ring(v):
         # a guard rail along the outside edge, broken where the slip roads leave and join
         mx, my = (ax + bx) / 2 + rx * (EDGE + 8), (ay + by) / 2 + ry * (EDGE + 8)
         if not busy(mx, my, 60):
-            rails(v, at(i, EDGE + 10) + (DECK,), at(j, EDGE + 10) + (DECK,))
+            rails(v, at(i, EDGE + 10) + (DECK,), at(j, EDGE + 10) + (DECK,), at(i, EDGE - 200))
         # which way each carriageway goes
         for off, way in ((MED + LANES // 2, 1), (-MED - LANES // 2, -1)):
             for t in ([0.5] if l < 1200 else [0.25, 0.75]):
@@ -174,16 +178,15 @@ def interchange(v, centre, o, a, out):
     for u0, u1 in ((out - 2100, out - 1350), (out - 1020, out + 1020)):
         parapet(u0, u1)
     for w in (-248, 248):                               # guard rails up the climb (and down the far side)
-        rails(v, pt(start + 60, w) + (10,), pt(out - 1360, w) + (BRIDGE,))
-        rails(v, pt(out - 1360, w) + (BRIDGE,), pt(out - 1350, w) + (BRIDGE,))
+        rails(v, pt(start + 60, w) + (10,), pt(out - 1360, w) + (BRIDGE,), pt(start + 700, 0))
+        rails(v, pt(out - 1360, w) + (BRIDGE,), pt(out - 1350, w) + (BRIDGE,), pt(out - 1355, 0))
         if out == SOUTH:
-            rails(v, pt(out + 1350, w) + (BRIDGE,), pt(out + 2740, w) + (10,))
+            rails(v, pt(out + 1350, w) + (BRIDGE,), pt(out + 2740, w) + (10,), pt(out + 2000, 0))
     if out == SOUTH:                                    # it carries on down into the countryside
         down = [(out + 1350, -256, BRIDGE), (out + 2800, -256, 2), (out + 2800, 256, 2), (out + 1350, 256, BRIDGE)]
         v.slab([pt(u, w) + (z,) for u, w, z in down], -8, strip("tbmg/map/lane_country", north, cx - 256 if north else cy - 256, 512), CONCRETE, detail=False)
     else:
-        r = rect(out + 1350, -264, out + 1366, 264)
-        v.box(r[0], r[1], -8, r[2], r[3], BRIDGE + 40, CONCRETE, detail=True)
+        rails(v, pt(out + 1342, -256) + (BRIDGE,), pt(out + 1342, 256) + (BRIDGE,), pt(out + 1100, 0))      # the road ends here
 
     # slip roads.  Each side of the highway has two: on the side w > 0 and on the side w < 0
     for inner in (True, False):
@@ -202,13 +205,14 @@ def interchange(v, centre, o, a, out):
             _axis_top(v, pt, slope, near0 - lo, side, o, a)
             # rails: along the outer edge of the merge lane, both sides of the slope and of the flat piece at the top
             edge_in, edge_out = (road - 16, far + 16) if inner else (road + 16, far - 16)
-            rails(v, pt(road, side * REACH) + (DECK,), pt(edge_out, side * 2200) + (DECK,))
+            rails(v, pt(road, side * REACH) + (DECK,), pt(edge_out, side * 2200) + (DECK,), pt(road + (road - far), side * 2200))
             high0, high1 = (near0 + 8, near1 - 8)
             top_out, top_in = (high0, high1) if inner else (high1, high0)
-            rails(v, pt(edge_out, side * 2200) + (DECK,), pt(top_out, side * 600) + (BRIDGE,))
-            rails(v, pt(edge_in, side * 2150) + (DECK,), pt(top_in, side * 600) + (BRIDGE,))
+            middle = pt(((lo + SLIP / 2) + (near0 + near1) / 2) / 2, side * 1400)           # the middle of the slip road
+            rails(v, pt(edge_out, side * 2200) + (DECK,), pt(top_out, side * 600) + (BRIDGE,), middle)
+            rails(v, pt(edge_in, side * 2150) + (DECK,), pt(top_in, side * 600) + (BRIDGE,), middle)
             for u in (high0, high1):
-                rails(v, pt(u, side * 600) + (BRIDGE,), pt(u, side * 264) + (BRIDGE,))
+                rails(v, pt(u, side * 600) + (BRIDGE,), pt(u, side * 264) + (BRIDGE,), pt((near0 + near1) / 2, side * 432))
             flat = rect(near0, side * 256, near1, side * 600)
             v.box(flat[0], flat[1], -8, flat[2], flat[3], BRIDGE, {"top": top(flat), "sides": CONCRETE}, lm=48)
             for t in (0.3, 0.75):
@@ -219,6 +223,10 @@ def interchange(v, centre, o, a, out):
             one_way(v, x, y, DECK, a[0] * way, a[1] * way)
             # no way in here: it is the end of the slip road that comes up off the highway
             if (side == 1) == inner:
+                # ... and whoever comes up it stops before joining; the road across does not
+                hx, hy = -a[0] * side, -a[1] * side                       # the way they drive on the flat piece
+                sx, sy = pt((near0 + near1) / 2, side * 300)
+                signs.stop(v, sx + hy * 138, sy - hx * 138, BRIDGE, hx, hy)
                 for u in (near0 + 16, near1 - 16):
                     x, y = pt(u, side * 320)
                     no_entry(v, x, y, BRIDGE, -a[0] * side, -a[1] * side)
