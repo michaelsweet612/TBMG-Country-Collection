@@ -282,6 +282,24 @@ def blood_splat():
     return im.filter(ImageFilter.GaussianBlur(0.8))
 
 
+def turn_stripes():
+    """the barrier on a bend: blocks of red and white"""
+    im = noise(128, 128, (222, 220, 214), 6).convert("RGB")
+    d = ImageDraw.Draw(im)
+    d.rectangle((0, 0, 63, 127), fill=(178, 30, 28))
+    worn = np.asarray(im, float) * (0.86 + rng.random((128, 128))[..., None] * 0.14)
+    return Image.fromarray(worn.clip(0, 255).astype(np.uint8), "RGB")
+
+
+def chevrons():
+    """two white arrows on red, pointing left"""
+    im = Image.new("RGB", (128, 64), (178, 30, 28))
+    d = ImageDraw.Draw(im)
+    for x in (14, 66):
+        d.polygon([(x, 32), (x + 30, 6), (x + 48, 6), (x + 18, 32), (x + 48, 58), (x + 30, 58)], fill=(244, 242, 236))
+    return im
+
+
 def crosswalk():
     """the end of a street: the road's own grey with white crossing bars along the way you drive"""
     im = noise(512, 128, (116, 113, 108), 9)
@@ -313,16 +331,18 @@ def main():
     for name, second, surface in (("land", "nature/dirtfloor012a", "concrete"), ("land_mud", "nature/mudfloor001a", "slime")):
         vmt(os.path.join(OUT, name + ".vmt"), "WorldVertexTransition", {"$basetexture": "nature/grassfloor002a", "$basetexture2": second,
                                                                         "$surfaceprop": "concrete", "$surfaceprop2": surface})
-    vmt(os.path.join(OUT, "crag.vmt"), "LightmappedGeneric", {"$basetexture": "nature/rockfloor005a", "$surfaceprop": "rock"})
+    vmt(os.path.join(OUT, "crag.vmt"), "LightmappedGeneric", {"$basetexture": "nature/cliffface001a", "$surfaceprop": "rock"})
     # running water: clean canal water
     with open(os.path.join(OUT, "creek.vmt"), "w", newline="\n") as f:
-        f.write('"patch"\n{\n\t"include" "materials/nature/water_canals_water2.vmt"\n\t"insert"\n\t{\n\t\t"$reflectentities" "0"\n\t}\n}\n')
+        f.write('"patch"\n{\n\t"include" "materials/nature/water_canals_water2.vmt"\n\t"insert"\n\t{\n\t\t"$reflectentities" "0"\n\t\t"$fogenable" "1"\n\t\t"$fogcolor" "{26 74 86}"\n\t\t"$fogstart" "-20"\n\t\t"$fogend" "36"\n\t}\n}\n')
     fx = os.path.join(REPO, "materials", "tbmg", "fx")
     os.makedirs(fx, exist_ok=True)
     build.write_vtf(os.path.join(fx, "blood.vtf"), blood_splat())
     vmt(os.path.join(fx, "blood.vmt"), "UnlitGeneric", {"$basetexture": "tbmg/fx/blood", "$translucent": 1, "$vertexcolor": 1, "$vertexalpha": 1})
     put("barn", planks((132, 40, 34)), "wood")
     put("road_cross", crosswalk())
+    put("barrier_turn", turn_stripes())
+    put("chevron", chevrons(), "metal", glow=True)
     put("sign_police", police_sign(), "metal")
     put("sign_police_lit", police_sign(), "metal", glow=True)
     put("seal", seal(), "metal", glow=True)

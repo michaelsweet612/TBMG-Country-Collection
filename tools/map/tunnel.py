@@ -16,7 +16,7 @@ SOUTH, NORTH = -14800, -9300       # how far the tunnel's mountain reaches
 RIDGE_Y = -10600                   # the valley's north side
 FACE = 320                         # the height of the rock walls at the foot
 PEAK = 3170                        # the sky is at 3200
-ROCK = "nature/rockfloor005a"
+ROCK = "tbmg/map/crag"
 CONCRETE = "concrete/concretewall064a"
 NODRAW = "tools/toolsnodraw"
 # the ground these take up, for whoever plants trees or lays flat ground
@@ -59,7 +59,9 @@ def _shell(v, x0, y0, x1, y1, height, piece=1100):
     for j in range(rows):
         for i in range(cols):
             a, b, c, d = xs[i], xs[i + 1], ys[j], ys[j + 1]
-            v.terrain([(a, c), (a, d), (b, d), (b, c)], 0, height, "tbmg/map/crag", power=3, lm=64)
+            # grass going over to bare earth higher up, in patches
+            v.terrain([(a, c), (a, d), (b, d), (b, c)], 0, height, "tbmg/map/land", power=3, lm=64,
+                      alpha=lambda x, y: int(max(0, min(235, (height(x, y) - 900) / 7.0 + 60 * math.sin(x / 190.0 + y / 260.0)))))
 
 
 def _lowest(height, a, b, c, d):
@@ -159,9 +161,18 @@ def supermarket(v, night):
         for y in (y0 + 300, mid, y1 - 300):
             v.ent("light", origin="%d %d %d" % (x, y, top - 36), _light="240 244 255 260", _quadratic_attn=1,
                   _fifty_percent_distance=300, _zero_percent_distance=900)
-    for x in (x1 - 120, x0 + 700, x0 + 100):
+    inside = v.node(x1 - 130, mid, g + 8)
+    for x in (x0 + 700, x0 + 100):
         for y in (mid, y0 + 100, y1 - 100):
             v.node(x, y, g + 8)
+    doors = []
+    for a, b in openings:
+        y = (a + b) // 2
+        out, back = v.node(x1 + 70, y, g + 8), v.node(x1 - 70, y, g + 8)
+        v.link(out, back)
+        v.link(back, inside)
+        doors.append(out)
+    return doors, inside
 
 
 def build(v, night):
@@ -176,7 +187,9 @@ def build(v, night):
     for y in range(ROAD_Y - 600, ROAD_Y + 601, 150):                  # parking bays
         if abs(y - ROAD_Y) > 160:
             v.box(lot[0] + 140, y - 2, 2, lot[0] + 320, y + 2, 3, "tbmg/map/trim", detail=True, lm=64)
-    supermarket(v, night)
-    chain = [v.node(x, ROAD_Y, 16) for x in range(STORE[2] + 120, -11100, 320)]
+    doors, inside = supermarket(v, night)
+    chain = [v.node(x, ROAD_Y, 16) for x in range(STORE[2] + 250, -10900, 320)]
     for a, b in zip(chain, chain[1:]):
         v.link(a, b)
+    for door in doors:
+        v.link(chain[0], door)

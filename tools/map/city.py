@@ -4,7 +4,7 @@ The city, a highway ring round it, two concrete canals with bridges (canals.py),
 into (interiors.py), and a gas station, a corrupted forest and the far skyline with the Citadel (extras.py).
 
 usage: python city.py            (both)      python city.py day | night
-Needs textures.py, rail.py and trafficlight.py to have been run. Uses Garry's Mod's own vbsp, vvis and vrad.
+Needs textures.py, signs.py and trafficlight.py to have been run. Uses Garry's Mod's own vbsp, vvis and vrad.
 """
 import filecmp
 import math
@@ -25,6 +25,7 @@ import mountain
 import nodes
 import secret
 import signals
+import signs
 import town
 import tunnel
 import under
@@ -459,6 +460,7 @@ def make(night):
     shell(v)
     blocks = streets(v)
     lights = signals.build(v, signals.junctions(NS, EW, -1100, 2200))
+    signs.junction_stops(v, NS, EW, -1100, 2200, CURB)
     v.blocks = blocks
     city_blocks(v, rng, blocks, night, interiors)
     under.build(v, rng, night)
@@ -484,7 +486,7 @@ def make(night):
     heads = lamps(v, night, ring)
     count = len(heads)
     if not night:                                                    # where the scripts draw the lit lamps
-        signals.write_lua(os.path.join(REPO, "lua", "autorun", "sh_tbmg_mapdata.lua"), lights, heads)
+        signals.write_lua(os.path.join(REPO, "lua", "autorun", "sh_tbmg_mapdata.lua"), lights, heads, v.stops)
     occluders(v)
     places(v, night)
     secret.build(v)

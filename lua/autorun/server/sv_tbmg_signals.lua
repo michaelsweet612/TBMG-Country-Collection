@@ -9,6 +9,7 @@ local S = TBMG_SIGNALS
 local GREEN, YELLOW, RED = 0, 1, 2
 local MIN_GREEN, MAX_GREEN = 5, 15          -- seconds, when somebody is waiting the other way
 local lights = {}                           -- [junction id] = { phase, stage, since, posts }
+local stops = {}                            -- [junction id] = which way has to stop (tbmg_main_city's STOP signs)
 
 --- "1": only on our own maps, "2": on any map with roads, "0": off
 local function Enabled()
@@ -20,7 +21,18 @@ end
 local function PhaseOf(dx, dy) return math.abs(dx) >= math.abs(dy) and 1 or 2 end       -- east-west, or north-south
 
 --- the colour facing a driver coming the way (dx, dy), or nil where there are no lights
-function S.State(j, dx, dy)
+function S.State(j, dx, dy, ent)
+    local stop = stops[j]
+    if stop then
+        if PhaseOf(dx, dy) ~= stop or not IsValid(ent) then return nil end
+        -- stand a moment at the line, then take a turn like at any junction
+        local now = CurTime()
+        if ent.TBMG_StopAt == j and now > ent.TBMG_StopTill and now - ent.TBMG_StopTill < 8 then return nil end
+        if (ent.TBMG_StopAt ~= j or now - ent.TBMG_StopTill >= 8) and ent:GetVelocity():Length2D() < 40 then
+            ent.TBMG_StopAt, ent.TBMG_StopTill = j, now + 1.2
+        end
+        return "red"
+    end
     local l = lights[j]
     if not l then return nil end
     if PhaseOf(dx, dy) ~= l.phase or l.stage == RED then return "red" end
@@ -47,7 +59,7 @@ local function Clear()
     for _, l in pairs(lights) do
         for _, post in ipairs(l.posts) do SafeRemoveEntity(post.ent) end
     end
-    lights = {}
+    lights, stops = {}, {}
 end
 
 --- put a set of lights on every junction of three or more roads
@@ -55,6 +67,14 @@ function S.Place()
     Clear()
     if not (Enabled() and TBMG_ROADS and TBMG_ROADS.Junctions) then return end
     if BuiltIn() then
+        for _, sign in ipairs(TBMG_MAPDATA.stops or {}) do                  -- each STOP sign, at the junction it stands by
+            local bestDist, bestId = 520 * 520, nil
+            for id, j in pairs(TBMG_ROADS.Junctions) do
+                local d = (j.x - sign.x) ^ 2 + (j.y - sign.y) ^ 2
+                if d < bestDist and not j.highway then bestDist, bestId = d, id end
+            end
+            if bestId then stops[bestId] = sign.phase end
+        end
         for index, spot in ipairs(TBMG_MAPDATA.signals) do
             local best, bestDist, bestId = nil, 500 * 500, nil
             for id, j in pairs(TBMG_ROADS.Junctions) do

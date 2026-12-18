@@ -2,6 +2,19 @@
 
 What changed in each release.
 
+## v1.3.0
+
+- Vehicle wheels turn and steer. A camera inside a vehicle sees out instead of showing the inside.
+- Lighter "Optimized NPC Vehicles" for the optimized map.
+- Traffic lights built into the map with Half-Life 2's signal, only on the main avenues. Crossings at the streets.
+- A day and night switch in the hidden room.
+- A tunnel under a huge mountain, and the TBMG Supermarket on the other side.
+- Stairs that double back and take far less room. Much less furniture. The hot dog shop is now a stand with one button.
+- The guardrails are gone. Concrete barriers instead, red and white with arrows on the highway bends.
+- STOP signs with a "cross traffic does not stop" plate, and traffic stops at them.
+- Highway turnarounds for authorized vehicles, speed signs moved to the roadside, wider clearer creek.
+- The mansion mirrors are gone. Basements no longer show through the walls.
+
 ## v1.2.1 Emergency update
 
 - The map names were the wrong way round. `tbmg_main_city` is the new map, and `tbmg_main_city_optimized` is the lighter older one.
