@@ -14,7 +14,7 @@ from PIL import Image, ImageDraw, ImageFilter
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, os.path.join(HERE, "..", "vehicles"))
-from meshlib import Mesh, write_smd, blank_smd, write_phys_smd, cuboid, vmt
+from meshlib import Mesh, write_smd, blank_smd, write_phys_smd, cuboid, vmt, outward
 import build
 
 REPO = os.path.dirname(os.path.dirname(HERE))
@@ -52,12 +52,19 @@ def design():
     """+Y is the road side.  The beam is a thin pressed sheet, seen (and textured) from both sides; the posts
     stand behind it with a dark spacer block between, and a yellow reflector on top of each."""
     m = Mesh()
+
+    def block(centre, half, mat):
+        """a box with every face turned outwards, so that it is lit properly"""
+        one = Mesh()
+        one.box(centre, half, mat)
+        outward(one, lambda _: centre)
+        m.extend(one)
     for x in (-64, 64):
-        m.box((x, -5.0, 21), (2.2, 0.5, 21), "rail_steel")              # the post: an H of three plates
-        m.box((x - 2.2, -5.0, 21), (0.5, 2.6, 21), "rail_steel")
-        m.box((x + 2.2, -5.0, 21), (0.5, 2.6, 21), "rail_steel")
-        m.box((x, -1.4, 32), (2.4, 1.9, 7.5), "rail_block")            # the spacer
-        m.box((x, -5.0, 42.6), (2.8, 3.0, 0.6), "rail_reflect")         # the cap with its reflector
+        block((x, -5.0, 21), (2.2, 0.5, 21), "rail_steel")              # the post: an H of three plates
+        block((x - 2.2, -5.0, 21), (0.5, 2.6, 21), "rail_steel")
+        block((x + 2.2, -5.0, 21), (0.5, 2.6, 21), "rail_steel")
+        block((x, -1.4, 32), (2.4, 1.9, 7.5), "rail_block")            # the spacer
+        block((x, -5.0, 42.6), (2.8, 3.0, 0.6), "rail_reflect")         # the cap with its reflector
     for i in range(int(LENGTH / PIECE)):
         x0, x1 = -LENGTH / 2 + i * PIECE, -LENGTH / 2 + (i + 1) * PIECE
         m.new_group()
@@ -73,7 +80,7 @@ def design():
         for y, z in (PROFILE[0], PROFILE[-1]):                           # its rolled edges
             m.quad((x0, y, z), (x1, y, z), (x1, y - THICK, z), (x0, y - THICK, z), "rail_steel", [(0, 0), (1, 0), (1, 0.05), (0, 0.05)])
     for x in (-96, -32, 32, 96):                                         # bolt heads
-        m.box((x, 2.2, 32), (0.9, 0.6, 0.9), "rail_steel")
+        block((x, 2.2, 32), (0.9, 0.6, 0.9), "rail_steel")
     return m
 
 
@@ -82,12 +89,12 @@ def main():
     os.makedirs(OUT, exist_ok=True)
     build.write_vtf(os.path.join(MAT, "rail_steel.vtf"), steel())
     vmt(os.path.join(MAT, "rail_steel.vmt"), "VertexLitGeneric",
-        {"$basetexture": "models/tbmg/props/rail_steel", "$halflambert": 1, "$envmap": "env_cubemap", "$envmaptint": "[0.12 0.12 0.13]"})
+        {"$basetexture": "models/tbmg/props/rail_steel", "$halflambert": 1, "$nocull": 1, "$envmap": "env_cubemap", "$envmaptint": "[0.12 0.12 0.13]"})
 
     build.write_vtf(os.path.join(MAT, "white.vtf"), Image.new("RGBA", (8, 8), (255, 255, 255, 255)))
     for name, colour in (("rail_block", "{46 46 48}"), ("rail_reflect", "{240 190 30}")):
         vmt(os.path.join(MAT, name + ".vmt"), "VertexLitGeneric",
-            {"$basetexture": "models/tbmg/props/white", "$color2": colour, "$halflambert": 1})
+            {"$basetexture": "models/tbmg/props/white", "$color2": colour, "$halflambert": 1, "$nocull": 1})
 
     work = os.path.join(build.WORK, "guardrail")
     os.makedirs(work, exist_ok=True)

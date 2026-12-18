@@ -63,7 +63,7 @@ def _faces():
 
 
 def main():
-    from meshlib import Mesh, write_smd, blank_smd, write_phys_smd, cuboid, vmt
+    from meshlib import Mesh, write_smd, blank_smd, write_phys_smd, cuboid, vmt, outward
     import build
     os.makedirs(MAT, exist_ok=True)
     os.makedirs(OUT, exist_ok=True)
@@ -75,7 +75,10 @@ def main():
 
     def steel(a, b, c):
         m.tri(a, b, c, "stopsign", plain)
-    m.box((0.9, 0, 55), (0.9, 1.4, 55), ("stopsign", (0.5, 0.9)))                 # the post
+    post = Mesh()
+    post.box((0.9, 0, 55), (0.9, 1.4, 55), ("stopsign", (0.5, 0.9)))              # the post
+    outward(post, lambda _: (0.9, 0, 55))
+    m.extend(post)
 
     def plate(points, uvs, x):
         """a flat plate: `points` = (y, z) going round, faces the driver (-X) with `uvs`, plain steel behind"""
@@ -83,16 +86,16 @@ def main():
             for k, at in (("front", x), ("back", x + 0.6)):
                 tri = [(at, points[j][0], points[j][1]) for j in (0, i, i + 1)]
                 m.new_group()
-                if k == "front":
-                    m.tri(tri[0], tri[1], tri[2], "stopsign", [uvs[j] for j in (0, i, i + 1)])
+                if k == "front":                                  # facing -X, back at the driver
+                    m.tri(tri[0], tri[2], tri[1], "stopsign", [uvs[j] for j in (0, i + 1, i)])
                 else:
-                    steel(tri[0], tri[2], tri[1])
+                    steel(tri[0], tri[1], tri[2])
     # seen from the driver, -Y is to the right: u grows that way.  v grows upwards in the sheet's terms (flipped on write)
     def at(y, z, cy, cz, half_w, half_h, v0, v1):
         u = 0.5 - (y - cy) / (2 * half_w)
         t = (cz + half_h - z) / (2 * half_h)
         return (u, 1.0 - (v0 + (v1 - v0) * t))
-    ring = [(23.5 * math.cos(math.radians(22.5 + 45 * i)), 104 + 23.5 * math.sin(math.radians(22.5 + 45 * i))) for i in range(8)]
+    ring = [(25 * math.cos(math.radians(22.5 + 45 * i)), 104 + 25 * math.sin(math.radians(22.5 + 45 * i))) for i in range(8)]
     plate(ring, [at(y, z, 0, 104, 25.5, 25.5, 0.0, 0.5) for y, z in ring], -1.6)
     low = [(-22, 58), (22, 58), (22, 80), (-22, 80)]
     plate(low, [at(y, z, 0, 69, 22, 11, 0.5, 0.75) for y, z in low], -1.6)

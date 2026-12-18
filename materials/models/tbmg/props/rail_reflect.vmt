@@ -3,4 +3,5 @@
 	"$basetexture" "models/tbmg/props/white"
 	"$color2" "{240 190 30}"
 	"$halflambert" "1"
+	"$nocull" "1"
 }

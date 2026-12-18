@@ -89,12 +89,13 @@ hook.Add("PostDrawTranslucentRenderables", "TBMG_DayNight", function(depth, sky)
     if depth or sky or night <= 0 or not TBMG_MAPDATA then return end
     local eye = EyePos()
     render.SetMaterial(glow)
-    local col = Color(255, 214, 150, 255 * night)
+    local col, pool = Color(255, 214, 150, 255 * night), Color(255, 190, 110, 70 * night)
     for _, at in ipairs(TBMG_MAPDATA.lamps) do
         if eye:DistToSqr(at) < 4500 * 4500 then
             local under = at - Vector(0, 0, 16)                     -- just under the lamp's hood, or it hides the glow
-            render.DrawSprite(under, 130, 130, col)
-            render.DrawSprite(under, 40, 40, col)
+            render.DrawSprite(under, 260, 260, col)
+            render.DrawSprite(under, 70, 70, col)
+            render.DrawQuadEasy(Vector(at.x, at.y, at.z - 418), vector_up, 620, 620, pool, 0)    -- the pool of light on the ground
         end
     end
 end)
