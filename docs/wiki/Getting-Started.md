@@ -4,7 +4,7 @@ Your first ten minutes with the mod.
 
 ## 1. Pick a map
 
-Start a new game and choose **TbMg Country Maps**, then `tbmg_main_city_optimized`. Everything works best there.
+Start a new game and choose **TbMg Country Maps**, then `tbmg_main_city`. Everything works best there.
 
 ## 2. Turn on traffic
 

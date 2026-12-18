@@ -1,4 +1,4 @@
-"""Build the TbMg Main City maps (tbmg_main_city_optimized by day, tbmg_main_city_night_optimized) from scratch and compile them.
+"""Build the TbMg Main City maps (tbmg_main_city by day, tbmg_main_city_night) from scratch and compile them.
 
 The city, a highway ring round it, two concrete canals with bridges (canals.py), buildings you can walk
 into (interiors.py), and a gas station, a corrupted forest and the far skyline with the Citadel (extras.py).
@@ -522,7 +522,7 @@ def main():
     lent = lend(WORK)
     try:
         for w in which:
-            compile_map("tbmg_main_city_night_optimized" if w == "night" else "tbmg_main_city_optimized", w == "night")
+            compile_map("tbmg_main_city_night" if w == "night" else "tbmg_main_city", w == "night")
     finally:
         give_back(lent)
         print("took back", len(lent), "lent files")
