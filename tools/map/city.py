@@ -500,7 +500,8 @@ def compile_map(name, night):
     # TBMG_MAP_FAST=1 gives rough lighting in a couple of minutes, for looking at while working on the map
     light = ["-fast", "-bounce", "1"] if os.environ.get("TBMG_MAP_FAST") else ["-StaticPropLighting", "-bounce", "8"]
     # the full visibility pass is what keeps the game from drawing the whole city at once; only the rough lighting builds skip it
-    vis = ["-low", "-fast", *threads] if os.environ.get("TBMG_MAP_FAST") else ["-low", *threads]
+    # (the full pass can take many hours on one thread; TBMG_FAST_VIS=1 gives the quick one with full lighting)
+    vis = ["-low", "-fast", *threads] if os.environ.get("TBMG_MAP_FAST") or os.environ.get("TBMG_FAST_VIS") else ["-low", *threads]
     for exe, args in (("vbsp.exe", ["-low"]), ("vvis.exe", vis),
                       ("vrad.exe", ["-low", *threads, *light])):
         r = subprocess.run([os.path.join(TOOLS, exe), *args, "-game", GAME, base], capture_output=True, text=True, errors="replace", cwd=WORK)
