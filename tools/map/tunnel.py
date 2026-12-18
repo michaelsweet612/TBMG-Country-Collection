@@ -16,7 +16,7 @@ SOUTH, NORTH = -14800, -9300       # how far the tunnel's mountain reaches
 RIDGE_Y = -10600                   # the valley's north side
 FACE = 320                         # the height of the rock walls at the foot
 PEAK = 3170                        # the sky is at 3200
-ROCK = "nature/rockfloor005a"
+ROCK = "nature/cliffface001a"
 CONCRETE = "concrete/concretewall064a"
 NODRAW = "tools/toolsnodraw"
 # the ground these take up, for whoever plants trees or lays flat ground
