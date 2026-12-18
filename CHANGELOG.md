@@ -2,6 +2,14 @@
 
 What changed in each release.
 
+## v1.2.1 Emergency update
+
+- The map names were the wrong way round. `tbmg_main_city` is the new map, and `tbmg_main_city_optimized` is the lighter older one.
+
+## v1.2.0
+
+- The big map update: a new city map with a countryside, sewers, a bank vault, a police station, a haunted mansion and more. Long hills and lighter furniture to make it run better.
+
 ## v1.1.1
 
 - The Dodge Charger is now the Duke Stallion, including the pink police one.
