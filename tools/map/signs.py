@@ -22,12 +22,13 @@ OUT = os.path.join(REPO, "models", "tbmg", "props")
 MODEL = "models/tbmg/props/stopsign.mdl"
 
 
-def stop(v, x, y, z, hx, hy):
-    """a sign at (x, y, z) for drivers heading (hx, hy)"""
+def stop(v, x, y, z, hx, hy, traffic=True):
+    """a sign at (x, y, z) for drivers heading (hx, hy); traffic: the lane cars stand a moment at it too"""
     yaw = int(round(math.degrees(math.atan2(hy, hx)))) % 360
     v.ent("prop_static", origin="%d %d %d" % (x, y, z), angles="0 %d 0" % yaw, model=MODEL, solid=6, skin=0,
           fademindist=3200, fademaxdist=4200)
-    v.stops.append((round(x), round(y), 1 if abs(hx) > abs(hy) else 2))
+    if traffic:
+        v.stops.append((round(x), round(y), 1 if abs(hx) > abs(hy) else 2))
 
 
 def junction_stops(v, ns, ew, avenue_x, avenue_y, curb):

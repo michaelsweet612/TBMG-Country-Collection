@@ -37,21 +37,49 @@ def busy(x, y, pad=0):
     return False
 
 
-def rails(v, p, q, road):
-    """guard rail from p to q = (x, y, z): the rail model laid end to end, tilted to follow a slope.  `road` is a point on
-    the side the traffic is: the beam faces it and the posts stand behind."""
-    if (q[0] - p[0]) * (road[1] - p[1]) - (q[1] - p[1]) * (road[0] - p[0]) < 0:
-        p, q = q, p                                        # the model's beam is on the left of the way it is laid
-    dx, dy, dz = q[0] - p[0], q[1] - p[1], q[2] - p[2]
+# a concrete barrier seen end on: (how far to the side of its line, height).  Wide at the foot, narrow on top.
+PROFILE = [(-14, 0), (14, 0), (14, 8), (6, 34), (-6, 34), (-14, 8)]
+TURN = "tbmg/map/barrier_turn"                       # red and white, for the bends
+
+
+def _solid_between(v, a, b, mat):
+    """the barrier's solid between two cross sections"""
+    k = len(PROFILE)
+    faces = [(a[:3], mat), (b[:3], mat)]
+    for i in range(k):
+        j = (i + 1) % k
+        faces.append(((a[i], b[i], b[j]), mat))
+    v.solid(faces, True, 32)
+
+
+def barrier(v, p, q):
+    """a concrete barrier from p to q = (x, y, z), part of the map, following a slope"""
+    dx, dy = q[0] - p[0], q[1] - p[1]
     flat = math.hypot(dx, dy)
     if flat < 40:
         return
-    n = max(1, int(math.ceil(flat / 256.0 - 0.05)))
-    yaw, pitch = math.degrees(math.atan2(dy, dx)), -math.degrees(math.atan2(dz, flat))
-    for i in range(n):
-        t = (i + 0.5) / n
-        v.ent("prop_static", origin="%.1f %.1f %.1f" % (p[0] + dx * t, p[1] + dy * t, p[2] + dz * t), angles="%.2f %.2f 0" % (pitch, yaw),
-              model="models/tbmg/props/guardrail.mdl", solid=6, skin=0, fademindist=4500, fademaxdist=5700)
+    nx, ny = -dy / flat, dx / flat
+    a = [(p[0] + nx * o, p[1] + ny * o, p[2] + h) for o, h in PROFILE]
+    b = [(q[0] + nx * o, q[1] + ny * o, q[2] + h) for o, h in PROFILE]
+    _solid_between(v, a, b, CONCRETE)
+
+
+def arrow(v, x, y, z, tx, ty):
+    """a small board on top of a barrier at (x, y): arrows showing the way the road bends, (tx, ty) the way you drive.
+    It faces the road on the left of that way."""
+    half, tall, thick = 34, 30, 2
+    rx, ry = ty, -tx                                             # away from the road
+    foot = [(x + tx * s + rx * d, y + ty * s + ry * d) for s, d in ((-half, -thick), (half, -thick), (half, thick), (-half, thick))]
+    lo = [(a, b, z) for a, b in foot]
+    hi = [(a, b, z + tall) for a, b in foot]
+    scale = 2.0 * half / 128
+    # seen from the road the way ahead is to the left, and the picture's arrows point left
+    start = -((x + tx * half) * -tx + (y + ty * half) * -ty) / scale
+    face = ("tbmg/map/chevron", "[%g %g 0 %g] %g" % (-tx, -ty, start, scale), "[0 0 -1 %g] %g" % ((z + tall) / (tall / 64.0), tall / 64.0))
+    plain = "tbmg/map/curb"
+    faces = [([lo[0], lo[1], hi[1]], face), ([lo[2], lo[3], hi[3]], plain), ([hi[0], hi[1], hi[2]], plain), ([lo[0], lo[1], lo[2]], "tools/toolsnodraw"),
+             ([lo[1], lo[2], hi[2]], plain), ([lo[3], lo[0], hi[0]], plain)]
+    v.solid(faces, True, 32)
 
 
 def path():
@@ -114,10 +142,21 @@ def ring(v):
         v.terrain(band(-MED, MED), 0, lambda x, y: DECK * min(1, abs(across(x, y)) / MED), "tbmg/map/yard", power=2)
         v.terrain(band(-FOOT, -EDGE), 0, lambda x, y: DECK * max(0, min(1, (FOOT + across(x, y)) / (FOOT - EDGE))), "tbmg/map/yard", power=2)
         v.terrain(band(EDGE, FOOT), 0, lambda x, y: DECK * max(0, min(1, (FOOT - across(x, y)) / (FOOT - EDGE))), "tbmg/map/yard", power=2)
-        # a guard rail along the outside edge, broken where the slip roads leave and join
-        mx, my = (ax + bx) / 2 + rx * (EDGE + 8), (ay + by) / 2 + ry * (EDGE + 8)
+        # a concrete barrier along the outside edge, broken where the slip roads leave and join; red and white on the bends
+        off = EDGE + 16
+        mx, my = (ax + bx) / 2 + rx * off, (ay + by) / 2 + ry * off
         if not busy(mx, my, 60):
-            rails(v, at(i, EDGE + 10) + (DECK,), at(j, EDGE + 10) + (DECK,), at(i, EDGE - 200))
+            (px, py), (qx, qy) = pts[i - 1], pts[(i + 2) % n]
+            turn = max(abs(px * 0 + math.atan2(math.sin(math.atan2(by - ay, bx - ax) - math.atan2(ay - py, ax - px)),
+                                               math.cos(math.atan2(by - ay, bx - ax) - math.atan2(ay - py, ax - px)))),
+                       abs(math.atan2(math.sin(math.atan2(qy - by, qx - bx) - math.atan2(by - ay, bx - ax)),
+                                      math.cos(math.atan2(qy - by, qx - bx) - math.atan2(by - ay, bx - ax)))))
+            bend = turn > 0.03
+            mat = (TURN, "[%g %g 0 0] 0.5" % (dx, dy), "[0 0 -1 0] 0.5") if bend else CONCRETE
+            # the two ends are cut along the bend, so that the pieces meet without gaps
+            _solid_between(v, [at(i, off + o) + (DECK + h,) for o, h in PROFILE], [at(j, off + o) + (DECK + h,) for o, h in PROFILE], mat)
+            if bend and i % 2 == 0:
+                arrow(v, mx, my, DECK + 34, dx, dy)
         # which way each carriageway goes
         for off, way in ((MED + LANES // 2, 1), (-MED - LANES // 2, -1)):
             for t in ([0.5] if l < 1200 else [0.25, 0.75]):
@@ -177,16 +216,15 @@ def interchange(v, centre, o, a, out):
         v.box(r[0], r[1], BRIDGE - THICK - 24, r[2], r[3], BRIDGE - THICK, STEEL, detail=True)
     for u0, u1 in ((out - 2100, out - 1350), (out - 1020, out + 1020)):
         parapet(u0, u1)
-    for w in (-248, 248):                               # guard rails up the climb (and down the far side)
-        rails(v, pt(start + 60, w) + (10,), pt(out - 1360, w) + (BRIDGE,), pt(start + 700, 0))
-        rails(v, pt(out - 1360, w) + (BRIDGE,), pt(out - 1350, w) + (BRIDGE,), pt(out - 1355, 0))
+    for w in (-248, 248):                               # barriers up the climb (and down the far side)
+        barrier(v, pt(start + 60, w) + (10,), pt(out - 1350, w) + (BRIDGE,))
         if out == SOUTH:
-            rails(v, pt(out + 1350, w) + (BRIDGE,), pt(out + 2740, w) + (10,), pt(out + 2000, 0))
+            barrier(v, pt(out + 1350, w) + (BRIDGE,), pt(out + 2740, w) + (10,))
     if out == SOUTH:                                    # it carries on down into the countryside
         down = [(out + 1350, -256, BRIDGE), (out + 2800, -256, 2), (out + 2800, 256, 2), (out + 1350, 256, BRIDGE)]
         v.slab([pt(u, w) + (z,) for u, w, z in down], -8, strip("tbmg/map/lane_country", north, cx - 256 if north else cy - 256, 512), CONCRETE, detail=False)
     else:
-        rails(v, pt(out + 1342, -256) + (BRIDGE,), pt(out + 1342, 256) + (BRIDGE,), pt(out + 1100, 0))      # the road ends here
+        barrier(v, pt(out + 1340, -256) + (BRIDGE,), pt(out + 1340, 256) + (BRIDGE,))      # the road ends here
 
     # slip roads.  Each side of the highway has two: on the side w > 0 and on the side w < 0
     for inner in (True, False):
@@ -203,16 +241,15 @@ def interchange(v, centre, o, a, out):
             # up (or down) between the highway and the crossing road
             slope = [(lo, side * 2200, DECK), (hi, side * 2200, DECK), (near1, side * 600, BRIDGE), (near0, side * 600, BRIDGE)]
             _axis_top(v, pt, slope, near0 - lo, side, o, a)
-            # rails: along the outer edge of the merge lane, both sides of the slope and of the flat piece at the top
+            # barriers: along the outer edge of the merge lane, both sides of the slope and of the flat piece at the top
             edge_in, edge_out = (road - 16, far + 16) if inner else (road + 16, far - 16)
-            rails(v, pt(road, side * REACH) + (DECK,), pt(edge_out, side * 2200) + (DECK,), pt(road + (road - far), side * 2200))
+            barrier(v, pt(road, side * REACH) + (DECK,), pt(edge_out, side * 2200) + (DECK,))
             high0, high1 = (near0 + 8, near1 - 8)
             top_out, top_in = (high0, high1) if inner else (high1, high0)
-            middle = pt(((lo + SLIP / 2) + (near0 + near1) / 2) / 2, side * 1400)           # the middle of the slip road
-            rails(v, pt(edge_out, side * 2200) + (DECK,), pt(top_out, side * 600) + (BRIDGE,), middle)
-            rails(v, pt(edge_in, side * 2150) + (DECK,), pt(top_in, side * 600) + (BRIDGE,), middle)
+            barrier(v, pt(edge_out, side * 2200) + (DECK,), pt(top_out, side * 600) + (BRIDGE,))
+            barrier(v, pt(edge_in, side * 2150) + (DECK,), pt(top_in, side * 600) + (BRIDGE,))
             for u in (high0, high1):
-                rails(v, pt(u, side * 600) + (BRIDGE,), pt(u, side * 264) + (BRIDGE,), pt((near0 + near1) / 2, side * 432))
+                barrier(v, pt(u, side * 600) + (BRIDGE,), pt(u, side * 264) + (BRIDGE,))
             flat = rect(near0, side * 256, near1, side * 600)
             v.box(flat[0], flat[1], -8, flat[2], flat[3], BRIDGE, {"top": top(flat), "sides": CONCRETE}, lm=48)
             for t in (0.3, 0.75):
@@ -227,6 +264,11 @@ def interchange(v, centre, o, a, out):
                 hx, hy = -a[0] * side, -a[1] * side                       # the way they drive on the flat piece
                 sx, sy = pt((near0 + near1) / 2, side * 300)
                 signs.stop(v, sx + hy * 138, sy - hx * 138, BRIDGE, hx, hy)
+            else:
+                # the way on to the highway: stop before joining it (a sign only; the traffic already waits for a gap)
+                hx, hy = a[0] * way, a[1] * way
+                sx, sy = pt(lo + SLIP / 2, side * 2150)
+                signs.stop(v, sx + hy * (SLIP / 2 - 34), sy - hx * (SLIP / 2 - 34), DECK, hx, hy, traffic=False)
                 for u in (near0 + 16, near1 - 16):
                     x, y = pt(u, side * 320)
                     no_entry(v, x, y, BRIDGE, -a[0] * side, -a[1] * side)

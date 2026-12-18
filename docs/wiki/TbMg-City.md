@@ -10,7 +10,7 @@ Our own maps. Pick **TbMg Country Maps** when starting a new game.
 ## What's outside
 
 - A big grid of city streets, with crossings, traffic lights on the two main avenues and STOP signs at the small junctions
-- A highway ring around the whole city, good for 200 km/h
+- A highway ring around the whole city, good for 200 km/h, with concrete barriers
 - A canyon with green wastewater. It only looks radioactive. It's harmless.
 - Grates, drains, footbridges, a ramp down and a bridge
 - A park, a plaza and parking lots
