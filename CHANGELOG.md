@@ -10,6 +10,8 @@ What changed in each release.
 - A day and night switch in the hidden room.
 - A tunnel under a huge mountain, and the TBMG Supermarket on the other side.
 - Stairs that double back and take far less room. Much less furniture. The hot dog shop is now a stand with one button.
+- New guardrails: a steel beam on posts, facing the road.
+- STOP signs with a "cross traffic does not stop" plate, and traffic stops at them.
 - Highway turnarounds for authorized vehicles, speed signs moved to the roadside, wider clearer creek.
 - The mansion mirrors are gone. Basements no longer show through the walls.
 
