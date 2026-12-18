@@ -1,6 +1,6 @@
 # Is there a night map?
 
-Yes. The lighter `tbmg_main_city_optimized` map is the night city. It is from before the big update, so it does not have the new places. A day and night switch for the main map is planned.
+Yes. On `tbmg_main_city` there is a night switch in the hidden room, so the full map can be day or night. The lighter `tbmg_main_city_optimized` map is also a night city, but it is the older one without the new places.
 
 **Read more:** [TbMg City](TbMg-City)
 
