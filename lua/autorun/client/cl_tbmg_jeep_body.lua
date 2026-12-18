@@ -78,6 +78,45 @@ local function DrawProp(m, pos, ang)
     m:DrawModel()
 end
 
+-- The wheels are bones of the one model: they roll by how far the vehicle has moved, and the front pair steer with the turn.
+local function TurnWheels(ent, info)
+    local wheels = info.wheels
+    if not wheels then return end
+    local model = ent:GetModel()
+    if ent.TBMG_WheelModel ~= model then
+        ent.TBMG_WheelModel, ent.TBMG_Bones = model, {}
+        for i = 1, #wheels do ent.TBMG_Bones[i] = ent:LookupBone("wheel" .. (i - 1)) or -1 end
+        ent.TBMG_Spin, ent.TBMG_Steer, ent.TBMG_LastPos, ent.TBMG_LastYaw = 0, 0, ent:GetPos(), ent:GetAngles().y
+    end
+
+    local pos, yaw = ent:GetPos(), ent:GetAngles().y
+    local nose = info.xnose and ent:GetForward() or -ent:GetRight()
+    local moved = (pos - ent.TBMG_LastPos):Dot(nose)
+    if math.abs(moved) < 0.4 then return end                             -- standing still: leave them as they are
+    local turned = math.AngleDifference(yaw, ent.TBMG_LastYaw)
+    ent.TBMG_LastPos, ent.TBMG_LastYaw = pos, yaw
+    if math.abs(moved) > 300 then return end                             -- picked up and put somewhere else
+
+    ent.TBMG_Spin = (ent.TBMG_Spin + math.deg(moved / wheels[1].r)) % 360
+    local steer = math.Clamp(math.deg(math.atan(math.rad(turned) * 125 / moved)), -30, 30)
+    ent.TBMG_Steer = Lerp(math.min(1, FrameTime() * 9), ent.TBMG_Steer, steer)
+
+    for i, wh in ipairs(wheels) do
+        local bone = ent.TBMG_Bones[i]
+        if bone >= 0 then
+            local turn = wh.front and ent.TBMG_Steer or 0
+            ent:ManipulateBoneAngles(bone, info.xnose and Angle(0, turn, ent.TBMG_Spin) or Angle(ent.TBMG_Spin, turn, 0))
+        end
+    end
+end
+
+-- Is the camera inside the body?  Then the body is not drawn: you see out, never the inside of the model.
+local function CameraInside(ent, body)
+    local mins, maxs = body:GetModelBounds()
+    local p = ent:WorldToLocal(EyePos())
+    return p.x > mins.x + 4 and p.x < maxs.x - 4 and p.y > mins.y + 4 and p.y < maxs.y - 4 and p.z > 18 and p.z < maxs.z - 3
+end
+
 --[[
     opts: col (paint, only used when the body is not the entity itself), skin, bar, sirenOn, bull (ram bar)
 --]]
@@ -126,8 +165,8 @@ function VB.Draw(ent, variant, opts)
         if group >= 0 then body:SetBodygroup(group, frac > 0 and 1 or 0) end
     end
 
-    if not own then body:SetupBones() end
-    body:DrawModel()
+    if own then TurnWheels(ent, info) else body:SetupBones() end
+    if not (own and CameraInside(ent, body)) then body:DrawModel() end
 
     if frac > 0 then
         -- the inside only exists while the doors are open
@@ -166,6 +205,7 @@ local function Brightness(c) return c.x * 0.2126 + c.y * 0.7152 + c.z * 0.0722 e
 
 function VB.IsDark(ent)
     if not isentity(ent) then return false end          -- spawn icon stand-ins keep them off
+    if GetGlobalBool("tbmg_night", false) then return true end      -- the night switch on tbmg_main_city
     local now = CurTime()
     if now >= (ent.TBMG_DarkNext or 0) then
         ent.TBMG_DarkNext = now + 0.5 + math.Rand(0, 0.25)

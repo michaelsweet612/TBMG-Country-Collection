@@ -14,7 +14,7 @@ local VAN_DRIVER_MODELS = {
 function ENT:Initialize()
     -- the armored trucks are this van in a different, far tougher body; company ones have a security guard
     local armored = TBMG_ARMORED[self.InitialVariant]
-    local key = armored and self.InitialVariant or "van"
+    local key = armored and self.InitialVariant or (self.InitialVariant == "opt_van" and "opt_van" or "van")
     self.IsArmored      = armored ~= nil
     self.Company        = armored and armored.company
     self.MaxHP          = self.IsArmored and 1400 or 280

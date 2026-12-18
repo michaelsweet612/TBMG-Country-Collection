@@ -402,6 +402,20 @@ hook.Add("PlayerSpawnedNPC", "TBMGCiv_PlayerSpawnedNPC", function(ply, ent)
         end
         return
     end
+    local opt = info and string.StartWith(info.typeId or "", "opt_") and info.typeId
+    if opt then                                        -- the lighter traffic cars belong to the optimized map only
+        local spawnPos = ent:GetPos()
+        local yaw = IsValid(ply) and ply:EyeAngles().y or ent:GetAngles().y
+        ent:Remove()
+        if not (TBMG_TRAFFIC and TBMG_TRAFFIC.OnOptimizedMap()) then
+            if IsValid(ply) then ply:ChatPrint("Optimized NPC vehicles only spawn on the map tbmg_main_city_optimized.") end
+        elseif opt == "opt_van" then
+            TBMG_TRAFFIC.SpawnCivilianVan(spawnPos, yaw, ply, false, opt)
+        else
+            TBMG_TRAFFIC.SpawnCivilianCar(spawnPos, yaw, ply, false, opt)
+        end
+        return
+    end
     if (info and info.typeId == "civilian_car") or ent.TBMG_IsCivilianCarSpawner or ent.TBMGCivType == "civilian_car" then
         local spawnPos = ent:GetPos()
         local yaw = IsValid(ply) and ply:EyeAngles().y or ent:GetAngles().y

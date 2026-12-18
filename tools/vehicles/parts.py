@@ -3,6 +3,7 @@ import math
 import os
 import numpy as np
 from PIL import Image
+import meshlib
 from meshlib import *
 from carbody import *
 
@@ -164,6 +165,7 @@ def wheel_model(style):
     R, W = 16.0, 5.0
 
     def revolve(profile, mat, n=18):
+        n = meshlib.sides(n, 10)
         m.new_group()
         for (x1, r1), (x2, r2) in zip(profile, profile[1:]):
             for i in range(n):
