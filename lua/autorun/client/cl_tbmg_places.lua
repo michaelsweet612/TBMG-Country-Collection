@@ -1,6 +1,6 @@
 --[[===========================================================================
     What you see and hear of TbMg City's working places: the fountain's water, the bank's alarm, the
-    bedroom in the Haunted Mansion, and its mirrors (which only work while you are on its grounds).
+    bedroom in the Haunted Mansion, and the circle in its back room.
 
     The server half is sv_tbmg_places.lua.
 ===========================================================================--]]
@@ -145,149 +145,22 @@ hook.Add("PostDrawTranslucentRenderables", "TBMG_Blood", function(depth, sky)
 end)
 
 -- ============================================================================
--- THE MIRRORS
+-- THE CIRCLE IN THE BACK ROOM: keep looking at it and something comes
 -- ============================================================================
-local MIRRORS = { "tbmg_mirror_bath", "tbmg_mirror_ritual", "tbmg_mirror_hall" }
-local HALF_W, HALF_H = 26, 38
+local stare, asked = 0, 0
 
-local rt, mirrorMat
-local drawing = false            -- true while the reflected view is being rendered
-local active                     -- { name, pos, normal } of the mirror that is working
-local stare = 0
-local ghost, ghostUntil          -- the face in the bathroom mirror
-local asked = 0
-
-local function pick()
-    local a, b = GetGlobalVector("tbmg_haunt_a", vector_origin), GetGlobalVector("tbmg_haunt_b", vector_origin)
-    local ply = LocalPlayer()
-    if a == vector_origin or not IsValid(ply) or not within(ply:GetPos(), a, b) then return nil end
-    local eye, look = EyePos(), EyeAngles():Forward()
-    local best, bestDist
-    for _, name in ipairs(MIRRORS) do
-        local pos = GetGlobalVector(name, vector_origin)
-        local normal = Angle(0, GetGlobalInt(name .. "_yaw", 0), 0):Forward()
-        local to = pos - eye
-        local dist = to:LengthSqr()
-        if pos ~= vector_origin and dist < 420 * 420 and (eye - pos):Dot(normal) > 2 and look:Dot(to:GetNormalized()) > 0.3
-            and (not best or dist < bestDist) then
-            local tr = util.TraceLine({ start = eye, endpos = pos + normal * 4, mask = MASK_OPAQUE, filter = ply })
-            if tr.Fraction > 0.96 then best, bestDist = { name = name, pos = pos, normal = normal }, dist end
-        end
-    end
-    return best
-end
-
-local function corners(m)
-    local right = m.normal:Angle():Right()
-    local up = Vector(0, 0, 1)
-    local at = m.pos + m.normal * 0.4
-    return at + right * HALF_W + up * HALF_H, at - right * HALF_W + up * HALF_H,
-        at - right * HALF_W - up * HALF_H, at + right * HALF_W - up * HALF_H
-end
-
-hook.Add("RenderScene", "TBMG_Mirror", function(origin, angles, fov)
-    if drawing or not ourMap() then return end
-    active = pick()
-    if not active then return end
-    rt = rt or GetRenderTargetEx("tbmg_mirror_rt", ScrW(), ScrH(), RT_SIZE_FULL_FRAME_BUFFER, MATERIAL_RT_DEPTH_SEPARATE, 0, 0, IMAGE_FORMAT_BGRA8888)
-    local n, p = active.normal, active.pos
-    local from = origin - n * (2 * (origin - p):Dot(n))
-    local f, u = angles:Forward(), angles:Up()
-    f = f - n * (2 * f:Dot(n))
-    u = u - n * (2 * u:Dot(n))
-
-    drawing = true
-    render.PushRenderTarget(rt)
-    render.Clear(0, 0, 0, 255, true, true)
-    local was = render.EnableClipping(true)
-    render.PushCustomClipPlane(n, n:Dot(p) + 0.6)
-    render.RenderView({ origin = from, angles = f:AngleEx(u), fov = fov, x = 0, y = 0, w = ScrW(), h = ScrH(),
-        drawviewmodel = false, drawhud = false, dopostprocess = false, zfar = 1600 })      -- only the room and what is near it
-    render.PopCustomClipPlane()
-    render.EnableClipping(was)
-    render.PopRenderTarget()
-    drawing = false
-end)
-
--- you can see yourself in them
-hook.Add("ShouldDrawLocalPlayer", "TBMG_Mirror", function()
-    if drawing then return true end
-end)
-
-hook.Add("PostDrawOpaqueRenderables", "TBMG_Mirror", function(depth, sky)
-    if depth or sky then return end
-    if drawing then
-        -- the thing behind you exists only in the reflection
-        if IsValid(ghost) and active and active.name == "tbmg_mirror_bath" then
-            render.SetBlend(0.7)
-            ghost:DrawModel()
-            render.SetBlend(1)
-        end
-        return
-    end
-    if not active or not rt then return end
-    mirrorMat = mirrorMat or CreateMaterial("tbmg_mirror_glass", "UnlitGeneric", { ["$basetexture"] = "tbmg_mirror_rt", ["$ignorez"] = 1 })
-    mirrorMat:SetTexture("$basetexture", rt)
-    local a, b, c, d = corners(active)
-
-    render.ClearStencil()
-    render.SetStencilEnable(true)
-    render.SetStencilWriteMask(255)
-    render.SetStencilTestMask(255)
-    render.SetStencilReferenceValue(1)
-    render.SetStencilCompareFunction(STENCIL_ALWAYS)
-    render.SetStencilPassOperation(STENCIL_REPLACE)
-    render.SetStencilFailOperation(STENCIL_KEEP)
-    render.SetStencilZFailOperation(STENCIL_KEEP)
-    render.OverrideColorWriteEnable(true, false)
-    render.SetColorMaterial()
-    render.DrawQuad(a, b, c, d, color_white)
-    render.OverrideColorWriteEnable(false)
-    render.SetStencilCompareFunction(STENCIL_EQUAL)
-    render.SetStencilPassOperation(STENCIL_KEEP)
-    cam.Start2D()
-    surface.SetMaterial(mirrorMat)
-    surface.SetDrawColor(214, 222, 228, 255)
-    surface.DrawTexturedRectUV(0, 0, ScrW(), ScrH(), 1, 0, 0, 1)       -- a mirror swaps left and right
-    cam.End2D()
-    render.SetStencilEnable(false)
-end)
-
-local function gone()
-    if IsValid(ghost) then ghost:Remove() end
-    ghost, ghostUntil = nil, nil
-end
-
-hook.Add("Think", "TBMG_MirrorStare", function()
+timer.Create("TBMG_CircleStare", 0.25, 0, function()
     if not ourMap() then return end
     local ply = LocalPlayer()
-    if IsValid(ghost) and (not active or active.name ~= "tbmg_mirror_bath" or CurTime() > ghostUntil) then
-        gone()
-        stare = -8                                  -- not again straight away
-    end
-    if not active or not IsValid(ply) or not ply:Alive() then stare = math.min(stare, 0) return end
-    local to = (active.pos - EyePos()):GetNormalized()
-    if EyeAngles():Forward():Dot(to) < 0.94 or EyePos():DistToSqr(active.pos) > 220 * 220 then
-        stare = math.min(stare, 0)
+    local spot = GetGlobalVector("tbmg_ritual_spot", vector_origin)
+    if spot == vector_origin or not IsValid(ply) or not ply:Alive()
+        or not within(ply:GetPos(), GetGlobalVector("tbmg_ritual_a", vector_origin), GetGlobalVector("tbmg_ritual_b", vector_origin))
+        or EyeAngles():Forward():Dot((spot - EyePos()):GetNormalized()) < 0.9 then
+        stare = 0
         return
     end
-    stare = stare + FrameTime()
-    if active.name == "tbmg_mirror_bath" and stare > 5 and not IsValid(ghost) then
-        ghost = ClientsideModel("models/player/corpse1.mdl", RENDERGROUP_OTHER)
-        if IsValid(ghost) then
-            local back = EyeAngles():Forward()
-            back.z = 0
-            back:Normalize()
-            local side = back:Angle():Right()
-            local at = ply:GetPos() - back * 52 + side * 18
-            ghost:SetPos(at)
-            ghost:SetAngles(Angle(0, back:Angle().y, 0))
-            ghost:SetNoDraw(true)
-            ghost:SetSequence(ghost:LookupSequence("idle_all_01"))
-            ghostUntil = CurTime() + 3.5
-            surface.PlaySound("ambient/levels/citadel/strange_talk" .. math.random(3, 6) .. ".wav")
-        end
-    elseif active.name == "tbmg_mirror_ritual" and stare > 4.5 and CurTime() > asked then
+    stare = stare + 0.25
+    if stare >= 4.5 and CurTime() > asked then
         asked = CurTime() + 20
         net.Start("tbmg_ghost_stare")
         net.SendToServer()

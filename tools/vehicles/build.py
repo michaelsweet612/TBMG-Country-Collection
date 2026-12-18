@@ -9,6 +9,7 @@ import subprocess
 import sys
 import numpy as np
 from PIL import Image
+import meshlib
 from meshlib import *
 from carbody import PAL
 import heavy
@@ -137,13 +138,18 @@ def to_entity(v):
     return (lambda p: (p[1], -p[0], p[2])) if v.xnose else (lambda p: (p[0], p[1], p[2]))
 
 
-def static_wheels(v):
-    m = Mesh()
+def wheel_meshes(v):
     for wh in v.wheels:
+        meshlib.DETAIL = getattr(v, "detail", 1.0)
         wm = parts.wheel_model(wh["style"]).m
+        meshlib.DETAIL = 1.0
         sr, sw, s = wh["r"]/16.0, wh["w"]/5.0, (1 if wh["x"] > 0 else -1)
-        m.extend(wm.moved(lambda p, wh=wh, sr=sr, sw=sw, s=s: (wh["x"] + p[0]*sw*s, wh["y"] + p[1]*sr*s, wh["z"] + p[2]*sr)))
-    return m
+        yield wm.moved(lambda p, wh=wh, sr=sr, sw=sw, s=s: (wh["x"] + p[0]*sw*s, wh["y"] + p[1]*sr*s, wh["z"] + p[2]*sr))
+
+
+def wheel_bones(v):
+    """each wheel turns on a bone of its own at its middle"""
+    return [("wheel%d" % i, (wh["x"], wh["y"], wh["z"])) for i, wh in enumerate(v.wheels)]
 
 
 def shut_doors(v):
@@ -161,24 +167,28 @@ def compile_model(v):
     os.makedirs(d, exist_ok=True)
     xf = to_entity(v)
     vs = v.atlas.size / sheet_height(v)
-    body_mesh = v.m
-    if v.wheels:                       # the wheels are part of the body: one piece, one model
+    body_mesh, owner, bones = v.m, None, ()
+    if v.wheels:                       # the wheels are part of the model (one piece, one draw), each on its own bone so it can turn
         body_mesh = Mesh()
         body_mesh.extend(v.m)
-        body_mesh.extend(static_wheels(v))
-    write_smd(os.path.join(d, "body.smd"), rename(body_mesh, key, vs), xf)
-    blank_smd(os.path.join(d, "idle.smd"))
-    qc = ['$modelname "tbmg/vehicles/%s.mdl"' % key, "$staticprop", '$cdmaterials "models/tbmg/vehicles/"',
+        owner = [0] * len(body_mesh.tris)
+        for i, wm in enumerate(wheel_meshes(v)):
+            body_mesh.extend(wm)
+            owner += [i + 1] * len(wm.tris)
+        bones = wheel_bones(v)
+    write_smd(os.path.join(d, "body.smd"), rename(body_mesh, key, vs), xf, bones, owner)
+    blank_smd(os.path.join(d, "idle.smd"), bones, xf)
+    qc = ['$modelname "tbmg/vehicles/%s.mdl"' % key, "" if bones else "$staticprop", '$cdmaterials "models/tbmg/vehicles/"',
           '$surfaceprop "metalvehicle"', '$body "body" "body.smd"']
     if "doors" in v.extra:             # shut doors are part of the body; hidden while the swinging ones are out
-        write_smd(os.path.join(d, "doors.smd"), rename(shut_doors(v), key, vs), xf)
+        write_smd(os.path.join(d, "doors.smd"), rename(shut_doors(v), key, vs), xf, bones)
         qc.append('$bodygroup "doors"\n{\n\tstudio "doors.smd"\n\tblank\n}')
     if v.bars:
         for i, bm in enumerate(v.bars):
-            write_smd(os.path.join(d, "bar%d.smd" % i), rename(bm, key, vs), xf)
+            write_smd(os.path.join(d, "bar%d.smd" % i), rename(bm, key, vs), xf, bones)
         qc.append('$bodygroup "lightbar"\n{\n\tstudio "bar0.smd"\n\tstudio "bar1.smd"\n\tstudio "bar2.smd"\n}')
     if v.bull:
-        write_smd(os.path.join(d, "bull.smd"), rename(v.bull, key, vs), xf)
+        write_smd(os.path.join(d, "bull.smd"), rename(v.bull, key, vs), xf, bones)
         qc.append('$bodygroup "bull"\n{\n\tblank\n\tstudio "bull.smd"\n}')
     # skins
     rows = []

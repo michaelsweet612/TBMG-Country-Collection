@@ -1,6 +1,7 @@
 """Lofted car shell with wheel arches, greenhouse, windows and surface-hugging decals."""
 import math
 import numpy as np
+import meshlib
 from meshlib import *
 
 PAL = Palette()
@@ -97,6 +98,7 @@ class Body:
         return pts[-1][1]
 
     def stations(self, a, b, step, extra=()):
+        step = step / min(meshlib.DETAIL, 1.0)
         ys = set(np.round(np.arange(a, b, step), 3)) | {a, b}
         ys |= {e for e in extra if a <= e <= b}
         return sorted(float(v) for v in ys)

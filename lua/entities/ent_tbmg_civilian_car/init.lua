@@ -9,6 +9,9 @@ local CIVILIAN_STYLES = {
     { key = "rancher",     weight = 14, mass = 1520 },
     { key = "crown_civ",   weight = 18, mass = 1360 },
     { key = "charger_civ", weight = 12, mass = 1320 },
+    { key = "opt_sedan",   weight = 0,  mass = 1280 },      -- the optimized map's own (only when asked for by name)
+    { key = "opt_crown",   weight = 0,  mass = 1360 },
+    { key = "opt_pickup",  weight = 0,  mass = 1500 },
 }
 
 local function PickStyle(wanted)

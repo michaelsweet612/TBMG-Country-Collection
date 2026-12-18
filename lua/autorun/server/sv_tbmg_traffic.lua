@@ -1025,6 +1025,10 @@ function TBMG_TRAFFIC.FindTrafficSpawnTransform(preferRoad)
     return bestPos, bestYaw
 end
 
+function TBMG_TRAFFIC.OnOptimizedMap()
+    return game.GetMap() == "tbmg_main_city_optimized"
+end
+
 function TBMG_TRAFFIC.SpawnCivilianCar(pos, yaw, spawnerPly, isGlobalTraffic, variant)
     local car = ents.Create("ent_tbmg_civilian_car")
     if not IsValid(car) then return NULL end
@@ -1704,7 +1708,14 @@ hook.Add("Think", "TBMG_GlobalTrafficManager", function()
             end
             local roll = math.random()
             local spawned = false
-            if allowTrucks and truckCount < 2 and roll < 0.24 then
+            if TBMG_TRAFFIC.OnOptimizedMap() then                 -- only the light cars here
+                if allowVans and roll < 0.2 then
+                    TBMG_TRAFFIC.SpawnCivilianVan(pos, yaw, nil, true, "opt_van")
+                else
+                    TBMG_TRAFFIC.SpawnCivilianCar(pos, yaw, nil, true, ({ "opt_sedan", "opt_crown", "opt_pickup" })[math.random(3)])
+                end
+                spawned = true
+            elseif allowTrucks and truckCount < 2 and roll < 0.24 then
                 local spawnPeaceful = (math.random() < 0.55)
                 spawned = IsValid(TBMG_TRAFFIC.SpawnTruckDriver(pos, yaw, nil, true, spawnPeaceful, math.random() < 0.25))
             elseif roll > 0.86 then

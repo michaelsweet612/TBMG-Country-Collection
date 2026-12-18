@@ -1,13 +1,14 @@
 --[[===========================================================================
     The hidden orange room under TbMg City.
 
-    Nobody can walk there: you have to fly down through the ground. Inside are four
+    Nobody can walk there: you have to fly down through the ground. Inside are five
     switches, all off until somebody finds them:
 
       traffic  cars fill the roads by themselves
       snow     it snows
       rain     it rains
       chaos    the city comes apart: monsters, fires, blasts, suspects and a gunship
+      night    turns the day into night (cl_tbmg_daynight.lua paints it)
 
     The room itself is built by tools/map/secret.py.
 ===========================================================================--]]
@@ -17,7 +18,7 @@ if not SERVER then return end
 TBMG_SECRET = TBMG_SECRET or {}
 local S = TBMG_SECRET
 
-local NAMES = { "traffic", "snow", "rain", "chaos" }
+local NAMES = { "traffic", "snow", "rain", "chaos", "night" }
 local MAX_CHAOS = 14            -- the most monsters and burning things at once, so it stays playable
 
 S.On = S.On or {}
@@ -142,6 +143,7 @@ local APPLY = {
     end,
     snow = function(on) SetGlobalBool("tbmg_snow", on) end,
     rain = function(on) SetGlobalBool("tbmg_rain", on) end,
+    night = function(on) SetGlobalBool("tbmg_night", on) end,
     chaos = function(on)
         SetGlobalBool("tbmg_chaos", on)
         stopChaos()

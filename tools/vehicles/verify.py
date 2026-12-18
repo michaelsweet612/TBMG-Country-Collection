@@ -50,7 +50,7 @@ def stale_colours():
     """Models whose colour slots are not the ones their design uses now."""
     out = []
     for v in [fn() for fn in VEHICLES.values()] + [fn() for fn in EXTRAS.values()]:
-        meshes = [v.m] + list(v.bars or []) + ([v.bull] if v.bull else []) + ([build.static_wheels(v)] if v.wheels else []) + ([build.shut_doors(v)] if "doors" in v.extra else [])
+        meshes = [v.m] + list(v.bars or []) + ([v.bull] if v.bull else []) + (list(build.wheel_meshes(v)) if v.wheels else []) + ([build.shut_doors(v)] if "doors" in v.extra else [])
         want = {(int(t[3][0][0] * 16), int(t[3][0][1] * 16)) for m in meshes for t in m.tris if t[0] in ("pal", "chrome", "glow")}
         d = open(os.path.join(build.MODEL_OUT, v.key + ".vvd"), "rb").read()
         n, start = struct.unpack_from("<i", d, 16)[0], struct.unpack_from("<i", d, 56)[0]
@@ -66,13 +66,15 @@ if __name__ == "__main__":
     for key in sys.argv[1:] or VEHICLES:
         v = VEHICLES[key]()
         xf = build.to_entity(v)
-        meshes = [v.m] + (v.bars or []) + ([v.bull] if v.bull else []) + ([build.static_wheels(v)] if v.wheels else []) + ([build.shut_doors(v)] if "doors" in v.extra else [])
+        meshes = [v.m] + (v.bars or []) + ([v.bull] if v.bull else []) + (list(build.wheel_meshes(v)) if v.wheels else []) + ([build.shut_doors(v)] if "doors" in v.extra else [])
         pts = np.array([xf(p) for mm in meshes for t in mm.tris for p in t[2]])
         n, lo, hi = vvd_bounds(os.path.join(build.MODEL_OUT, key + ".dx90.vtx").replace(".dx90.vtx", ".vvd"))
         ph = phy_pieces(os.path.join(build.MODEL_OUT, key + ".phy"))
         plo = np.min([a for a, _ in ph], 0)
         phi = np.max([b for _, b in ph], 0)
         hull = np.array([xf(p) for piece in v.phys for p in piece])
+        if v.wheels:                    # a model with bones is stored turned a quarter; in game it lines up
+            lo, hi = np.array((-hi[1], lo[0], lo[2])), np.array((-lo[1], hi[0], hi[2]))
         mesh_ok = np.allclose(lo, pts.min(0), atol=4) and np.allclose(hi, pts.max(0), atol=4)
         phys_ok = len(ph) == len(v.phys) and np.allclose(plo, hull.min(0), atol=2) and np.allclose(phi, hull.max(0), atol=2)
         bad += not (mesh_ok and phys_ok)

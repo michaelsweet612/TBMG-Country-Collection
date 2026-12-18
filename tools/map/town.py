@@ -222,22 +222,16 @@ def president(v, rng, x0, y0, x1, y1, night, tree, lamp):
     high = CURB + 220
 
     def run(ax, ay, bx, by):
-        """a stretch of fence: a concrete footing, iron pikes with points, two rails, and stone piers"""
+        """a stretch of fence: a concrete wall with iron on top and stone piers"""
         along_x = ay == by
         length = (bx - ax) if along_x else (by - ay)
         if length <= 0:
             return
-        v.box(ax - 8, ay - 8, CURB, bx + 8, by + 8, CURB + 34, CONCRETE, detail=True)
-        for z in (CURB + 70, high - 30):
-            v.box(ax - 2, ay - 2, z, bx + 2, by + 2, z + 8, IRON, detail=True)
-        for t in range(24, length - 8, 36):
-            px, py = (ax + t, ay) if along_x else (ax, ay + t)
-            v.box(px - 3, py - 3, CURB + 34, px + 3, py + 3, high, IRON, detail=True, lm=64)
-            v.peak(px, py, high, 5, 18, IRON, lm=64)
+        v.box(ax - 8, ay - 8, CURB, bx + 8, by + 8, CURB + 112, CONCRETE, detail=True)
+        v.railing(ax, ay, bx, by, CURB + 112)
         for t in (0, length):
             px, py = (ax + t, ay) if along_x else (ax, ay + t)
             v.box(px - 16, py - 16, CURB, px + 16, py + 16, high + 24, CONCRETE, detail=True)
-            v.peak(px, py, high + 24, 18, 22, DARK)
     gap = 130                                                        # half the gate
     left, right = cx - 330, cx + 330                                  # the guard houses' middles
     run(fx0, fy0, left - 88, fy0)
@@ -248,11 +242,9 @@ def president(v, rng, x0, y0, x1, y1, night, tree, lamp):
     run(fx0, fy0, fx0, fy1)
     run(fx1, fy0, fx1, fy1)
     for side in (-1, 1):                                              # the gates, shut for good
-        a, b = sorted((cx + side * 6, cx + side * (gap - 10)))
-        for z in (CURB + 8, CURB + 90, high - 24):
-            v.box(a, fy0 - 3, z, b, fy0 + 3, z + 10, IRON, detail=True)
-        for x in range(a, b, 20):
-            v.box(x, fy0 - 2, CURB + 8, x + 6, fy0 + 2, high + 6, IRON, detail=True, lm=64)
+        for z in (CURB + 64, CURB + 170):
+            v.ent("prop_static", origin="%d %d %d" % (cx + side * 65, fy0, z), angles="0 90 0", model="models/props_c17/gate_door02a.mdl",
+                  solid=6, skin=0)
     for gx in (left, right):
         guard_house(v, gx, fy0 - 8, night)
     board(v, "tbmg/map/seal", cx - gap, fy0 - 20, CURB + 150, 56, 56, "s", pixels=(256, 256))

@@ -1,0 +1,182 @@
+"""Out west past the countryside: the dirt road runs into a long tunnel under a mountain that reaches the sky, and on
+the far side, in a valley of its own, stands the TBMG supermarket.  The only way there is through the tunnel.
+
+The mountains are the same two things as the hills: hidden solid cores (nodraw, they block the view and the way)
+under shells of displacements that give them their shape.
+"""
+import math
+
+from vmf import board, sign
+
+WEST = -16256                      # the world's new western edge
+ROAD_Y = -12400                    # the dirt road (countryside.MAIN_Y)
+TX0, TX1 = -13600, -11400          # the tunnel: west and east mouths
+HALF_W, CEIL = 192, 208            # half the width of the road inside, and the height
+SOUTH, NORTH = -14800, -9300       # how far the tunnel's mountain reaches
+RIDGE_Y = -10600                   # the valley's north side
+FACE = 320                         # the height of the rock walls at the foot
+PEAK = 3170                        # the sky is at 3200
+ROCK = "nature/rockfloor005a"
+CONCRETE = "concrete/concretewall064a"
+NODRAW = "tools/toolsnodraw"
+# the ground these take up, for whoever plants trees or lays flat ground
+KEEP_OFF = [(WEST, SOUTH, TX1 + 250, NORTH)]
+STORE = (-15900, -13150, -14600, -11650)        # the supermarket: its front faces east
+
+
+def _wobble(x, y):
+    return 110 * math.sin(x / 263.0 + y / 311.0) + 70 * math.sin(y / 149.0 - x / 197.0) + 40 * math.sin((x + y) / 83.0)
+
+
+def peak_height(x, y):
+    """the tunnel's mountain: a rock wall at each foot, climbing to the sky in the middle"""
+    if not (TX0 - 1 <= x <= TX1 + 1 and SOUTH - 1 <= y <= NORTH + 1):
+        return 0.0
+    t = max(0.0, min(1.0, (x - TX0) / (TX1 - TX0)))
+    rise = max(0.0, math.sin(math.pi * t)) ** 0.6
+    end = max(0.0, min(1.0, (NORTH - y) / 900.0))
+    h = FACE + (PEAK - FACE) * rise * (0.25 + 0.75 * end)
+    return min(PEAK, max(FACE, h + _wobble(x, y) * min(1.0, rise * 3)))
+
+
+def ridge_height(x, y):
+    """the valley's north wall, from the tunnel's mountain to the edge of the world"""
+    if not (WEST - 1 <= x <= TX0 + 1 and RIDGE_Y - 1 <= y <= NORTH + 1):
+        return 0.0
+    t = max(0.0, min(1.0, (y - RIDGE_Y) / (NORTH - RIDGE_Y)))
+    h = FACE + 2500 * t ** 0.8
+    return min(PEAK, max(FACE, h + _wobble(x, y) * min(1.0, t * 4)))
+
+
+def covers(x, y, pad=0):
+    return any(a - pad < x < c + pad and b - pad < y < e + pad for a, b, c, e in KEEP_OFF)
+
+
+def _shell(v, x0, y0, x1, y1, height, piece=1100):
+    cols, rows = int(math.ceil((x1 - x0) / piece)), int(math.ceil((y1 - y0) / piece))
+    xs = [x0 + (x1 - x0) * i // cols for i in range(cols + 1)]
+    ys = [y0 + (y1 - y0) * j // rows for j in range(rows + 1)]
+    for j in range(rows):
+        for i in range(cols):
+            a, b, c, d = xs[i], xs[i + 1], ys[j], ys[j + 1]
+            v.terrain([(a, c), (a, d), (b, d), (b, c)], 0, height, "tbmg/map/crag", power=3, lm=64)
+
+
+def _lowest(height, a, b, c, d):
+    return min(height(a + (b - a) * p / 6.0, c + (d - c) * q / 6.0) for p in range(7) for q in range(7))
+
+
+def mountain(v):
+    _shell(v, TX0, SOUTH, TX1, NORTH, peak_height)
+    # the core, in slabs from west to east, with the tunnel left open through it
+    step = 220
+    for a in range(TX0, TX1, step):
+        b = min(a + step, TX1)
+        for c, d in ((SOUTH, ROAD_Y - HALF_W - 32), (ROAD_Y - HALF_W - 32, ROAD_Y + HALF_W + 32), (ROAD_Y + HALF_W + 32, NORTH)):
+            top = int(_lowest(peak_height, a, b, c, d) - 48) // 16 * 16
+            over = d - c < 600                                    # the strip the tunnel is in
+            low = CEIL + 32 if over else -64
+            if top > low:
+                v.box(a, c, low, b, d, top, NODRAW)
+    # the rock walls at its feet: the east side (with the tunnel's mouth) and the north end
+    for x, out in ((TX1, 1), (TX0, -1)):
+        a, b = sorted((x, x + out * 24))
+        v.box(a, SOUTH, -64, b, ROAD_Y - HALF_W - 32, FACE, ROCK, lm=64)
+        v.box(a, ROAD_Y + HALF_W + 32, -64, b, NORTH if out > 0 else RIDGE_Y, FACE, ROCK, lm=64)
+        v.box(a, ROAD_Y - HALF_W - 32, CEIL + 32, b, ROAD_Y + HALF_W + 32, FACE, ROCK, lm=64)
+    v.box(TX0, NORTH, -64, TX1 + 24, NORTH + 24, FACE, ROCK, lm=64)
+
+
+def ridge(v):
+    _shell(v, WEST, RIDGE_Y, TX0, NORTH, ridge_height)
+    step = 325
+    for c in range(RIDGE_Y, NORTH, step):
+        d = min(c + step, NORTH)
+        top = int(_lowest(ridge_height, WEST, TX0, c, d) - 48) // 16 * 16
+        v.box(WEST, c, -64, TX0, d, top, NODRAW)
+    v.box(WEST, RIDGE_Y - 24, -64, TX0 - 24, RIDGE_Y, FACE, ROCK, lm=64)
+    v.box(WEST, NORTH, -64, TX0, NORTH + 24, FACE, ROCK, lm=64)
+
+
+def tunnel(v, night):
+    y0, y1 = ROAD_Y - HALF_W, ROAD_Y + HALF_W
+    wall = "concrete/concretewall008a"
+    v.box(TX0 - 24, y0 - 32, -64, TX1 + 24, y0, CEIL, wall, lm=32)
+    v.box(TX0 - 24, y1, -64, TX1 + 24, y1 + 32, CEIL, wall, lm=32)
+    v.box(TX0 - 24, y0 - 32, CEIL, TX1 + 24, y1 + 32, CEIL + 32, wall, lm=32)
+    for x in (TX0 - 36, TX1 + 24):                                  # a concrete frame round each mouth
+        for a, b in ((y0 - 48, y0), (y1, y1 + 48)):
+            v.box(x, a, 0, x + 12, b, CEIL + 48, CONCRETE, detail=True)
+        v.box(x, y0, CEIL, x + 12, y1, CEIL + 48, CONCRETE, detail=True)
+    for x in range(TX0 + 200, TX1 - 100, 450):                      # lamps along the roof
+        v.box(x - 24, ROAD_Y - 8, CEIL - 4, x + 24, ROAD_Y + 8, CEIL, "tbmg/map/orange", detail=True)
+        v.ent("light", origin="%d %d %d" % (x, ROAD_Y, CEIL - 30), _light="255 176 80 230", _quadratic_attn=1,
+              _fifty_percent_distance=200, _zero_percent_distance=700)
+
+
+def shelf_row(v, x0, y, x1, floor):
+    mid_lo, mid_hi = y - 3, y + 3
+    v.box(x0, mid_lo, floor, x1, mid_hi, floor + 78, "tbmg/map/trim", detail=True, lm=16)
+    for i in range(3):
+        z = floor + 6 + 26 * i
+        v.box(x0, y - 22, z, x1, y + 22, z + 4, "metal/metalwall048a", detail=True, lm=32)
+        v.box(x0 + 8, y - 19, z + 4, x1 - 8, y + 19, z + 14, "tbmg/map/hay" if i % 2 else "tbmg/map/curb", detail=True, lm=32)
+
+
+def supermarket(v, night):
+    x0, y0, x1, y1 = STORE
+    g, top = 4, 236
+    wall = "building_template/building_template012a"
+    mid = ROAD_Y
+    v.walls.append(STORE)
+    v.box(x0, y0, -8, x1, y1, g, {"top": "tbmg/map/floor_light", "sides": CONCRETE}, detail=True, lm=32)
+    for r in ((x0, y0, x1, y0 + 16), (x0, y1 - 16, x1, y1), (x0, y0 + 16, x0 + 16, y1 - 16)):
+        v.box(r[0], r[1], g, r[2], r[3], top, wall, lm=32)
+    # the front: two wide ways in, with windows between and beside them
+    openings = [(mid - 260, mid - 132), (mid + 132, mid + 260)]
+    at = y0 + 16
+    for a, b in openings:
+        v.box(x1 - 16, at, g, x1, a, g + 32, wall, detail=True)
+        v.box(x1 - 10, at, g + 32, x1 - 6, a, g + 128, "glass/glasswindow007a", detail=True)
+        v.box(x1 - 16, a, g + 128, x1, b, top, wall, detail=True)
+        v.box(x1 - 16, at, g + 128, x1, a, top, wall, detail=True)
+        at = b
+    v.box(x1 - 16, at, g, x1, y1 - 16, g + 32, wall, detail=True)
+    v.box(x1 - 10, at, g + 32, x1 - 6, y1 - 16, g + 128, "glass/glasswindow007a", detail=True)
+    v.box(x1 - 16, at, g + 128, x1, y1 - 16, top, wall, detail=True)
+    v.box(x0, y0, top, x1, y1, top + 16, {"top": "tbmg/map/roof_top", "bottom": "tbmg/map/plaster", "sides": CONCRETE}, lm=48)
+    sign_text = "tbmg/map/sign_supermarket%s" % ("_lit" if night else "")
+    board(v, sign_text, x1 + 4, mid, top - 40, 512, 128, "e")
+    # aisles
+    for row in range(6):
+        y = y0 + 180 + row * 228
+        if abs(y - mid) > 40:
+            shelf_row(v, x0 + 140, y, x0 + 640, g)
+            shelf_row(v, x0 + 760, y, x1 - 320, g)
+    for y in (mid - 330, mid + 330):                                 # checkouts
+        v.box(x1 - 200, y - 24, g, x1 - 90, y + 24, g + 40, "wood/woodwall009a", detail=True, lm=16)
+    for x in (x0 + 300, x0 + 700, x1 - 200):
+        for y in (y0 + 300, mid, y1 - 300):
+            v.ent("light", origin="%d %d %d" % (x, y, top - 36), _light="240 244 255 260", _quadratic_attn=1,
+                  _fifty_percent_distance=300, _zero_percent_distance=900)
+    for x in (x1 - 120, x0 + 700, x0 + 100):
+        for y in (mid, y0 + 100, y1 - 100):
+            v.node(x, y, g + 8)
+
+
+def build(v, night):
+    mountain(v)
+    ridge(v)
+    tunnel(v, night)
+    # the ground past the old edge of the world, and the road: dirt all the way to the shop's lot
+    v.box(WEST, -14800, -64, -14800, 14800, 0, {"top": "tbmg/map/yard"}, lm=128)
+    v.box(STORE[2] + 260, ROAD_Y - 150, 0, -11200, ROAD_Y + 150, 1, {"top": "tbmg/map/earth"}, detail=True, lm=64)
+    lot = (STORE[2], ROAD_Y - 700, STORE[2] + 700, ROAD_Y + 700)
+    v.box(lot[0], lot[1], 0, lot[2], lot[3], 2, {"top": "tbmg/map/lot"}, detail=True, lm=64)
+    for y in range(ROAD_Y - 600, ROAD_Y + 601, 150):                  # parking bays
+        if abs(y - ROAD_Y) > 160:
+            v.box(lot[0] + 140, y - 2, 2, lot[0] + 320, y + 2, 3, "tbmg/map/trim", detail=True, lm=64)
+    supermarket(v, night)
+    chain = [v.node(x, ROAD_Y, 16) for x in range(STORE[2] + 120, -11100, 320)]
+    for a, b in zip(chain, chain[1:]):
+        v.link(a, b)

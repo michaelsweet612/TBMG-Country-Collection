@@ -27,7 +27,11 @@ function S.State(j, dx, dy)
     return l.stage == YELLOW and "yellow" or "green"
 end
 
+--- on tbmg_main_city the lights are part of the map: only say which way is green (cl_tbmg_signals.lua draws the lamps)
+local function BuiltIn() return game.GetMap() == "tbmg_main_city" and TBMG_MAPDATA ~= nil end
+
 local function Show(l)
+    if l.index then SetGlobalInt("tbmg_sig_" .. l.index, l.phase * 4 + l.stage) end
     for _, post in ipairs(l.posts) do
         if IsValid(post.ent) then
             local state = (post.phase == l.phase) and l.stage or RED
@@ -37,6 +41,9 @@ local function Show(l)
 end
 
 local function Clear()
+    if BuiltIn() then
+        for i = 1, #TBMG_MAPDATA.signals do SetGlobalInt("tbmg_sig_" .. i, 0) end
+    end
     for _, l in pairs(lights) do
         for _, post in ipairs(l.posts) do SafeRemoveEntity(post.ent) end
     end
@@ -47,6 +54,22 @@ end
 function S.Place()
     Clear()
     if not (Enabled() and TBMG_ROADS and TBMG_ROADS.Junctions) then return end
+    if BuiltIn() then
+        for index, spot in ipairs(TBMG_MAPDATA.signals) do
+            local best, bestDist, bestId = nil, 500 * 500, nil
+            for id, j in pairs(TBMG_ROADS.Junctions) do
+                local d = (j.x - spot.x) ^ 2 + (j.y - spot.y) ^ 2
+                if d < bestDist and not j.highway then best, bestDist, bestId = j, d, id end
+            end
+            if best then
+                local l = { phase = math.random(1, 2), stage = GREEN, since = CurTime() - math.random() * 4, posts = {},
+                            index = index, x = best.x, y = best.y, z = best.z, approaches = best.approaches }
+                lights[bestId] = l
+                Show(l)
+            end
+        end
+        return
+    end
     for id, j in pairs(TBMG_ROADS.Junctions) do
         local ways = {}
         for _, a in ipairs(j.approaches) do ways[PhaseOf(a.dx, a.dy)] = true end

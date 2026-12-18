@@ -33,6 +33,13 @@ def in_poly(y, z, poly):
     return c
 
 # ------------------------------------------------------------------ builder
+DETAIL = 1.0            # under 1: the "optimized" models, with rounder things made of fewer sides and no chamfers
+
+
+def sides(n, least):
+    return n if DETAIL >= 1 else max(least, int(round(n * DETAIL)))
+
+
 class Mesh:
     """Triangle soup: (material, smoothing group, [3 positions], [3 uvs])."""
     def __init__(self):
@@ -65,7 +72,7 @@ class Mesh:
         """Chamfered box. yaw about Z, pitch about X, roll about Y (degrees)."""
         self.new_group()
         hx, hy, hz = half
-        b = min(bevel, hx*0.9, hy*0.9, hz*0.9)
+        b = min(bevel, hx*0.9, hy*0.9, hz*0.9) if DETAIL >= 1 else 0
         R = rot(yaw, pitch, roll)
         def T(x, y, z):
             v = R @ np.array((x, y, z)); return (c[0]+v[0], c[1]+v[1], c[2]+v[2])
@@ -98,6 +105,7 @@ class Mesh:
                 for k in S: self.tri(V(i,j,k,0), V(i,j,k,1), V(i,j,k,2), mat)
 
     def cyl(self, p0, p1, r, mat, n=14, caps=True, r1=None):
+        n = sides(n, 6)
         self.new_group()
         p0 = np.array(p0, float); p1 = np.array(p1, float); r1 = r if r1 is None else r1
         d = p1-p0; d /= np.linalg.norm(d)
@@ -111,6 +119,7 @@ class Mesh:
                 self.tri(p0, R0[i+1], R0[i], mat); self.tri(p1, R1[i], R1[i+1], mat)
 
     def tube(self, pts, r, mat, n=8, closed=False):
+        n = sides(n, 3)
         self.new_group()
         P = [np.array(p, float) for p in pts]
         if closed: P = P + [P[0]]
@@ -280,22 +289,35 @@ def studio(p):
     """studiomdl turns meshes 90 degrees; feed it the inverse so the model matches design space."""
     return (p[1], -p[0], p[2])
 
-def write_smd(path, mesh, xform=None):
+def skeleton(bones=()):
+    """the node and skeleton blocks: a root, and under it one bone at each (name, position) in `bones`"""
+    out = ["version 1", "nodes", '0 "root" -1']
+    out += ['%d "%s" 0' % (i + 1, name) for i, (name, _) in enumerate(bones)]
+    out += ["end", "skeleton", "time 0", "0 0 0 0 0 0 0"]
+    out += ["%d %.4f %.4f %.4f 0 0 0" % ((i + 1,) + tuple(at)) for i, (_, at) in enumerate(bones)]
+    return out + ["end"]
+
+
+def write_smd(path, mesh, xform=None, bones=(), owner=None):
+    """bones = [(name, position)] turning on their own; owner[i] = which bone triangle i belongs to (0 = the body)"""
     ns = mesh.normals()
-    out = ["version 1", "nodes", '0 "root" -1', "end", "skeleton", "time 0", "0 0 0 0 0 0 0", "end", "triangles"]
-    for (mat, _, p, uv), n in zip(mesh.tris, ns):
+    placed = [(name, studio(xform(at) if xform else at)) for name, at in bones]
+    out = skeleton(placed) + ["triangles"]
+    for index, ((mat, _, p, uv), n) in enumerate(zip(mesh.tris, ns)):
+        bone = owner[index] if owner else 0
         out.append(mat)
         for i in range(3):
             q, m = p[i], n[i]
             if xform: q, m = xform(q), xform(m)
             q, m = studio(q), studio(m)
-            out.append("0 %.4f %.4f %.4f %.4f %.4f %.4f %.5f %.5f 1 0 1.0" % (q[0], q[1], q[2], m[0], m[1], m[2], uv[i][0], 1.0-uv[i][1]))
+            out.append("0 %.4f %.4f %.4f %.4f %.4f %.4f %.5f %.5f 1 %d 1.0" % (q[0], q[1], q[2], m[0], m[1], m[2], uv[i][0], 1.0-uv[i][1], bone))
     out.append("end")
     with open(path, "w", newline="\n") as f: f.write("\n".join(out)+"\n")
 
-def blank_smd(path):
+def blank_smd(path, bones=(), xform=None):
+    placed = [(name, studio(xform(at) if xform else at)) for name, at in bones]
     with open(path, "w", newline="\n") as f:
-        f.write('version 1\nnodes\n0 "root" -1\nend\nskeleton\ntime 0\n0 0 0 0 0 0 0\nend\n')
+        f.write("\n".join(skeleton(placed)) + "\n")
 
 def write_phys_smd(path, pieces, xform=None):
     """pieces: list of 8-corner convex hulls, each [(x,y,z)]*8 ordered by bit pattern x|y<<1|z<<2."""
