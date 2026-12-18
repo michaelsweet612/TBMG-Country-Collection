@@ -4,5 +4,9 @@
 	"insert"
 	{
 		"$reflectentities" "0"
+		"$fogenable" "1"
+		"$fogcolor" "{26 74 86}"
+		"$fogstart" "-20"
+		"$fogend" "36"
 	}
 }

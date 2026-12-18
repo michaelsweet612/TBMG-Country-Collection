@@ -316,7 +316,7 @@ def main():
     vmt(os.path.join(OUT, "crag.vmt"), "LightmappedGeneric", {"$basetexture": "nature/cliffface001a", "$surfaceprop": "rock"})
     # running water: clean canal water
     with open(os.path.join(OUT, "creek.vmt"), "w", newline="\n") as f:
-        f.write('"patch"\n{\n\t"include" "materials/nature/water_canals_water2.vmt"\n\t"insert"\n\t{\n\t\t"$reflectentities" "0"\n\t}\n}\n')
+        f.write('"patch"\n{\n\t"include" "materials/nature/water_canals_water2.vmt"\n\t"insert"\n\t{\n\t\t"$reflectentities" "0"\n\t\t"$fogenable" "1"\n\t\t"$fogcolor" "{26 74 86}"\n\t\t"$fogstart" "-20"\n\t\t"$fogend" "36"\n\t}\n}\n')
     fx = os.path.join(REPO, "materials", "tbmg", "fx")
     os.makedirs(fx, exist_ok=True)
     build.write_vtf(os.path.join(fx, "blood.vtf"), blood_splat())

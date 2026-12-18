@@ -488,7 +488,11 @@ def hotel(v, rng, cx, iy0, night):
     door(v, cx + 250, back + 8, g)
     frame(v, cx + 226, cx + 274, back + 8, g)
     through(v, cx + 250, back + 8, g)
-    switchback(v, up_at[0], up_at[1], up_at[2], g)
+    foot = switchback(v, up_at[0], up_at[1], up_at[2], g)[0]
+    lane = up_at[1] - 40                                     # walk past in front of the stairs to their open end
+    by_door, at_end = v.node(cx + 250, lane, g + 8), v.node(up_at[0] - 50, lane, g + 8)
+    v.link(by_door, at_end)
+    v.link(at_end, foot)
     light(v, cx + 100, back + 100, top - 24, night)
     light(v, x0 + 150, y1 - 110, top - 24, night)
     node(v, cx + 250, back + 80, g)
