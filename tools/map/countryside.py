@@ -20,7 +20,7 @@ MAIN_Y = -12400                             # the dirt road running east and wes
 SIDE_X = -5200                              # the potholed road north and south off it
 RAMP_FOOT = -12000                          # where the road off the south bridge reaches the ground
 WIDE = 384
-DITCH = (-4960, -4800)                      # beside the potholed road, to the east
+DITCH = (-4990, -4690)                      # beside the potholed road, to the east
 DITCH_Y = (-14600, -10700)
 DEEP = 64
 DRIVES = [(-14100, 200), (-13200, 200), (MAIN_Y, WIDE), (-11600, 200), (-10900, 200)]     # what crosses the ditch: y, width
@@ -50,8 +50,8 @@ class Way:
 
     def depth(self, x, y, d, w):
         """how the ground is shaped here; w = 1 on the way itself, falling to 0 at the top of its banks"""
-        if self.kind == "road":                                        # a gentle dip
-            return -4 * w
+        if self.kind == "road":                                        # a gentle dip, a little uneven
+            return (-5 + 1.8 * math.sin(x / 53.0 + y / 67.0) + 1.4 * math.sin(x / 89.0 - y / 41.0)) * w
         if self.kind == "holes":                                       # ripples and shallow potholes, easy to drive
             h = -4 + 0.9 * math.sin(x / 47.0 + y / 61.0) + 0.7 * math.sin(y / 39.0 - x / 73.0)
             for px, py, r in self.spots:
@@ -78,7 +78,7 @@ def ways(rng):
     loop = [(-6600, -8200), (-6900, -9100), (-7700, -9500), (-7600, -10400), (-9000, -10600), (-10600, -10100), (-10900, -9100),
             (-9900, -8700), (-9700, -8200)]
     out = [Way([(-1100, RAMP_FOOT), (-1100, MAIN_Y)], 256, 96, "road"),
-           Way([(-10400, MAIN_Y), (3400, MAIN_Y), (3900, mountain.TRAIL), (4200, mountain.TRAIL)], half, 80, "road"),
+           Way([(-11200, MAIN_Y), (3400, MAIN_Y), (3900, mountain.TRAIL), (4200, mountain.TRAIL)], half, 80, "road"),
            Way([(SIDE_X, -10800), (SIDE_X, -14600)], half, 80, "holes", holes),
            Way(moved(loop), 160, 110, "mud"),
            Way(moved([(-7700, -9500), (-8600, -9400), (-9500, -9800), (-10600, -10100)]), 160, 110, "mounds"),
@@ -171,7 +171,7 @@ def ditch(v):
     mid = (x0 + x1) / 2
     y0, y1 = DITCH_Y
     # the water, running along the bottom (the ditch itself is dug into the land)
-    v.box(mid - 44, y0, -DEEP - 8, mid + 44, y1, -30, {"top": ("tbmg/map/creek", "[1 0 0 0] 0.25", "[0 -1 0 0] 0.25")}, lm=64)
+    v.box(mid - 116, y0, -DEEP - 8, mid + 116, y1, -16, {"top": ("tbmg/map/creek", "[1 0 0 0] 0.5", "[0 -1 0 0] 0.5")}, lm=64)
     # a pipe under every road and drive, so the water carries on
     for cy, width in DRIVES:
         a, b = cy - width // 2, cy + width // 2

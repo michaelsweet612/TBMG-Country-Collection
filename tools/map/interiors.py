@@ -261,6 +261,57 @@ def stairs(v, x0, x1, y0, y1, floor, rise=STOREY):
     return first, end
 
 
+STAIR_LONG, STAIR_WIDE = 200, 152          # the floor space a doubling-back staircase takes
+
+
+def stair_box(x_open, y0, way):
+    """the opening in the floor above: x_open = the open end, way = +1 if the stairs go east from it, -1 west"""
+    a, b = sorted((x_open, x_open + way * STAIR_LONG))
+    return (a, y0, b, y0 + STAIR_WIDE)
+
+
+def switchback(v, x_open, y0, way, floor, rise=STOREY):
+    """up half way along one side, round on a landing and back along the other.  Thin steps, so the next
+    storey's stairs can stand right above and the space underneath is free.  Returns (bottom node, top node)."""
+    run, lane, half = 128, 72, rise // 2
+    wood = {"top": WOODFLOOR, "sides": WOODWALL, "bottom": WOODWALL}
+    back = y0 + STAIR_WIDE - lane
+    for i in range(8):
+        a, b = sorted((x_open + way * run * i // 8, x_open + way * run * (i + 1) // 8))
+        z = floor + half * (i + 1) // 8
+        v.box(a, y0, z - 16, b, y0 + lane, z, wood, detail=True, lm=16)
+        a, b = sorted((x_open + way * (run - run * i // 8), x_open + way * (run - run * (i + 1) // 8)))
+        z = floor + half + (rise - half) * (i + 1) // 8
+        v.box(a, back, z - 16, b, back + lane, z, wood, detail=True, lm=16)
+    a, b = sorted((x_open + way * run, x_open + way * STAIR_LONG))
+    v.box(a, y0, floor + half - 16, b, y0 + STAIR_WIDE, floor + half, wood, detail=True, lm=16)
+    ya, yb = y0 + lane // 2, back + lane // 2
+    points = [(x_open - way * 44, ya, floor), (x_open + way * 64, ya, floor + half // 2 + 4), (x_open + way * 164, ya, floor + half),
+              (x_open + way * 164, yb, floor + half), (x_open + way * 64, yb, floor + half + half // 2 + 4), (x_open - way * 44, yb, floor + rise)]
+    chain = [v.node(x, y, z + 8) for x, y, z in points]
+    for p, q in zip(chain, chain[1:]):
+        v.link(p, q)
+    return chain[0], chain[-1]
+
+
+def bed(v, x, y, floor, along_x=False):
+    """a bed that is part of the map: the mattress and the pillow"""
+    w, d = (84, 40) if along_x else (40, 84)
+    v.box(x - w // 2, y - d // 2, floor, x + w // 2, y + d // 2, floor + 20, "tbmg/map/curtain", detail=True, lm=16)
+    px, py = (x - w // 2 + 4, y - d // 2 + 6) if along_x else (x - w // 2 + 6, y + d // 2 - 24)
+    v.box(px, py, floor + 20, px + (18 if along_x else w - 12), py + (d - 12 if along_x else 18), floor + 26, "tbmg/map/trim", detail=True, lm=16)
+
+
+def shelves(v, x0, y0, x1, y1, floor, levels=3):
+    """shop shelving that is part of the map: a back board and shelves out both sides of it"""
+    mid = (y0 + y1) // 2
+    v.box(x0, mid - 3, floor, x1, mid + 3, floor + 26 * levels, "tbmg/map/trim", detail=True, lm=16)
+    for i in range(levels):
+        z = floor + 6 + 26 * i
+        v.box(x0, y0, z, x1, y1, z + 4, "metal/metalwall048a", detail=True, lm=16)
+        v.box(x0 + 8, y0 + 3, z + 4, x1 - 8, y1 - 3, z + 14, "tbmg/map/hay" if i % 2 else "tbmg/map/curb", detail=True, lm=32)
+
+
 def hang(v, name, x0, x1, y0, floor):
     """curtains on every front window of a storey"""
     for i, (a, b, lo, hi) in enumerate(window_holes(x0, x1, floor)):
@@ -311,29 +362,20 @@ def cells(v, night, x0, x1, y0, y1, floor):
 def mcpd(v, rng, cx, iy0, night):
     x0, x1, y0 = cx - 560, cx + 560, iy0 + 420
     y1 = y0 + 860
-    hole = (x0 + 110, y1 - 200, x0 + 520, y1 - 40)
-    g, up = shell(v, x0, y0, x1, y1, 2, "police", night, stairs=hole, vent=("w", y0 + 300))
+    up_at = (x0 + 330, y1 - 192, -1)
+    g, up = shell(v, x0, y0, x1, y1, 2, "police", night, stairs=stair_box(*up_at), vent=("w", y0 + 300))
     sign(v, "police", night, cx, y0 - 8, g + 180, "s", width=448)
-    stairs(v, hole[0], hole[2], hole[1], hole[3], g)
+    switchback(v, up_at[0], up_at[1], up_at[2], g)
     # front desk
     v.box(cx - 120, y0 + 250, g, cx + 120, y0 + 286, g + 40, WOODWALL, detail=True, lm=16)
-    prop(v, "breenchair", cx, y0 + 330, g, 270)
-    prop(v, "monitor01a", cx - 60, y0 + 268, g + 40, 90)
     v.ent("ent_mcpd_terminal", origin="%d %d %d" % (cx + 200, y0 + 300, g + 2), angles="0 270 0")
-    for i in range(3):
-        prop(v, "furniturechair001a", x0 + 90, y0 + 90 + i * 40, g, 0)
     cells(v, night, cx + 20, x1 - WALL, y1 - 250, y1 - WALL, g)
     v.ent("ent_mcpd_food", origin="%d %d %d" % (cx - 80, y1 - 120, g + 12), angles="0 0 0")
-    # upstairs: the offices and an evidence store
+    # upstairs: the offices
     for i in range(3):
         px = x0 + 180 + i * 300
-        prop(v, "furniture_desk01a", px, y0 + 220, up, 90)
-        prop(v, "furniturechair001a", px, y0 + 280, up, 270)
-        prop(v, "monitor01a", px, y0 + 214, up + 40, 90)
-    for i in range(4):
-        prop(v, "wood_crate001a", x1 - 70, y0 + 500 + i * 46, up)
-    prop(v, "furnituredrawer001a", x0 + 40, y0 + 400, up, 0)
-    for px, py, pz in ((cx - 250, y0 + 200, g), (cx + 250, y0 + 200, g), (cx + 200, y1 - 360, g), (x0 + 250, y1 - 120, g),
+        v.box(px - 40, y0 + 200, up, px + 40, y0 + 236, up + 34, WOODWALL, detail=True, lm=16)
+    for px, py, pz in ((cx - 250, y0 + 200, g), (cx + 250, y0 + 200, g), (cx + 200, y1 - 360, g), (x0 + 250, y1 - 260, g),
                        (cx - 250, y0 + 250, up), (cx + 250, y0 + 500, up)):
         light(v, px, py, pz + STOREY - 40, night)
     for px, py in ((cx, y0 + 120), (cx - 300, y0 + 400), (cx + 300, y0 + 400), (cx + 180, y1 - 340)):
@@ -345,30 +387,23 @@ def mcpd(v, rng, cx, iy0, night):
 def hospital(v, rng, cx, iy0, night):
     x0, x1, y0 = cx - 560, cx + 560, iy0 + 420
     y1 = y0 + 860
-    hole = (x0 + 110, y1 - 200, x0 + 520, y1 - 40)
-    g, up = shell(v, x0, y0, x1, y1, 2, "white", night, doors=2, stairs=hole)
+    up_at = (x0 + 330, y1 - 192, -1)
+    g, up = shell(v, x0, y0, x1, y1, 2, "white", night, doors=2, stairs=stair_box(*up_at))
     sign_front(v, "hospital", night, cx, y0 - 8, g + 180)
     hang(v, "tbmg_curtain_hospital", x0, x1, y0, up)
-    stairs(v, hole[0], hole[2], hole[1], hole[3], g)
+    switchback(v, up_at[0], up_at[1], up_at[2], g)
     v.box(x0 + 80, y0 + 220, g, x0 + 320, y0 + 256, g + 40, "tbmg/map/curb", detail=True, lm=16)
-    prop(v, "breenchair", x0 + 200, y0 + 300, g, 270)
-    for i in range(3):
+    for i in range(2):
         v.ent("item_healthcharger", origin="%d %d %d" % (x1 - WALL - 1, y0 + 200 + i * 120, g + 52), angles="0 180 0")
     v.ent("item_suitcharger", origin="%d %d %d" % (x1 - WALL - 1, y0 + 620, g + 52), angles="0 180 0")
     for floor in (g, up):
         for i in range(4):
-            px = cx + 20 + i * 140                                  # east of the stairs
-            prop(v, "furniturebed001a", px, y1 - 70, floor, 90)
-            prop(v, "furnituredrawer001a", px + 60, y1 - 40, floor, 270)
+            bed(v, cx + 20 + i * 140, y1 - 70, floor)          # east of the stairs
         for px in (cx - 200, cx + 250):
             light(v, px, y0 + 250, floor + STOREY - 40, night, 300)
             light(v, px, y1 - 200, floor + STOREY - 40, night, 260)
         for px, py in ((cx, y0 + 140), (cx - 250, y0 + 450), (cx + 250, y0 + 450)):
             node(v, px, py, floor)
-    for i in range(3):
-        prop(v, "furniturechair001a", cx - 40 + i * 44, y0 + 60, g, 90)
-    for i in range(2):
-        v.ent("item_healthkit", origin="%d %d %d" % (x0 + 120 + i * 40, y0 + 238, g + 44), angles="0 0 0")
 
 
 # ------------------------------------------------------------------ bank: counter, cash machines, vault
@@ -393,10 +428,6 @@ def bank(v, rng, cx, iy0, night):
     v.link(behind, down)
     for x in (x0 + 90, x1 - 90):
         v.ent("ent_tbmg_atm", origin="%d %d %d" % (x, y0 - 22, CURB + 2), angles="0 270 0")
-    for i in range(3):
-        prop(v, "furniture_desk01a", cx + 130 + i * 120, y1 - 90, g, 90)
-    for i in range(4):
-        prop(v, "furniturechair001a", x1 - 60, y0 + 80 + i * 50, g, 180)
     for px, py in ((cx - 200, y0 + 200), (cx + 200, y0 + 200), (cx, y1 - 300), (x0 + 160, y1 - 240)):
         light(v, px, py, g + STOREY - 40, night)
     for px in (cx - 200, cx + 200):
@@ -410,17 +441,9 @@ def market(v, rng, cx, iy0, night):
     g, = shell(v, x0, y0, x1, y1, 1, "tan", night, doors=2, vent=("e", y0 + 260))
     sign_front(v, "market", night, cx, y0 - 8, g + 180)
     for row in range(3):
-        for i in range(5):
-            px, py = x0 + 180 + i * 140, y0 + 300 + row * 130
-            prop(v, "shelfunit01a", px, py, g, 0, lift=0)
+        for a in (x0 + 140, cx + 80):
+            shelves(v, a, y0 + 278 + row * 130, a + 240, y0 + 322 + row * 130, g)
     v.box(x0 + 60, y0 + 100, g, x0 + 240, y0 + 136, g + 40, WOODWALL, detail=True, lm=16)
-    prop(v, "monitor01a", x0 + 100, y0 + 118, g + 40, 270)
-    prop(v, "furniturefridge001a", x1 - 50, y0 + 100, g, 180)
-    prop(v, "furniturefridge001a", x1 - 50, y0 + 140, g, 180)
-    for i in range(5):
-        prop(v, "wood_crate001a", x1 - 60 - (i % 2) * 44, y1 - 60 - i // 2 * 46, g)
-    for i in range(4):
-        v.ent("item_healthvial", origin="%d %d %d" % (x0 + 200 + i * 30, y0 + 118, g + 44), angles="0 0 0")
     for px in (cx - 220, cx + 220):
         light(v, px, y0 + 160, g + STOREY - 40, night, 300)
         light(v, px, y1 - 140, g + STOREY - 40, night, 300)
@@ -429,21 +452,18 @@ def market(v, rng, cx, iy0, night):
 
 # ------------------------------------------------------------------ hot dog shop: counter, stools and tables
 def hotdog(v, rng, cx, iy0, night):
-    x0, x1, y0 = cx - 360, cx + 360, iy0 + 420
-    y1 = y0 + 520
-    g, = shell(v, x0, y0, x1, y1, 1, "brick", night, floor_mat=TILE)
-    sign_front(v, "hotdog", night, cx, y0 - 8, g + 180)
-    v.box(x0 + 120, y1 - 190, g, x1 - 120, y1 - 154, g + 40, WOODWALL, detail=True, lm=16)
-    v.ent("ent_tbmg_hotdog_stand", origin="%d %d %d" % (cx, y1 - 90, g + 2), angles="0 270 0")
-    for i in range(5):
-        prop(v, "furniturechair001a", x0 + 170 + i * 90, y1 - 230, g, 90)
-    for px in (x0 + 140, x1 - 140):
-        prop(v, "furnituretable002a", px, y0 + 160, g, 90)
-        prop(v, "furniturechair001a", px - 60, y0 + 160, g, 0)
-        prop(v, "furniturechair001a", px + 60, y0 + 160, g, 180)
-        light(v, px, y0 + 200, g + STOREY - 40, night)
-        light(v, px, y1 - 90, g + STOREY - 40, night)
-    node(v, cx, y0 + 120, g)
+    y = iy0 + 520
+    red, white = "tbmg/map/barn", "tbmg/map/trim"
+    v.box(cx - 40, y, CURB, cx + 40, y + 36, CURB + 96, red, detail=True, lm=16)                        # the machine
+    v.box(cx - 46, y - 14, CURB + 96, cx + 46, y + 40, CURB + 104, white, detail=True, lm=16)           # its little roof
+    v.box(cx - 30, y - 16, CURB + 36, cx + 30, y, CURB + 40, "metal/metalwall048a", detail=True, lm=16)  # the tray
+    sign(v, "hotdog", night, cx, y - 14, CURB + 104, "s", width=128)
+    with v.group("func_button", targetname="tbmg_hotdog_button", spawnflags=1025, wait=1, movedir="0 0 0", health=0, sounds=0):
+        v.box(cx + 14, y - 4, CURB + 58, cx + 30, y, CURB + 74, "tbmg/map/lamp_red")
+    v.ent("info_target", targetname="tbmg_hotdog_tray", origin="%d %d %d" % (cx - 6, y - 8, CURB + 46), angles="0 0 0", spawnflags=1)
+    if night:
+        light(v, cx, y - 60, CURB + 130, night, 160)
+    node(v, cx, iy0 + 200, CURB)
 
 
 # ------------------------------------------------------------------ hotel: lobby, back room with the stairs, rooms upstairs
@@ -451,20 +471,14 @@ def hotel(v, rng, cx, iy0, night):
     x0, x1, y0 = cx - 640, cx + 640, iy0 + 420
     y1 = y0 + 960
     back = y1 - 300                                  # the wall behind the reception desk
-    hole = (x0 + 300, y1 - 200, x0 + 760, y1 - 40)
-    g, up = shell(v, x0, y0, x1, y1, 2, "office", night, inner=WOODWALL, floor_mat=WOODFLOOR, doors=2, stairs=hole, vent=("w", y0 + 330))
+    up_at = (x0 + 560, y1 - 192, 1)                      # up from the west end of the stairs, out again westwards upstairs
+    g, up = shell(v, x0, y0, x1, y1, 2, "office", night, inner=WOODWALL, floor_mat=WOODFLOOR, doors=2, stairs=stair_box(*up_at), vent=("w", y0 + 330))
     top = g + STOREY - 16
     sign_front(v, "hotel", night, cx, y0 - 8, g + 180)
     hang(v, "tbmg_curtain_hotel", x0, x1, y0, up)
     # ---- the lobby
     v.box(cx - 150, back - 120, g, cx + 150, back - 84, g + 42, WOODWALL, detail=True, lm=16)
-    prop(v, "breenchair", cx, back - 46, g, 270)
-    prop(v, "monitor01a", cx + 80, back - 102, g + 42, 90)
     for side in (-1, 1):
-        px = cx + side * 420
-        prop(v, "furniturecouch001a", px, y0 + 200, g, 0 if side < 0 else 180)
-        prop(v, "furnituretable002a", px - side * 90, y0 + 200, g, 0)
-        prop(v, "furniture_lamp01a", cx + side * 590, y0 + 70, g)
         light(v, cx + side * 300, y0 + 220, top - 24, night, 300)
         node(v, cx + side * 250, y0 + 200, g)
     light(v, cx, back - 140, top - 24, night, 260)
@@ -474,7 +488,7 @@ def hotel(v, rng, cx, iy0, night):
     door(v, cx + 250, back + 8, g)
     frame(v, cx + 226, cx + 274, back + 8, g)
     through(v, cx + 250, back + 8, g)
-    stairs(v, hole[2], hole[0], hole[1], hole[3], g)          # climb westwards from just inside the door
+    switchback(v, up_at[0], up_at[1], up_at[2], g)
     light(v, cx + 100, back + 100, top - 24, night)
     light(v, x0 + 150, y1 - 110, top - 24, night)
     node(v, cx + 250, back + 80, g)
@@ -505,9 +519,7 @@ def hotel(v, rng, cx, iy0, night):
             trashed = i == 2 and not south
             far = ya + 50 if south else yb - 50
             if not trashed:
-                prop(v, "furniturebed001a", a + 70, far, up, 0)
-                prop(v, "furnituredrawer001a", b - 40, far, up, 180)
-                prop(v, "furniture_lamp01a", b - 40, (ya + yb) // 2, up)
+                bed(v, a + 70, far, up, along_x=True)
                 light(v, mid, (ya + yb) // 2, utop - 24, night, 200)
             else:
                 trash(v, rng, a, b, ya, yb, up)
@@ -519,17 +531,12 @@ def hotel(v, rng, cx, iy0, night):
 
 
 def trash(v, rng, a, b, ya, yb, floor):
-    """a room somebody has wrecked: the bed tipped, drawers thrown down, boards and rubble everywhere"""
+    """a room somebody has wrecked: the bed shoved across the middle, boards down and stains everywhere"""
     w, d = b - a, yb - ya
-    prop(v, "furniturebed001a", a + w // 3, ya + d // 2, floor, 35, roll=90, lift=22)
-    prop(v, "furnituredrawer001a", b - 60, yb - 60, floor, 200, pitch=90, lift=14)
-    prop(v, "furniturechair001a", a + 60, ya + 60, floor, 70, roll=90, lift=10)
-    prop(v, "furniture_lamp01a", a + w // 2, yb - 70, floor, 130, pitch=90, lift=9)
-    prop(v, "monitor01a", b - 90, ya + 70, floor, 40, roll=60, lift=12, loose=True)
-    for _ in range(7):
-        prop(v, "wood_board04a", rng.randint(a + 40, b - 40), rng.randint(ya + 40, yb - 40), floor, rng.randint(0, 359), pitch=90, lift=2, loose=True)
+    bed(v, a + w // 3, ya + d // 2, floor, along_x=True)
     for _ in range(4):
-        prop(v, "concrete_chunk04a", rng.randint(a + 40, b - 40), rng.randint(ya + 40, yb - 40), floor, rng.randint(0, 359), loose=True)
+        x, y = rng.randint(a + 50, b - 90), rng.randint(ya + 40, yb - 50)
+        v.box(x, y, floor, x + rng.randint(40, 70), y + 10, floor + 3, WOODWALL, detail=True, lm=32)
     for _ in range(5):                                       # stains on the floor and walls
         v.ent("infodecal", origin="%d %d %d" % (rng.randint(a + 30, b - 30), rng.randint(ya + 30, yb - 30), floor + 1),
               texture="decals/decalstain0%02da" % rng.randint(1, 3))

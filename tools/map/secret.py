@@ -1,12 +1,12 @@
 """The orange room nobody is meant to find: a plain box buried under the city, with no way in but flying
-through the ground. Four switches, each with a red lamp (off) and a green one (on).
+through the ground. Five switches, each with a red lamp (off) and a green one (on).
 What they do is in lua/autorun/server/sv_tbmg_secretroom.lua."""
 from vmf import board
 
 X0, Y0, X1, Y1 = 1760, 760, 2240, 1180          # inside of the room
 Z0, Z1, WALL = -860, -660, 16
 ORANGE = "tbmg/map/orange"
-SWITCHES = ("traffic", "snow", "rain", "chaos")
+SWITCHES = ("traffic", "snow", "rain", "chaos", "night")
 
 
 def build(v):
@@ -15,7 +15,7 @@ def build(v):
               (X0, Y0 - WALL, Z0, X1, Y0, Z1), (X0, Y1, Z0, X1, Y1 + WALL, Z1)):
         v.box(*r, ORANGE, lm=64)
     for i, name in enumerate(SWITCHES):
-        x = X0 + 75 + i * 110
+        x = X0 + 56 + i * 92
         with v.group("func_button", targetname="tbmg_sw_" + name, spawnflags=1025, wait=0.5, movedir="0 0 0"):
             v.box(x - 18, Y1 - 10, Z0 + 46, x + 18, Y1, Z0 + 82, "tbmg/map/switch")
         board(v, "tbmg/map/sw_" + name, x, Y1 - 2, Z0 + 122, 84, 21, "s")

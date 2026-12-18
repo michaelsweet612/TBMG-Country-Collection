@@ -71,7 +71,8 @@ SIGNS = {"authorized": ("AUTHORIZED PEOPLE ONLY", (150, 30, 30)), "square": ("TO
          "hood": ("THE WRONG HOOD", (34, 30, 32)), "parking": ("P   PARKING", (24, 60, 140)), "hospital": ("+ TBMG HOSPITAL", (140, 30, 34)), "bank": ("TBMG BANK", (30, 76, 52)),
          "hotdog": ("TBMG HOT DOGS", (160, 86, 24)), "market": ("TBMG MARKET", (80, 40, 100)), "hotel": ("TBMG HOTEL", (40, 40, 48)),
          "gas": ("TBMG GAS", (150, 40, 28)), "corrupted": ("CORRUPTED", (44, 16, 58)), "keepout": ("PRIVATE - KEEP OUT", (40, 44, 40)),
-         "sheriff": ("TBMG SHERIFF", (96, 66, 30))}
+         "sheriff": ("TBMG SHERIFF", (96, 66, 30)), "supermarket": ("TBMG SUPERMARKET", (30, 76, 52)),
+         "median": ("AUTHORIZED VEHICLES ONLY", (150, 30, 30))}
 
 
 def police_sign():
@@ -258,7 +259,7 @@ def noentry():
 
 
 # the words over the switches in the hidden room
-SWITCH_WORDS = {"traffic": "TRAFFIC", "snow": "SNOW", "rain": "RAIN", "chaos": "CHAOS"}
+SWITCH_WORDS = {"traffic": "TRAFFIC", "snow": "SNOW", "rain": "RAIN", "chaos": "CHAOS", "night": "NIGHT"}
 
 
 def blood_splat():
@@ -279,6 +280,16 @@ def blood_splat():
         x = int(rng.integers(70, 186))
         d.line((x, 140, x, int(rng.integers(180, 250))), fill=(92, 4, 4, 235), width=int(rng.integers(2, 7)))
     return im.filter(ImageFilter.GaussianBlur(0.8))
+
+
+def crosswalk():
+    """the end of a street: the road's own grey with white crossing bars along the way you drive"""
+    im = noise(512, 128, (116, 113, 108), 9)
+    d = ImageDraw.Draw(im)
+    for x in range(22, 500, 44):
+        d.rectangle((x, 16, x + 22, 108), fill=(214, 212, 204))
+    worn = np.asarray(im, float) * (0.84 + rng.random((128, 512))[..., None] * 0.16)
+    return Image.fromarray(worn.clip(0, 255).astype(np.uint8), "RGB")
 
 
 def put(name, im, surface="concrete", glow=False):
@@ -302,14 +313,16 @@ def main():
     for name, second, surface in (("land", "nature/dirtfloor012a", "concrete"), ("land_mud", "nature/mudfloor001a", "slime")):
         vmt(os.path.join(OUT, name + ".vmt"), "WorldVertexTransition", {"$basetexture": "nature/grassfloor002a", "$basetexture2": second,
                                                                         "$surfaceprop": "concrete", "$surfaceprop2": surface})
-    # running water: the game's canal water without reflections, so it works at any height
+    vmt(os.path.join(OUT, "crag.vmt"), "LightmappedGeneric", {"$basetexture": "nature/rockfloor005a", "$surfaceprop": "rock"})
+    # running water: clean canal water
     with open(os.path.join(OUT, "creek.vmt"), "w", newline="\n") as f:
-        f.write('"patch"\n{\n\t"include" "materials/nature/water_canals_city_murky.vmt"\n\t"insert"\n\t{\n\t\t"$forcecheap" "1"\n\t}\n}\n')
+        f.write('"patch"\n{\n\t"include" "materials/nature/water_canals_water2.vmt"\n\t"insert"\n\t{\n\t\t"$reflectentities" "0"\n\t}\n}\n')
     fx = os.path.join(REPO, "materials", "tbmg", "fx")
     os.makedirs(fx, exist_ok=True)
     build.write_vtf(os.path.join(fx, "blood.vtf"), blood_splat())
     vmt(os.path.join(fx, "blood.vmt"), "UnlitGeneric", {"$basetexture": "tbmg/fx/blood", "$translucent": 1, "$vertexcolor": 1, "$vertexalpha": 1})
     put("barn", planks((132, 40, 34)), "wood")
+    put("road_cross", crosswalk())
     put("sign_police", police_sign(), "metal")
     put("sign_police_lit", police_sign(), "metal", glow=True)
     put("seal", seal(), "metal", glow=True)

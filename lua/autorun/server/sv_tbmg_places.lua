@@ -3,7 +3,7 @@
 
       the fountain and its button, the manhole covers, the officers' gate at the police department,
       the bank vault's alarm, the road by the bank (blow it open and cars use the other side), a driver
-      who sometimes pulls into the gas station, and the frights at the Haunted Mansion.
+      who sometimes pulls into the gas station, the hot dog machine, and the frights at the Haunted Mansion.
 
     The map marks where everything is with named entities (tools/map/*.py).
 ===========================================================================--]]
@@ -41,8 +41,6 @@ end
 -- ============================================================================
 -- SETTING UP (and starting over when the map is cleaned)
 -- ============================================================================
-local MIRRORS = { "tbmg_mirror_bath", "tbmg_mirror_ritual", "tbmg_mirror_hall" }
-
 local function setup()
     if not ourMap() then return end
     P.Scared, P.VaultOpen, P.Ghost, P.GhostRest = false, false, nil, 0
@@ -55,13 +53,8 @@ local function setup()
             { "tbmg_haunt_a", "tbmg_haunt_a" }, { "tbmg_haunt_b", "tbmg_haunt_b" },
             { "tbmg_blood_a", "tbmg_blood_a" }, { "tbmg_blood_b", "tbmg_blood_b" },
             { "tbmg_bath_a", "tbmg_bath_a" }, { "tbmg_bath_b", "tbmg_bath_b" },
-            { "tbmg_ritual_a", "tbmg_ritual_a" }, { "tbmg_ritual_b", "tbmg_ritual_b" } }) do
+            { "tbmg_ritual_a", "tbmg_ritual_a" }, { "tbmg_ritual_b", "tbmg_ritual_b" }, { "tbmg_ritual_spot", "tbmg_ritual_spot" } }) do
         SetGlobalVector(pair[1], markPos(pair[2]) or vector_origin)
-    end
-    for _, name in ipairs(MIRRORS) do
-        local e = mark(name)
-        SetGlobalVector(name, e and e:GetPos() or vector_origin)
-        SetGlobalInt(name .. "_yaw", e and math.Round(e:GetAngles().y) or 0)
     end
 end
 
@@ -113,21 +106,40 @@ local function officer(ent)
     return string.StartWith(ent:GetClass(), "ent_mcpd_cruiser") or string.StartWith(ent:GetClass(), "ent_mcpd_swat_van")
 end
 
+local dogs = {}
+
+local function serveHotdog(button)
+    local at = markPos("tbmg_hotdog_tray")
+    if not at then return end
+    for i = #dogs, 1, -1 do
+        if not IsValid(dogs[i]) then table.remove(dogs, i) end
+    end
+    if #dogs >= 4 then table.remove(dogs, 1):Remove() end              -- never a pile of them
+    local dog = ents.Create("ent_tbmg_hotdog")
+    if not IsValid(dog) then return end
+    dog:SetPos(at)
+    dog:Spawn()
+    dogs[#dogs + 1] = dog
+    button:EmitSound("buttons/button14.wav", 70)
+end
+
 hook.Add("PlayerUse", "TBMG_Places", function(ply, ent)
     if not ourMap() or not IsValid(ent) then return end
     local name = ent:GetName() or ""
     local manhole = string.StartWith(name, "tbmg_manhole_")
-    if not manhole and name ~= "tbmg_fountain_button" and name ~= "tbmg_vault_button" then return end
+    if not manhole and name ~= "tbmg_fountain_button" and name ~= "tbmg_vault_button" and name ~= "tbmg_hotdog_button" then return end
     local now = CurTime()
     if (ent.TBMG_NextUse or 0) > now then
         ent.TBMG_NextUse = now + (manhole and 0.5 or 0.3)            -- holding E does it once
         if name == "tbmg_vault_button" then return false end
         return
     end
-    ent.TBMG_NextUse = now + (manhole and 1.7 or name == "tbmg_vault_button" and 3 or 0.6)
+    ent.TBMG_NextUse = now + (manhole and 1.7 or name == "tbmg_vault_button" and 3 or name == "tbmg_hotdog_button" and 1.5 or 0.6)
 
     if manhole then
         moveManhole(ent)
+    elseif name == "tbmg_hotdog_button" then
+        serveHotdog(ent)
     elseif name == "tbmg_fountain_button" then
         SetGlobalBool("tbmg_fountain", not GetGlobalBool("tbmg_fountain", false))
         ent:EmitSound("buttons/button9.wav", 75)

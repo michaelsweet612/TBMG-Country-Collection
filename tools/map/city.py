@@ -24,9 +24,11 @@ import mansion
 import mountain
 import nodes
 import secret
+import signals
 import town
+import tunnel
 import under
-from vmf import Vmf, board, facade, strip
+from vmf import Vmf, board, facade, flat, strip
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 REPO = os.path.dirname(os.path.dirname(HERE))
@@ -78,8 +80,8 @@ def streets(v):
                 lo, hi = (y0, y1) if north else (x0, x1)
                 for a, b, kind in ((lo, lo + 128, "cross"), (lo + 128, hi - 128, "lane"), (hi - 128, hi, "cross")):
                     r = (x0, a, x1, b) if north else (a, y0, b, y1)
-                    if kind == "cross":
-                        tex = "tbmg/map/road_plain"
+                    if kind == "cross":                              # a crossing at each end of a street
+                        tex = flat("tbmg/map/road_cross", r[0], r[1], r[2] - r[0], r[3] - r[1], 512, 128, swap=not north)
                     else:
                         tex = strip("tbmg/map/road_lane", north, x0 if north else y0, w if north else h)
                     v.carve(r[0], r[1], -64, r[2], r[3], 0, {"top": tex}, detail=FLOOR_DETAIL, lm=32)
@@ -148,8 +150,7 @@ def building(v, rng, x0, y0, x1, y1, night, floors=None, style=None):
     upper = facade("building_template/building_template" + front, x0, y0, CURB + 128)
     upper["top"] = "tbmg/map/roof_top"
     v.box(x0, y0, CURB + 128, x1, y1, top, upper, lm=64)
-    for side in ((x0 - 8, y0 - 8, x1 + 8, y0), (x0 - 8, y1, x1 + 8, y1 + 8), (x0 - 8, y0, x0, y1), (x1, y0, x1 + 8, y1)):
-        v.box(side[0], side[1], top - 6, side[2], side[3], top + 14, "tbmg/map/curb", detail=True, lm=64)          # the ledge round the roof
+    v.box(x0 - 8, y0 - 8, top, x1 + 8, y1 + 8, top + 10, {"top": "tbmg/map/roof_top", "sides": "tbmg/map/curb"}, detail=True, lm=64)   # a ledge
     if night:
         lit_windows(v, rng, x0, y0, x1, y1, CURB + 128, floors, UPPER[front])
     for _ in range(rng.randint(0, 2)):
@@ -285,10 +286,36 @@ def country(v, rng, land):
     while placed < 240:                                                # pine woods beyond the highway, and in the countryside
         x, y = rng.randint(-HALF + 200, HALF - 200), rng.randint(-HALF + 100, HALF - 200)
         beyond = abs(x) > highway.OUTER + 200 or y > highway.OUTER + 200 or y < -(highway.SOUTH + highway.FOOT + 300)
-        if not beyond or highway.busy(x, y, 300) or not land.clear(x, y, 180):
+        if not beyond or highway.busy(x, y, 300) or tunnel.covers(x, y, 200) or not land.clear(x, y, 180):
             continue
         tree(v, rng, x, y, 0, rng.choice(["tree_pine05", "tree_pine06"]))
         placed += 1
+
+
+def turnarounds(v, night):
+    """on each long side of the highway, a packed gravel crossing over the middle for authorized vehicles"""
+    for side, at in ((1, -2800), (-1, -2800)):
+        cx = side * highway.RING
+        for y0, y1, w0, w1 in ((-220, -110, highway.MED - 70, highway.MED), (-110, 110, highway.MED, highway.MED), (110, 220, highway.MED, highway.MED - 70)):
+            v.prism([(cx - w0, at + y0), (cx + w0, at + y0), (cx + w1, at + y1), (cx - w1, at + y1)], -8, highway.DECK + 1,
+                    "tbmg/map/earth", "tbmg/map/curb", detail=True, lm=48)
+        for dy, face in ((-250, "s"), (250, "n")):
+            v.box(cx - 3, at + dy - 3, 0, cx + 3, at + dy + 3, highway.DECK + 70, "metal/metalwall026a", detail=True)
+            board(v, "tbmg/map/sign_median%s" % ("_lit" if night else ""), cx, at + dy + (-4 if face == "s" else 4), highway.DECK + 70,
+                  128, 32, face)
+
+
+def occluders(v, most=40):
+    """a hidden box inside each of the biggest buildings: what is wholly behind one is not drawn at all"""
+    solid = []
+    for x0, y0, x1, y1 in v.walls:
+        tall = [b for b in v.boxes if b[0] == x0 and b[1] == y0 and b[3] == x1 and b[4] == y1 and b[5] - b[2] >= 300]
+        if tall and x1 - x0 >= 400 and y1 - y0 >= 400:
+            b = tall[0]
+            solid.append(((x1 - x0 + y1 - y0) * (b[5] - b[2]), x0, y0, b[2], x1, y1, b[5]))
+    for _, x0, y0, z0, x1, y1, z1 in sorted(solid, reverse=True)[:most]:     # each costs a little to test, so only the biggest
+        with v.group("func_occluder", StartActive=1):
+            v.box(x0 + 24, y0 + 24, z0 + 8, x1 - 24, y1 - 24, z1 - 8, "tools/toolsoccluder")
 
 
 def link_roads(v):
@@ -331,11 +358,13 @@ def speed_signs(v):
                 speed_sign(v, 60, mid + 320, at, True)
             else:
                 speed_sign(v, 60, at, mid - 320, False)
-    edge, south = INNER - 90, -(highway.SOUTH - highway.FOOT - 90)
+    off = highway.EDGE + 40                                            # just off the inner carriageway's edge, on its bank
+    z = int(highway.DECK * (highway.FOOT - off) / (highway.FOOT - highway.EDGE))
+    edge, south = highway.RING - off, -(highway.SOUTH - off)
     for at in (-4200, -2600, 4600, 6500):                              # the highway: 200
         for x, y, north in ((edge, at, True), (-edge, at, True), (at, edge, False), (at, south, False)):
             if not highway.busy(x, y, 100):
-                speed_sign(v, 200, x, y, north)
+                speed_sign(v, 200, x, y, north, z)
 
 
 # ------------------------------------------------------------------ lights, signs of life, edges
@@ -386,9 +415,12 @@ def lamps(v, night, ring):
         if not highway.busy(x, y, 200):
             spots.append((round(x), round(y), 0, round(math.degrees(math.atan2(dx, -dy))) % 360))
     spots = [s for s in spots if not any(abs(s[0] - x) < 130 and abs(s[1] - y) < 130 for x, y in under.CHAMBERS)]      # not down a manhole
+    heads = []
     for s in spots:
         street_lamp(v, night, *s)
-    return len(spots)
+        x, y, z, yaw = s
+        heads.append((round(x + 88 * math.cos(math.radians(yaw))), round(y + 88 * math.sin(math.radians(yaw))), z + 428))
+    return heads
 
 
 def places(v, night):
@@ -408,12 +440,13 @@ def places(v, night):
 def shell(v):
     sky = {"top": "tools/toolsskybox", "sides": "tools/toolsskybox", "bottom": "tools/toolsskybox"}
     t, low = 64, -canals.DEPTH - 640
-    v.box(-HALF - t, -HALF - t, low - t, HALF + t, HALF + t, low, sky)
-    v.box(-HALF - t, -HALF - t, SKY, HALF + t, HALF + t, SKY + t, sky)
-    v.box(-HALF - t, -HALF - t, low, -HALF, HALF + t, SKY, sky)
+    west = tunnel.WEST
+    v.box(west - t, -HALF - t, low - t, HALF + t, HALF + t, low, sky)
+    v.box(west - t, -HALF - t, SKY, HALF + t, HALF + t, SKY + t, sky)
+    v.box(west - t, -HALF - t, low, west, HALF + t, SKY, sky)
     v.box(HALF, -HALF - t, low, HALF + t, HALF + t, SKY, sky)
-    v.box(-HALF, -HALF - t, low, HALF, -HALF, SKY, sky)
-    v.box(-HALF, HALF, low, HALF, HALF + t, SKY, sky)
+    v.box(west, -HALF - t, low, HALF, -HALF, SKY, sky)
+    v.box(west, HALF, low, HALF, HALF + t, SKY, sky)
 
 
 def make(night):
@@ -425,6 +458,7 @@ def make(night):
     v.holes = under.holes() + haunted.holes() + [(wx0, wy0, under.CEIL, wx1, wy1, CURB + 3)]
     shell(v)
     blocks = streets(v)
+    lights = signals.build(v, signals.junctions(NS, EW, -1100, 2200))
     v.blocks = blocks
     city_blocks(v, rng, blocks, night, interiors)
     under.build(v, rng, night)
@@ -438,6 +472,8 @@ def make(night):
     country(v, rng, land)
     hills.build(v)
     mountain.build(v, rng, night)
+    tunnel.build(v, night)
+    turnarounds(v, night)
     canals.build(v, rng, night, strip("tbmg/map/road_lane", True, canals.ROAD_X - 256, 512))
     extras.corrupted_forest(v, rng, night)
     extras.skyline(v, rng, night, HALF)
@@ -445,7 +481,11 @@ def make(night):
           fogcolor2="0 0 0", fogdir="1 0 0", fogstart=2500, fogend=19000, fogmaxdensity="0.85", farz=20000)
     v.ent("water_lod_control", origin="0 0 500", cheapwaterstartdistance=2000, cheapwaterenddistance=3000)
     speed_signs(v)
-    count = lamps(v, night, ring)
+    heads = lamps(v, night, ring)
+    count = len(heads)
+    if not night:                                                    # where the scripts draw the lit lamps
+        signals.write_lua(os.path.join(REPO, "lua", "autorun", "sh_tbmg_mapdata.lua"), lights, heads)
+    occluders(v)
     places(v, night)
     secret.build(v)
     nodes.build(v, CITY, NS + EW, v.blocks, cuts(NS), cuts(EW))

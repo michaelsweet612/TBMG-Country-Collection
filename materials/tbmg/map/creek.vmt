@@ -1,8 +1,8 @@
 "patch"
 {
-	"include" "materials/nature/water_canals_city_murky.vmt"
+	"include" "materials/nature/water_canals_water2.vmt"
 	"insert"
 	{
-		"$forcecheap" "1"
+		"$reflectentities" "0"
 	}
 }

@@ -1,7 +1,7 @@
 """The rich family's house: three storeys of red brick with white trim and green shutters, a porch with
 columns, two chimneys, a tall concrete wall topped with spikes all round, and two iron gates."""
 import interiors
-from interiors import PLASTER, STOREY, WOODFLOOR, WOODWALL, light, prop, shell, stairs
+from interiors import PLASTER, STOREY, WOODFLOOR, WOODWALL, bed, light, shell, stair_box, switchback
 from vmf import board
 
 CURB = 8
@@ -11,28 +11,18 @@ BRICK = "brick/brickwall001a"
 TRIM, SHUTTER = "tbmg/map/trim", "tbmg/map/shutter"
 
 
-def spikes(v, x0, y0, x1, y1, z):
-    """iron points along the top of the wall from (x0, y0) to (x1, y1)"""
-    along_x = y0 == y1
-    a, b = (x0, x1) if along_x else (y0, y1)
-    for p in range(int(a) + 8, int(b) - 4, 24):
-        x, y = (p, y0) if along_x else (x0, p)
-        v.peak(x, y, z, 4, 30, IRON)
-
-
 def fence_run(v, along_x, at, a, b, gap=None):
-    """one side of the wall, with an opening `gap` = (from, to) for a gate"""
+    """one side of the wall, with an opening `gap` = (from, to) for a gate: concrete below, iron on top"""
+    low = 128
     for p, q in ([(a, b)] if not gap else [(a, gap[0]), (gap[1], b)]):
         r = (p, at, q, at + THICK) if along_x else (at, p, at + THICK, q)
-        v.box(r[0], r[1], CURB, r[2], r[3], CURB + FENCE, CONCRETE, detail=True, lm=48)
+        v.box(r[0], r[1], CURB, r[2], r[3], CURB + low, CONCRETE, detail=True, lm=48)
         mid = at + THICK // 2
-        spikes(v, p, mid, q, mid, CURB + FENCE) if along_x else spikes(v, mid, p, mid, q, CURB + FENCE)
+        v.railing(p, mid, q, mid, CURB + low) if along_x else v.railing(mid, p, mid, q, CURB + low)
     if gap:
         for end in (gap[0] - 40, gap[1]):                 # stout pillars either side of the gate
             r = (end, at - 12, end + 40, at + THICK + 12)
             v.box(r[0], r[1], CURB, r[2], r[3], CURB + FENCE + 24, CONCRETE, detail=True)
-            v.box(r[0] - 6, r[1] - 6, CURB + FENCE + 24, r[2] + 6, r[3] + 6, CURB + FENCE + 36, TRIM, detail=True)
-            v.peak((r[0] + r[2]) // 2, at + THICK // 2, CURB + FENCE + 36, 12, 28, IRON)
 
 
 def leaf(v, name, hinge_x, y, width, way, reverse):
@@ -45,9 +35,8 @@ def leaf(v, name, hinge_x, y, width, way, reverse):
         v.box(hinge_x - 4, y - 4, CURB + 4, hinge_x + 4, y + 4, CURB + 12, "tools/toolsorigin")
         for z in (CURB + 10, CURB + 60, CURB + 190):
             v.box(x0, y - 3, z, x1, y + 3, z + 8, IRON)
-        for x in range(int(x0), int(x1) - 3, 14):
+        for x in range(int(x0), int(x1) - 3, 22):
             v.box(x, y - 2, CURB + 6, x + 4, y + 2, CURB + 214, IRON)
-            v.peak(x + 2, y, CURB + 214, 3, 20, IRON)
 
 
 def gate(v, name, cx, y, width, double, inward):
@@ -73,24 +62,19 @@ def window(v, x, y, z, face, lit):
         p, q = sorted((0, out * deep))
         r = (x + a, y + p, x + b, y + q) if along_x else (x + p, y + a, x + q, y + b)
         v.box(r[0], r[1], lo, r[2], r[3], hi, mat, detail=True, lm=16)
-    slab(-40, 40, z - 6, z, 8, TRIM)                       # sill
-    slab(-38, 38, z + 88, z + 98, 5, TRIM)                 # lintel
-    for a, b in ((-38, -32), (32, 38)):
-        slab(a, b, z, z + 88, 3, TRIM)
-    for a, b in ((-62, -40), (40, 62)):
+    for a, b in ((-58, -36), (36, 58)):                    # the shutters; the frame is painted on the window
         slab(a, b, z, z + 88, 3, SHUTTER)
-    if lit:
-        board(v, "tbmg/map/lit_window", x + (0 if along_x else out * 2), y + (out * 2 if along_x else 0), z + 2, 62, 84, face, pixels=(64, 128))
+    board(v, "tbmg/map/lit_window" if lit else "tbmg/map/window", x + (0 if along_x else out * 2), y + (out * 2 if along_x else 0),
+          z, 66, 90, face, pixels=(64, 128), plain="tools/toolsnodraw")
 
 
 def house(v, rng, cx, hy0, night):
     x0, x1, y0, y1 = cx - 400, cx + 400, hy0, hy0 + 500
-    lane_a = (x0 + 110, y1 - 170, x0 + 520, y1 - 40)          # ground to first floor
-    lane_b = (x0 + 110, y1 - 300, x0 + 520, y1 - 170)         # first to second
+    up_at = (x0 + 330, y1 - 192, -1)                           # the stairs, one flight right above the other
     g, one, two = shell(v, x0, y0, x1, y1, 3, "mansion", night, inner=PLASTER, floor_mat=WOODFLOOR, doors=2,
-                        stairs=[lane_a, lane_b], awning=False)
-    stairs(v, lane_a[0], lane_a[2], lane_a[1], lane_a[3], g)
-    stairs(v, lane_b[2], lane_b[0], lane_b[1], lane_b[3], one)
+                        stairs=stair_box(*up_at), awning=False)
+    switchback(v, up_at[0], up_at[1], up_at[2], g)
+    switchback(v, up_at[0], up_at[1], up_at[2], one)
     roof = two + STOREY
 
     # white bands between the storeys, and corner stones
@@ -139,28 +123,18 @@ def house(v, rng, cx, hy0, night):
     v.box(x1 - 52, y0 + 215, g + 4, x1 - 48, y0 + 285, g + 50, "tools/toolsblack", detail=True)
     v.ent("light", origin="%d %d %d" % (x1 - 80, y0 + 250, g + 30), _light="255 130 40 120", _quadratic_attn=1,
           _fifty_percent_distance=120, _zero_percent_distance=380)
-    for x, y, yaw in ((x1 - 200, y0 + 110, 90), (x1 - 200, y0 + 400, 270), (x1 - 320, y0 + 250, 0)):
-        prop(v, "furniturecouch001a", x, y, g, yaw)
-    prop(v, "furnituretable002a", x1 - 200, y0 + 250, g, 0)
-    for i in range(2):
-        prop(v, "furnituretable002a", x0 + 190 + i * 66, y0 + 160, g, 90)
-    for i in range(3):
-        prop(v, "furniturechair001a", x0 + 170 + i * 60, y0 + 100, g, 90)
-        prop(v, "furniturechair001a", x0 + 170 + i * 60, y0 + 220, g, 270)
-    prop(v, "furniture_lamp01a", x0 + 40, y0 + 40, g)
-    prop(v, "furniture_lamp01a", x1 - 40, y0 + 40, g)
-    # bedrooms above, and the cluttered room at the very top
+    v.box(x1 - 260, y0 + 220, g, x1 - 170, y0 + 280, g + 30, "tbmg/map/curtain", detail=True, lm=16)       # a sofa by the fire
+    v.box(x1 - 260, y0 + 220, g + 30, x1 - 244, y0 + 280, g + 56, "tbmg/map/curtain", detail=True, lm=16)
+    v.box(x0 + 150, y0 + 130, g, x0 + 310, y0 + 190, g + 34, WOODWALL, detail=True, lm=16)                  # the dining table
+    # bedrooms above
     for floor in (one, two):
-        for i, (x, y) in enumerate(((x1 - 90, y0 + 90), (x1 - 90, y0 + 250), (x1 - 250, y0 + 90))):
-            prop(v, "furniturebed001a", x, y, floor, 0)
-            prop(v, "furnituredrawer001a", x + 50, y + 66, floor, 180)
-    for i in range(7):
-        prop(v, "wood_crate001a", x0 + 50 + (i % 3) * 46, y0 + 60 + (i // 3) * 46, two)
+        for x, y in ((x1 - 90, y0 + 90), (x1 - 90, y0 + 250), (x1 - 250, y0 + 90)):
+            bed(v, x, y, floor, along_x=True)
     for floor in (g, one, two):
         for px in (cx - 200, cx + 200):
             light(v, px, y0 + 190, floor + STOREY - 40, night, 260)
         light(v, x0 + 120, y1 - 90, floor + STOREY - 40, night, 180)
-        spare = (cx + 60, y0 + 250) if floor == g else (cx + 200, y0 + 180)       # not on the stairs
+        spare = (cx + 60, y0 + 250) if floor == g else (cx + 200, y0 + 180)       # clear of the furniture
         ids = [v.node(px, py, floor + 8) for px, py in ((cx, y0 + 100), (cx - 200, y0 + 140), spare, (cx + 200, y1 - 90), (x1 - 100, y1 - 90))]
         for other in ids[1:]:
             v.link(ids[0], other)

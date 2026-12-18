@@ -208,6 +208,8 @@ class Vmf:
         """a box with every hole in self.holes cut out of it (ground, roads and walls that have openings)"""
         if isinstance(mats, dict):                                    # seen from the sewers and cellars below
             mats = dict({"bottom": "concrete/concretewall008a"}, **mats)
+            if any(all(h[i] < (x1, y1, z1)[i] and h[i + 3] > (x0, y0, z0)[i] for i in range(3)) for h in self.holes):
+                mats = dict({"sides": "concrete/concretewall008a"}, **mats)          # cut open here: give the cut sides a face
         pieces = [(x0, y0, z0, x1, y1, z1)]
         for h in self.holes:
             out = []
@@ -265,6 +267,19 @@ class Vmf:
             v.update(fademindist=fade, fademaxdist=fade + 1200)
         v.update(keys)
         self.ent("prop_static", **v)
+
+    def railing(self, x0, y0, x1, y1, z):
+        """a run of Half-Life 2 iron fence (260 long, 108 tall) from (x0, y0) to (x1, y1), standing on height z"""
+        along_x = abs(x1 - x0) >= abs(y1 - y0)
+        length = abs(x1 - x0) if along_x else abs(y1 - y0)
+        if length < 40:
+            return
+        n = max(1, int(round(length / 260.0)))
+        for i in range(n):
+            t = (i + 0.5) / n
+            self.ent("prop_static", origin="%d %d %d" % (x0 + (x1 - x0) * t, y0 + (y1 - y0) * t, z + 54),
+                     angles="0 %d 0" % (90 if along_x else 0), model="models/props_c17/fence03a.mdl", solid=6, skin=0,
+                     fademindist=3600, fademaxdist=4600)
 
     def water(self, x0, y0, z0, x1, y1, z1, mat):
         self.box(x0, y0, z0, x1, y1, z1, {"top": (mat, "[1 0 0 0] 0.5", "[0 -1 0 0] 0.5")}, lm=64)

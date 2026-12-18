@@ -2,7 +2,7 @@
 tiny one-room house with a path to a wooden lookout tower."""
 import math
 
-from interiors import PLASTER, WOODFLOOR, WOODWALL, door, light, prop, stairs
+from interiors import PLASTER, WOODFLOOR, WOODWALL, bed, door, light, stairs
 from vmf import board
 
 X0, Y0, X1, Y1 = 6200, -13300, 7300, -12500        # the flat top
@@ -60,9 +60,7 @@ def house(v, night):
     v.box(x1 - 70, (y0 + y1) // 2 - 20, top + 30, x1 - 34, (y0 + y1) // 2 + 20, top + 140, "brick/brickwall001a", detail=True)
     for x in (x0 + 70, x1 - 70):
         board(v, "tbmg/map/lit_window" if night else "tbmg/map/window", x, y0 - 1, g + 36, 48, 56, "s", pixels=(64, 128))
-    prop(v, "furniturebed001a", x0 + 70, y1 - 70, g, 0)
-    prop(v, "furnituretable002a", x1 - 70, y0 + 80, g, 0)
-    prop(v, "furniturechair001a", x1 - 120, y0 + 80, g, 0)
+    bed(v, x0 + 70, y1 - 70, g, along_x=True)
     light(v, mid, (y0 + y1) // 2, g + 100, night, 140)
     v.node(mid, y0 - 60, g + 8)
     v.link(v.node(mid, y0 - 44, g + 8), v.node(mid, y0 + 60, g + 8))

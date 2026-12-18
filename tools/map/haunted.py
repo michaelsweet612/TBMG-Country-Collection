@@ -1,11 +1,11 @@
 """The Haunted Mansion: a broken-down copy of a rich house behind a broken-down fence, with an attic, a cellar
-that can be broken through to from the sewers, two working mirrors and a room that was never bloody at all.
+that can be broken through to from the sewers, a circle in the back room and a room that was never bloody at all.
 
 The frights themselves are in sv_tbmg_places.lua and cl_tbmg_places.lua; this places the markers they read.
 """
 import mansion
 import under
-from interiors import DOOR_H, PLASTER, STOREY, door, door_hole, frame, light, prop, shell, stairs, through, wall
+from interiors import DOOR_H, PLASTER, STOREY, bed, door, door_hole, frame, light, shell, stair_box, switchback, through, wall
 
 CURB = 8
 BRICK, CONCRETE = "brick/brickwall001a", "concrete/concretewall064a"
@@ -31,41 +31,28 @@ def target(v, name, x, y, z, yaw=0):
     v.ent("info_target", targetname=name, origin="%d %d %d" % (x, y, z), angles="0 %d 0" % yaw, spawnflags=1)
 
 
-def mirror(v, name, x, y, z, yaw):
-    """a looking glass on a wall; `yaw` is the way it faces.  Dead until a script brings it to life."""
-    target(v, name, x, y, z, yaw)
-    back = {0: (-3, -26, 0, 26), 180: (0, -26, 3, 26), 90: (-26, -3, 26, 0), 270: (-26, 0, 26, 3)}[yaw]
-    v.box(x + back[0], y + back[1], z - 38, x + back[2], y + back[3], z + 38, "tbmg/map/deadmirror", detail=True, lm=8)
-    frame_ = {0: (-3, -30, 1, 30), 180: (-1, -30, 3, 30), 90: (-30, -3, 30, 1), 270: (-30, -1, 30, 3)}[yaw]
-    for lo, hi in ((z + 38, z + 43), (z - 43, z - 38)):
-        v.box(x + frame_[0], y + frame_[1], lo, x + frame_[2], y + frame_[3], hi, DARKWOOD, detail=True, lm=8)
-
-
 def fence(v, rng):
     x0, y0, x1, y1 = GROUNDS
     top = CURB + 210
 
     def run(ax, ay, bx, by):
-        """broken railings on a low crumbling wall: bars missing, snapped and leaning"""
+        """broken railings on a low crumbling wall: crooked posts, and lengths of iron gone"""
         along_x = ay == by
         length = (bx - ax) if along_x else (by - ay)
-        for t in range(0, length + 1, 320):
+        for t in range(0, length + 1, 640):
             px, py = (ax + t, ay) if along_x else (ax, ay + t)
             h = top + rng.choice((24, 24, -40, -90))
             v.box(px - 18, py - 18, CURB, px + 18, py + 18, h, BRICK, detail=True)
         r = (ax, ay - 10, bx, ay + 10) if along_x else (ax - 10, ay, ax + 10, by)
-        v.box(r[0], r[1], CURB, r[2], r[3], CURB + 30, CONCRETE, detail=True)
-        for t in range(30, length - 10, 40):
-            px, py = (ax + t, ay) if along_x else (ax, ay + t)
-            kind = rng.random()
-            if kind < 0.14:
-                continue                                                # a gap
-            h = top if kind > 0.34 else CURB + rng.randint(70, 140)
-            v.box(px - 3, py - 3, CURB + 30, px + 3, py + 3, h, IRON, detail=True, lm=64)
-            if h == top:
-                v.peak(px, py, h, 5, 18, IRON, lm=64)
-        rail = (ax, ay - 2, ax + length * 3 // 5, ay + 2) if along_x else (ax - 2, ay + length * 2 // 5, ax + 2, by)
-        v.box(rail[0], rail[1], top - 36, rail[2], rail[3], top - 28, IRON, detail=True)
+        v.box(r[0], r[1], CURB, r[2], r[3], CURB + 60, CONCRETE, detail=True)
+        for t in range(0, length - 100, 260):
+            if rng.random() < 0.18:
+                continue                                                    # a gap
+            end = min(t + 260, length)
+            if along_x:
+                v.railing(ax + t, ay, ax + end, ay, CURB + 60 - rng.choice((0, 0, 0, 26)))
+            else:
+                v.railing(ax, ay + t, ax, ay + end, CURB + 60 - rng.choice((0, 0, 0, 26)))
 
     run(x0, y0, CX - 140, y0)
     run(CX + 140, y0, x1, y0)
@@ -94,9 +81,8 @@ def build(v, rng, night):
                  (CX, 6800), (CX + 700, 6600)):
         v.node(x, y, CURB + 8)
 
-    hole_up = (x0 + 120, y0 + 440, x0 + 540, y0 + 570)
-    hole_attic = (x0 + 120, y0 + 590, x0 + 540, y0 + 710)
-    g, up, attic = shell(v, x0, y0, x1, y1, 3, "haunted", night, inner=DARKWOOD, floor_mat=WOODFLOOR, stairs=[hole_up, hole_attic],
+    up_at = (x0 + 320, y0 + 440, -1)                  # both flights of stairs in one stack
+    g, up, attic = shell(v, x0, y0, x1, y1, 3, "haunted", night, inner=DARKWOOD, floor_mat=WOODFLOOR, stairs=stair_box(*up_at),
                          awning=False, glass=False)
     top = g + STOREY - 16
     mats = {"sides": DARKWOOD, "top": DARKWOOD, "bottom": DARKWOOD}
@@ -131,8 +117,6 @@ def build(v, rng, night):
         v.box(a, hy0, f - 16, b, hy1, g - (i + 1) * (g - f) // n, {"top": WOODFLOOR, "sides": DARKWOOD}, detail=True, lm=16)
     for px in range(x0 + 260, x1 - 100, 280):                        # posts holding the house up
         v.box(px, y0 + 300, f, px + 24, y0 + 324, ceil, DARKWOOD, detail=True)
-    for x, y in ((x1 - 120, y1 - 120), (x1 - 190, y1 - 110), (x1 - 140, y0 + 90), (x0 + 90, y0 + 90)):
-        prop(v, "wood_crate001a", x, y, f, rng.randint(0, 359))
     v.ent("light", origin="%d %d %d" % (CX + 250, y0 + 300, ceil - 30), _light="255 40 26 90", _quadratic_attn=1,
           _fifty_percent_distance=150, _zero_percent_distance=520)
     v.ent("light", origin="%d %d %d" % (CX - 100, y0 + 120, ceil - 30), _light="190 200 170 50", _quadratic_attn=1,
@@ -151,7 +135,7 @@ def build(v, rng, night):
     wall(v, hall_e - 8, y0 + 16, hall_e + 8, y1 - 16, g, top, mats, [door_hole(y0 + 300, g)])
     door(v, hall_e, y0 + 300, g, 90)
     through(v, hall_e, y0 + 300, g, along_x=False)
-    top_of_first = stairs(v, x0 + 540, x0 + 120, y0 + 440, y0 + 570, g)[1]
+    top_of_first = switchback(v, up_at[0], up_at[1], up_at[2], g)[1]
     cx_back = (hall_e + x1) // 2
     v.box(cx_back - 120, y0 + 130, g, cx_back + 120, y0 + 370, g + 1, "tbmg/map/ritual", detail=True, lm=16)
     for dx, dy in ((0, -104), (90, 52), (-90, 52), (0, 104), (90, -52), (-90, -52)):
@@ -160,22 +144,19 @@ def build(v, rng, night):
         v.box(px - 1, py - 1, g + 14, px + 1, py + 1, g + 18, "tbmg/map/orange", detail=True, lm=16)
     v.ent("light", origin="%d %d %d" % (cx_back, y0 + 250, g + 40), _light="255 90 20 90", _quadratic_attn=1,
           _fifty_percent_distance=110, _zero_percent_distance=380)
-    mirror(v, "tbmg_mirror_ritual", x1 - 17, y0 + 560, g + 58, 180)
     target(v, "tbmg_ritual_spot", cx_back, y0 + 250, g + 30)
     target(v, "tbmg_ritual_a", hall_e + 8, y0 + 16, g - 4)
     target(v, "tbmg_ritual_b", x1 - 16, y1 - 16, g + 150)
-    mirror(v, "tbmg_mirror_hall", hall_e - 9, y0 + 480, g + 58, 180)
     light(v, CX, y0 + 220, top - 30, night, 90)
     light(v, x0 + 200, y0 + 200, top - 30, night, 50)
     for x, y in ((CX, y0 + 90), (CX, y0 + 300), (CX + 40, y0 + 540), (x0 + 180, y0 + 200), (cx_back, y0 + 300), (cx_back, y0 + 540)):
         v.node(x, y, g + 8)
-    prop(v, "furniturecouch001a", x0 + 110, y0 + 150, g, 0)
     target(v, "tbmg_haunt_door", CX, y0 + 80, g + 40)
     target(v, "tbmg_haunt_peek", hall_w + 30, y0 + 428, g, 270)     # just past the end of the hall wall
 
     # ---- upstairs: the bathroom to the south east, the bedroom to the north east
     utop = up + STOREY - 16
-    foot_of_next = stairs(v, x0 + 120, x0 + 540, y0 + 590, y0 + 710, up)[0]
+    foot_of_next = switchback(v, up_at[0], up_at[1], up_at[2], up)[0]
     landing = v.node(x0 + 60, y0 + 300, up + 8)                  # the two flights and the rooms, joined up
     v.link(top_of_first, foot_of_next)
     v.link(top_of_first, landing)
@@ -192,13 +173,11 @@ def build(v, rng, night):
     v.static("models/props_interiors/bathtub01a.mdl", x1 - 130, y0 + 52, up + 12, 0)
     v.static("models/props_c17/furnituretoilet001a.mdl", bx + 80, split - 24, up + 48, 270)
     v.static("models/props_c17/furnituresink001a.mdl", x1 - 30, y0 + 210, up + 34, 180)
-    mirror(v, "tbmg_mirror_bath", x1 - 17, y0 + 210, up + 80, 180)
     target(v, "tbmg_bath_a", bx + 8, y0 + 16, up - 4)
     target(v, "tbmg_bath_b", x1 - 16, split, up + 150)
     light(v, (bx + x1) // 2, y0 + 170, utop - 30, night, 70)
     # the bedroom
-    prop(v, "furniturebed001a", x1 - 90, y1 - 110, up, 180)
-    prop(v, "furnituredrawer001a", x1 - 40, split + 70, up, 180)
+    bed(v, x1 - 90, y1 - 110, up)
     target(v, "tbmg_blood_a", bed_w + 8, split + 16, up)
     target(v, "tbmg_blood_b", x1 - 16, y1 - 16, utop)
     light(v, (bed_w + x1) // 2, (split + y1) // 2, utop - 30, night, 80)
@@ -209,10 +188,6 @@ def build(v, rng, night):
         v.node(x, y, up + 8)
 
     # ---- the attic
-    for _ in range(9):
-        x, y = rng.randint(x0 + 620, x1 - 70), rng.randint(y0 + 70, y1 - 70)
-        prop(v, "wood_crate001a", x, y, attic, rng.randint(0, 359))
-    prop(v, "furnituredrawer001a", x0 + 40, y0 + 200, attic, 0)
     for x in range(x0 + 200, x1 - 100, 260):
         v.box(x, y0 + 16, attic + 130, x + 12, y1 - 16, attic + 142, DARKWOOD, detail=True)
     light(v, CX, (y0 + y1) // 2, attic + 120, night, 45)
