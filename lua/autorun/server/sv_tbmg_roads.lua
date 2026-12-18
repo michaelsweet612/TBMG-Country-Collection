@@ -684,6 +684,10 @@ function R.Drive(ent, pos, nose, absSpd, prof, opts, cruise, filter, redStop, re
     local look = math.Clamp(105 + absSpd * 0.42, 115, fast and 950 or 320)
     if (prof.halfL or 100) > 130 then look = look + 50 end
     local aim = PointAt(rp, here, look)
+    local round = R.Detour                 -- a hole in the road (sv_tbmg_places.lua): keep to the other side of it
+    if round and aim.x > round.x0 and aim.x < round.x1 and aim.y > round.y0 and aim.y < round.y1 then
+        aim = Vector(aim.x, round.y, aim.z)
+    end
     local ax, ay = aim.x - pos.x, aim.y - pos.y
     local dist = max(40, sqrt(ax * ax + ay * ay))
     ax, ay = ax / dist, ay / dist

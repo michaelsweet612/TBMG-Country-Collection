@@ -7,6 +7,7 @@ import os
 import shutil
 import subprocess
 import sys
+from PIL import Image
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, os.path.join(HERE, "..", "vehicles"))
@@ -20,7 +21,7 @@ OUT = os.path.join(REPO, "models", "tbmg", "props")
 
 def design():
     m = Mesh()
-    metal, lens, yellow = "lamp_metal", "signal_off", "signal_case"
+    metal, lens, yellow = "signal_metal", "signal_off", "signal_case"
     m.cyl((0, 0, 0), (0, 0, 5), 12, metal, n=12)
     m.cyl((0, 0, 5), (0, 0, 262), 5.5, metal, n=10, r1=4.4)
     m.cyl((0, 0, 256), (0, 184, 262), 3.6, metal, n=8)                    # the arm out over the lane
@@ -35,7 +36,10 @@ def design():
 def main():
     os.makedirs(MAT, exist_ok=True)
     os.makedirs(OUT, exist_ok=True)
+    build.write_vtf(os.path.join(MAT, "white.vtf"), Image.new("RGBA", (8, 8), (255, 255, 255, 255)))
     base = "models/tbmg/props/white"
+    vmt(os.path.join(MAT, "signal_metal.vmt"), "VertexLitGeneric",
+        {"$basetexture": base, "$color2": "{52 56 62}", "$halflambert": 1, "$envmap": "env_cubemap", "$envmaptint": "[0.08 0.08 0.09]"})
     vmt(os.path.join(MAT, "signal_off.vmt"), "VertexLitGeneric", {"$basetexture": base, "$color2": "{20 20 22}"})
     vmt(os.path.join(MAT, "signal_case.vmt"), "VertexLitGeneric", {"$basetexture": base, "$color2": "{190 150 22}", "$halflambert": 1})
     work = os.path.join(build.WORK, "signal")

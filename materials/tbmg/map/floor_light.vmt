@@ -1,5 +1,5 @@
 "LightmappedGeneric"
 {
-	"$basetexture" "tbmg/map/floor_light"
+	"$basetexture" "concrete/concretefloor001a"
 	"$surfaceprop" "tile"
 }

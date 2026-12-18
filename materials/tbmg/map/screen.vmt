@@ -1,0 +1,6 @@
+"LightmappedGeneric"
+{
+	"$basetexture" "tbmg/map/screen"
+	"$surfaceprop" "glass"
+	"$selfillum" "1"
+}

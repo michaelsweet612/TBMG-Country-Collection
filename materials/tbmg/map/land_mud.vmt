@@ -1,0 +1,7 @@
+"WorldVertexTransition"
+{
+	"$basetexture" "nature/grassfloor002a"
+	"$basetexture2" "nature/mudfloor001a"
+	"$surfaceprop" "concrete"
+	"$surfaceprop2" "slime"
+}

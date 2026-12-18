@@ -523,8 +523,28 @@ local function Lane(mid, offset, cutStart, cutEnd)
     return out
 end
 
---- Turns road polygons into lanes and the joins between them
-function F.Lanes(polys)
+--- does this lane drive against a one-way mark beside it?
+local function WrongWay(lane, marks)
+    for _, m in ipairs(marks) do
+        local best, at = 240 * 240, nil
+        for i = 2, #lane do
+            local p = lane[i]
+            local d = (p.x - m.x) ^ 2 + (p.y - m.y) ^ 2
+            if d < best and abs(p.z - m.z) < 100 then best, at = d, i end
+        end
+        if at then
+            local a, b = lane[at - 1], lane[at]
+            local dx, dy = b.x - a.x, b.y - a.y
+            local l = sqrt(dx * dx + dy * dy)
+            if l > 1 and (dx * m.dx + dy * m.dy) / l < -0.5 then return true end
+        end
+    end
+    return false
+end
+
+--- Turns road polygons into lanes and the joins between them.
+--- oneway = { { x, y, z, dx, dy }, ... }: places where traffic only goes the way (dx, dy)
+function F.Lanes(polys, oneway)
     local grid = Paint(polys)
     local patches = Patches(grid, 120)
     local dist = EdgeDistance(grid, patches)
@@ -573,11 +593,14 @@ function F.Lanes(polys)
             local reverse = Lane(back, offset, cut(e.b), cut(e.a))
             if #forward >= 2 and #reverse >= 2 then
                 local hw = Fast(grid, e.path)
-                forward.hw, reverse.hw = hw, hw
-                lanes[#lanes + 1] = forward
-                add(outs, e.a, { lane = #lanes, edge = e }) add(ins, e.b, { lane = #lanes, edge = e })
-                lanes[#lanes + 1] = reverse
-                add(outs, e.b, { lane = #lanes, edge = e }) add(ins, e.a, { lane = #lanes, edge = e })
+                local function keep(lane, from, to)
+                    if oneway and WrongWay(lane, oneway) then return end
+                    lane.hw = hw
+                    lanes[#lanes + 1] = lane
+                    add(outs, from, { lane = #lanes, edge = e }) add(ins, to, { lane = #lanes, edge = e })
+                end
+                keep(forward, e.a, e.b)
+                keep(reverse, e.b, e.a)
             end
         end
     end
@@ -605,12 +628,46 @@ function F.Lanes(polys)
             end
         end
     end
+    -- on one-way roads there is no turning round, so a lane left hanging where a slip road joins is
+    -- joined to whichever lane carries on ahead of it
+    if oneway and #oneway > 0 then
+        local leads = {}
+        for _, l in ipairs(links) do leads[l[1]] = true end
+        for i, a in ipairs(lanes) do
+            if not leads[i] then
+                local e, d = a[#a], a[#a] - a[#a - 1]
+                d.z = 0
+                d:Normalize()
+                local best, nearest = nil, 900
+                for j, b in ipairs(lanes) do
+                    local to = b[1] - e
+                    local far = to:Length2D()
+                    if j ~= i and far < nearest and abs(to.z) < 100 and (far < 40 or (to.x * d.x + to.y * d.y) / far > 0.5) then
+                        local bx, by = b[2].x - b[1].x, b[2].y - b[1].y
+                        if (bx * d.x + by * d.y) / max(1, sqrt(bx * bx + by * by)) > 0.5 then best, nearest = j, far end
+                    end
+                end
+                if best then links[#links + 1] = { i, best } end
+            end
+        end
+    end
     return lanes, links
 end
 
 function F.Find(map)
     local polys, why = F.ReadRoadFaces(map)
     if not polys then return {}, {}, why end
-    local lanes, links = F.Lanes(polys)
+    -- a map says which roads only go one way with info_target entities named tbmg_oneway, pointing that way
+    local oneway = {}
+    for _, e in ipairs(ents.FindByName("tbmg_oneway")) do
+        local pos, dir = e:GetPos(), e:GetAngles():Forward()
+        oneway[#oneway + 1] = { x = pos.x, y = pos.y, z = pos.z, dx = dir.x, dy = dir.y }
+    end
+    local a, b = ents.FindByName("tbmg_roadfill_a")[1], ents.FindByName("tbmg_roadfill_b")[1]
+    if IsValid(a) and IsValid(b) then
+        local p, q = a:GetPos(), b:GetPos()
+        polys[#polys + 1] = { p.x, p.y, p.x, q.y, q.x, q.y, q.x, p.y, z = p.z, sx = 0, sy = 0, base = p.z, hw = false }
+    end
+    local lanes, links = F.Lanes(polys, oneway)
     return lanes, links, #polys .. " road surfaces"
 end

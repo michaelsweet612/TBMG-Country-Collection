@@ -1,6 +1,5 @@
 "LightmappedGeneric"
 {
-	"$basetexture" "tbmg/map/sludge"
-	"$surfaceprop" "water"
-	"$selfillum" "1"
+	"$basetexture" "nature/mudfloor001a"
+	"$surfaceprop" "slime"
 }

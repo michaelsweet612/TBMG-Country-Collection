@@ -3,16 +3,23 @@
 Each builder gets (vmf, random, middle x, the block's south edge, night). Buildings face south onto a
 forecourt. Heights are floor to ceiling; upper floors are reached by real stairs.
 """
+import math
+
+import town
 from vmf import sign
 
 CURB = 8
 WALL = 16
 STOREY = 176            # floor to floor
-DOOR_W, DOOR_H = 52, 112
+DOOR_W, DOOR_H = 48, 108      # the size of the door model, so that a shut door fills its doorway
 
 PLASTER = "tbmg/map/plaster"
 WOODWALL = "wood/woodwall009a"
 WOODFLOOR = "wood/woodfloor007a"
+DUCT = "metal/metalwall048a"
+FRONTS = {"haunted": "brick/brickwall003a", "mansion": "brick/brickwall001a", "police": "building_template/building_template007a", "white": "building_template/building_template004a",
+          "stone": "building_template/building_template003a", "tan": "building_template/building_template012a",
+          "brick": "brick/brickwall001a", "office": "building_template/building_template005a"}
 TILE = "tbmg/map/floor_light"
 STONE = "concrete/concretefloor027a"
 GLASS = "glass/glasswindow007a"
@@ -28,9 +35,15 @@ FOLDER = {"furniture_desk01a": "props_interiors", "furniture_lamp01a": "props_in
 
 
 def prop(v, name, x, y, z, yaw=0, pitch=0, roll=0, loose=False, lift=None):
-    """a piece of furniture standing on the floor at height z (held still unless `loose`)"""
-    v.ent("prop_physics", origin="%d %d %d" % (x, y, z + (DROP[name] if lift is None else lift) + 1), angles="%d %d %d" % (pitch, yaw, roll),
-          model="models/%s/%s.mdl" % (FOLDER.get(name, "props_c17"), name), spawnflags=0 if loose else 8, physdamagescale="0.0")
+    """a piece of furniture standing on the floor at height z.  The compiler will not take these models as part of the map, so
+    they are props that stay put and are solid but do no physics (much lighter than a loose prop), and fade at a distance.
+    `loose` ones can be pushed about."""
+    at = "%d %d %d" % (x, y, z + (DROP[name] if lift is None else lift) + 1)
+    model = "models/%s/%s.mdl" % (FOLDER.get(name, "props_c17"), name)
+    if loose:
+        v.ent("prop_physics", origin=at, angles="%d %d %d" % (pitch, yaw, roll), model=model, spawnflags=0, physdamagescale="0.0")
+    else:
+        v.ent("prop_dynamic", origin=at, angles="%d %d %d" % (pitch, yaw, roll), model=model, solid=6, fademindist=1800, fademaxdist=2400)
 
 
 def light(v, x, y, z, night, amount=230):
@@ -65,11 +78,53 @@ def door_hole(centre, floor):
     return (centre - DOOR_W // 2, centre + DOOR_W // 2, floor, floor + DOOR_H)
 
 
-def door(v, x, y, floor, yaw=0):
-    """a door that opens with E, in a doorway whose middle is (x, y); yaw 0: the wall runs east-west"""
-    hx, hy = (x - 24, y) if yaw == 0 else (x, y - 24)
-    v.ent("prop_door_rotating", origin="%d %d %d" % (hx, hy, floor + 55), angles="0 %d 0" % yaw, model="models/props_c17/door01_left.mdl",
-          distance=90, speed=110, returndelay=-1, hardware=1, spawnflags=8192, slavename="")
+def door(v, x, y, floor, yaw=0, right=False, name="", partner=""):
+    """a door that opens with E, shut in a doorway whose middle is (x, y); yaw 0: the wall runs east-west.
+    The model lies along its own left (north at angle 0), so in an east-west wall it has to be turned."""
+    if yaw == 0:
+        hx, hy, turn = (x + 24, y, 90) if right else (x - 24, y, 270)
+    else:
+        hx, hy, turn = (x, y - 24, 0)
+    v.ent("prop_door_rotating", origin="%d %d %d" % (hx, hy, floor + 54), angles="0 %d 0" % turn, model="models/props_c17/door01_left.mdl",
+          distance=90, speed=110, returndelay=5, hardware=1, spawnflags=8192, targetname=name, slavename=partner)
+
+
+def through(v, x, y, floor, along_x=True):
+    """a node each side of a doorway, and the word that NPCs may walk between them"""
+    a = v.node(x, y - 56, floor + 8) if along_x else v.node(x - 56, y, floor + 8)
+    b = v.node(x, y + 56, floor + 8) if along_x else v.node(x + 56, y, floor + 8)
+    v.link(a, b)
+    return a, b
+
+
+def frame(v, a, b, y, floor, along_x=True):
+    """the timber frame round a doorway from a to b in the wall centred on y"""
+    d = WALL // 2 + 2
+    for p, q, lo, hi in ((a - 6, a, floor, floor + DOOR_H + 6), (b, b + 6, floor, floor + DOOR_H + 6), (a, b, floor + DOOR_H, floor + DOOR_H + 6)):
+        r = (p, y - d, lo, q, y + d, hi) if along_x else (y - d, p, lo, y + d, q, hi)
+        v.box(*r, WOODWALL, detail=True, lm=16)
+
+
+def duct(v, wall_x, inward, y, floor):
+    """A way in for whoever breaks the grate in the side wall: a crawl space that goes in, turns north and
+    comes out further along. `wall_x` is the wall's outside face, `inward` is +1 (west wall) or -1."""
+    def box(a, b, y0, y1, z0, z1):
+        p, q = wall_x + inward * a, wall_x + inward * b
+        v.box(min(p, q), y0, z0, max(p, q), y1, z1, DUCT, detail=True, lm=16)
+    far, turn0 = WALL + 96, WALL + 48
+    box(WALL, far, y - 24, y - 20, floor, floor + 44)                # the way in
+    box(WALL, turn0, y + 20, y + 24, floor, floor + 44)
+    box(WALL, turn0, y - 24, y + 24, floor + 44, floor + 48)
+    box(turn0, far, y - 24, y + 224, floor + 44, floor + 48)
+    box(far, far + 4, y - 24, y + 224, floor, floor + 44)           # the long stretch: its two sides
+    box(turn0 - 4, turn0, y + 24, y + 164, floor, floor + 44)
+    box(turn0, far, y + 220, y + 224, floor, floor + 44)
+    for at, depth in ((wall_x + inward * 5, 0), (wall_x + inward * (turn0 - 2), 190)):          # a grate at each end
+        v.ent("prop_physics", origin="%d %d %d" % (at, y + depth, floor + 21), angles="0 0 0", model="models/props_junk/vent001.mdl",
+              spawnflags=8, health=25)
+    out = wall_x - inward * 10                                                                    # the pipe up the outside wall
+    v.box(min(out, wall_x), y - 18, floor + 46, max(out, wall_x), y + 18, floor + 150, DUCT, detail=True, lm=16)
+    v.box(min(out, wall_x), y - 24, floor + 40, max(out, wall_x), y + 24, floor + 48, "tbmg/map/curb", detail=True, lm=16)
 
 
 def window_holes(x0, x1, floor, skip=(), size=128, gap=96):
@@ -88,57 +143,168 @@ def glaze(v, holes, y):
         v.box(x0, y + 6, lo, x1, y + 10, hi, GLASS, detail=True, lm=16)
 
 
-def facade(style, night):
-    return "tbmg/map/wall_%s%s" % (style, "_lit" if night else "")
+# where the stairs go down from the bank floor (the bank is at the middle of its block)
+def bank_well(cx, iy0):
+    y1 = iy0 + 420 + 800
+    return (cx - 352, y1 - 168, cx + 48, y1 - 32)
 
 
-def shell(v, x0, y0, x1, y1, floors, style, night, inner=PLASTER, floor_mat=TILE, doors=1, stairs=None):
+def vault(v, night, x0, x1, y0, y1, g):
+    """stairs down behind the counter to the vault, with a great round door that rolls aside"""
+    hx0, hy0, hx1, hy1 = bank_well((x0 + x1) // 2, y0 - 420)
+    floor, ceil = -240, -64
+    concrete = "concrete/concretewall064a"
+    n = 16
+    for i in range(n):                                               # down westwards
+        a, b = hx1 - (i + 1) * (hx1 - hx0) // n, hx1 - i * (hx1 - hx0) // n
+        v.box(a, hy0, floor - 16, b, hy1, g - (i + 1) * (g - floor) // n, {"top": STONE, "sides": concrete}, detail=True, lm=16)
+    v.box(hx0 - 4, hy0 - 4, g, hx1, hy0, g + 40, METAL, detail=True, lm=16)           # rails round the opening
+    v.box(hx0 - 4, hy0, g, hx0, hy1, g + 40, METAL, detail=True, lm=16)
+    v.box(x0, y0, floor - 16, x1, y1, floor, {"top": STONE, "sides": concrete}, detail=True, lm=32)
+    for r in ((x0 - 16, y0, x0, y1), (x1, y0, x1 + 16, y1), (x0 - 16, y0 - 16, x1 + 16, y0), (x0 - 16, y1, x1 + 16, y1 + 16)):
+        v.box(r[0], r[1], floor - 16, r[2], r[3], ceil, concrete, detail=True, lm=32)
+    mid, wy, cz = x0 + 508, y0 + 350, floor + 84                      # the vault wall and its door
+    for a, b, lo, hi in ((x0, mid - 76, floor, ceil), (mid + 76, x1, floor, ceil), (mid - 76, mid + 76, floor + 152, ceil)):
+        v.box(a, wy, lo, b, wy + 32, hi, {"sides": METAL, "top": METAL, "bottom": METAL}, detail=True, lm=16)
+    with v.group("func_door", targetname="tbmg_vault_door", movedir="0 0 0", speed=40, wait=-1, lip=0, spawnflags=0, dmg=0, forceclosed=1):
+        ring = [(round(mid + 112 * math.cos(math.tau * i / 18)), round(cz + 112 * math.sin(math.tau * i / 18))) for i in range(18)]
+        v.extrude(ring, wy + 33, wy + 57, METAL, along="y")
+        for dx, dz in ((56, 4), (4, 56)):                              # the wheel
+            v.box(mid - dx, wy + 57, cz - dz, mid + dx, wy + 63, cz + dz, "metal/metalwall048a")
+        v.box(mid - 14, wy + 57, cz - 14, mid + 14, wy + 70, cz + 14, "metal/metalwall048a")
+    with v.group("func_button", outputs=[("OnPressed", "tbmg_vault_door,Toggle,,0,-1")], targetname="tbmg_vault_button",
+                 spawnflags=1025, wait=3, movedir="0 0 0", sounds=14):
+        v.box(mid - 164, wy + 32, floor + 44, mid - 146, wy + 36, floor + 68, "tbmg/map/lamp_red")
+    v.ent("info_target", targetname="tbmg_vault", origin="%d %d %d" % (mid, wy + 120, floor + 100), angles="0 0 0", spawnflags=1)
+    for i in range(3):
+        v.ent("ent_tbmg_cash_drop", origin="%d %d %d" % (mid - 120 + i * 100, y0 + 70, floor + 10), angles="0 0 0")
+    for i in range(4):                                                # deposit boxes along the walls
+        for x in (x0 + 4, x1 - 34):
+            v.box(x, y0 + 30 + i * 76, floor, x + 30, y0 + 96 + i * 76, floor + 96, "metal/metalwall026a", detail=True, lm=16)
+    for px, py in ((mid, y0 + 180), (mid, wy + 200), (x0 + 200, wy + 160), (x1 - 160, wy + 160)):
+        light(v, px, py, ceil - 20, night, 170)
+    chain = [v.node(hx1 + 50, (hy0 + hy1) // 2, g + 8)]
+    chain += [v.node(hx1 - (hx1 - hx0) * i // 4, (hy0 + hy1) // 2, g - (g - floor) * i // 4 + 14) for i in (1, 2, 3)]
+    chain += [v.node(hx0 - 60, (hy0 + hy1) // 2, floor + 8), v.node(hx0 - 60, hy0 - 90, floor + 8), v.node(mid, wy + 140, floor + 8),
+              v.node(mid, y0 + 160, floor + 8)]
+    for p, q in zip(chain, chain[1:]):
+        v.link(p, q)
+    return chain[0]
+
+
+def shell(v, x0, y0, x1, y1, floors, style, night, inner=PLASTER, floor_mat=TILE, doors=1, stairs=None, vent=None, awning=True,
+          glass=True):
     """outer walls, floors and roof; glass along the front; `doors` front doors in the middle.
     stairs = (x0, y0, x1, y1) opening in every upper floor. Returns the floor heights."""
     v.walls.append((x0, y0, x1, y1))
-    ext = facade(style, night)
+    ext = FRONTS[style]
     cx = (x0 + x1) // 2
     levels = [CURB + 2 + i * STOREY for i in range(floors)]
-    v.box(x0 + WALL, y0 + WALL, CURB, x1 - WALL, y1 - WALL, CURB + 2, {"top": floor_mat}, detail=True, lm=16)
+    v.carve(x0 + WALL, y0 + WALL, CURB, x1 - WALL, y1 - WALL, CURB + 2, {"top": floor_mat}, detail=True, lm=16)
     for i, floor in enumerate(levels):
         base = CURB if i == 0 else floor - 16
         top = floor + STOREY - 16
-        front_doors = [door_hole(cx + (k - (doors - 1) / 2) * 60, floor) for k in range(doors)] if i == 0 else []
+        front_doors = [door_hole(cx + (k - (doors - 1) / 2) * DOOR_W, floor) for k in range(doors)] if i == 0 else []
         front_doors = [(int(a), int(b), c, d) for a, b, c, d in front_doors]
         windows = window_holes(x0, x1, floor, skip=[(a - 40, b + 40) for a, b, _, _ in front_doors])
         wall(v, x0, y0, x1, y0 + WALL, base, top, {"front": ext, "back": inner, "left": ext, "right": ext, "top": inner, "bottom": inner},
              front_doors + windows)
-        glaze(v, windows, y0)
+        if glass:
+            glaze(v, windows, y0)
         wall(v, x0, y1 - WALL, x1, y1, base, top, {"back": ext, "front": inner, "left": ext, "right": ext, "top": inner, "bottom": inner})
-        wall(v, x0, y0 + WALL, x0 + WALL, y1 - WALL, base, top, {"left": ext, "right": inner, "front": inner, "back": inner, "top": inner, "bottom": inner})
-        wall(v, x1 - WALL, y0 + WALL, x1, y1 - WALL, base, top, {"right": ext, "left": inner, "front": inner, "back": inner, "top": inner, "bottom": inner})
-        for a, b, _, _ in front_doors:
-            door(v, (a + b) // 2, y0 + WALL // 2, floor)
+        west, east = [], []
+        if i == 0 and vent:
+            (west if vent[0] == "w" else east).append((vent[1] - 20, vent[1] + 20, floor, floor + 40))
+        wall(v, x0, y0 + WALL, x0 + WALL, y1 - WALL, base, top, {"left": ext, "right": inner, "front": inner, "back": inner, "top": inner, "bottom": inner}, west)
+        wall(v, x1 - WALL, y0 + WALL, x1, y1 - WALL, base, top, {"right": ext, "left": inner, "front": inner, "back": inner, "top": inner, "bottom": inner}, east)
+        if i == 0 and vent:
+            duct(v, x0 if vent[0] == "w" else x1, 1 if vent[0] == "w" else -1, vent[1], floor)
+        if front_doors:
+            names = ["door_%d_%d_%d" % (cx, y0, k) for k in range(len(front_doors))]
+            for k, (a, b, _, _) in enumerate(front_doors):
+                door(v, (a + b) // 2, y0 + WALL // 2, floor, right=k == 1,
+                     name=names[k] if len(names) > 1 else "", partner=names[1 - k] if len(names) > 1 else "")
+            frame(v, front_doors[0][0], front_doors[-1][1], y0 + WALL // 2, floor)
+            through(v, (front_doors[0][0] + front_doors[-1][1]) // 2, y0 + WALL // 2, floor)
         if i:                                                       # this storey's floor, with the stair opening
             slab = {"top": floor_mat, "bottom": inner, "sides": inner}
             r = (x0 + WALL, y0 + WALL, x1 - WALL, y1 - WALL)
-            parts = [r] if not stairs else [(r[0], r[1], r[2], stairs[1]), (r[0], stairs[3], r[2], r[3]),
-                                            (r[0], stairs[1], stairs[0], stairs[3]), (stairs[2], stairs[1], r[2], stairs[3])]
+            hole = stairs[i - 1] if isinstance(stairs, list) else stairs
+            parts = [r] if not hole else [(r[0], r[1], r[2], hole[1]), (r[0], hole[3], r[2], r[3]),
+                                          (r[0], hole[1], hole[0], hole[3]), (hole[2], hole[1], r[2], hole[3])]
             for p0, q0, p1, q1 in parts:
                 if p1 - p0 > 0 and q1 - q0 > 0:
                     v.box(p0, q0, floor - 16, p1, q1, floor, slab, detail=True, lm=16)
     roof = levels[-1] + STOREY - 16
     v.box(x0, y0, roof, x1, y1, roof + 16, {"top": "tbmg/map/roof_top", "bottom": inner, "sides": ext}, lm=32)
-    v.box(x0 - 12, y0 - 40, levels[0] + 124, x1 + 12, y0, levels[0] + 136, "tbmg/map/curb", detail=True)        # an awning over the front
+    if awning:
+        v.box(x0 - 12, y0 - 40, levels[0] + 124, x1 + 12, y0, levels[0] + 136, "tbmg/map/curb", detail=True)        # an awning over the front
     return levels
 
 
 def stairs(v, x0, x1, y0, y1, floor, rise=STOREY):
     """solid steps up from floor at x0 to floor + rise at x1 (x1 may be west of x0)"""
+    mid, step = (y0 + y1) // 2, 56 if x1 > x0 else -56
+    last = v.node(x0 - step, mid, floor + 8)                      # a chain of nodes up the flight
+    for i in range(1, 4):
+        here = v.node(x0 + (x1 - x0) * i // 4, mid, floor + rise * i // 4 + 12)
+        v.link(last, here)
+        last = here
+    end = v.node(x1 + step, mid, floor + rise + 8)
+    v.link(last, end)
+    first = end - 4
     n = rise // 11 + 1
     for i in range(n):
         a = x0 + (x1 - x0) * i // n
         b = x0 + (x1 - x0) * (i + 1) // n
         v.box(min(a, b), y0, floor, max(a, b), y1, floor + rise * (i + 1) // n, {"top": WOODFLOOR, "sides": WOODWALL}, detail=True, lm=16)
+    return first, end
+
+
+def hang(v, name, x0, x1, y0, floor):
+    """curtains on every front window of a storey"""
+    for i, (a, b, lo, hi) in enumerate(window_holes(x0, x1, floor)):
+        town.curtains(v, "%s_%d" % (name, i), a, b, y0 + WALL, lo, hi)
 
 
 def sign_front(v, key, night, x, y, z):
-    sign(v, key, night, x, y, z, "s", width=384)
+    sign(v, key, night, x, y, z, "s", width=256)
+
+
+def cells(v, night, x0, x1, y0, y1, floor):
+    """solid holding cells: a heavy door that slides sideways, worked only by the button outside it,
+    with a little window; inside a bunk, a toilet and a mirror that shows nothing"""
+    top = floor + STOREY - 16
+    wide = (x1 - x0) // 3
+    solid = {"sides": "concrete/concretewall064a", "top": "concrete/concretewall064a", "bottom": "concrete/concretewall064a"}
+    for i in range(3):
+        a, b = x0 + i * wide, x0 + (i + 1) * wide
+        mid = a + 62
+        v.box(a, y0, floor, a + 12, y1, top, solid, detail=True, lm=16)                                  # the wall beside it
+        for p, q, lo, hi in ((a + 12, mid - 32, floor, top), (mid + 32, b, floor, top), (mid - 32, mid + 32, floor + 112, top)):
+            if q > p:
+                v.box(p, y0, lo, q, y0 + 12, hi, solid, detail=True, lm=16)
+        name = "tbmg_cell_%d" % i
+        with v.group("func_door", targetname=name, movedir="0 0 0", speed=70, wait=-1, lip=4, spawnflags=0, dmg=0, forceclosed=0):
+            y = y0 - 8
+            for p, q, lo, hi in ((mid - 36, mid + 36, floor, floor + 72), (mid - 36, mid + 36, floor + 92, floor + 116),
+                                 (mid - 36, mid - 16, floor + 72, floor + 92), (mid + 16, mid + 36, floor + 72, floor + 92)):
+                v.box(p, y, lo, q, y + 8, hi, METAL)
+            v.box(mid - 16, y + 3, floor + 72, mid + 16, y + 5, floor + 92, GLASS)
+        with v.group("func_button", outputs=[("OnPressed", "%s,Toggle,,0,-1" % name)], targetname=name + "_button", spawnflags=1025,
+                     wait=1, movedir="0 0 0", sounds=3):
+            v.box(mid - 56, y0 - 4, floor + 50, mid - 46, y0, floor + 64, "tbmg/map/lamp_red")
+        v.box(b - 72, y1 - 44, floor, b - 4, y1, floor + 20, "concrete/concretefloor027a", detail=True, lm=16)     # bunk
+        # the toilet, part of the map: its foot, bowl and tank against the back wall
+        tx = a + 40
+        v.box(tx - 6, y1 - 24, floor, tx + 6, y1 - 10, floor + 12, "tbmg/map/trim", detail=True, lm=8)
+        for r in ((tx - 10, y1 - 32, tx + 10, y1 - 28), (tx - 10, y1 - 14, tx + 10, y1 - 10), (tx - 10, y1 - 28, tx - 6, y1 - 14),
+                  (tx + 6, y1 - 28, tx + 10, y1 - 14)):
+            v.box(r[0], r[1], floor + 12, r[2], r[3], floor + 18, "tbmg/map/trim", detail=True, lm=8)
+        v.box(tx - 11, y1 - 10, floor + 12, tx + 11, y1, floor + 34, "tbmg/map/trim", detail=True, lm=8)
+        v.box(tx - 14, y1 - 2, floor + 46, tx + 14, y1, floor + 82, "tbmg/map/deadmirror", detail=True, lm=8)    # a mirror, dead
+        light(v, a + wide // 2, (y0 + y1) // 2, top - 24, night, 130)
+    v.box(x1 - 4, y0, floor, x1, y1, top, solid, detail=True, lm=16)
 
 
 # ------------------------------------------------------------------ police station: lobby, cells, offices upstairs
@@ -146,8 +312,8 @@ def mcpd(v, rng, cx, iy0, night):
     x0, x1, y0 = cx - 560, cx + 560, iy0 + 420
     y1 = y0 + 860
     hole = (x0 + 110, y1 - 200, x0 + 520, y1 - 40)
-    g, up = shell(v, x0, y0, x1, y1, 2, "police", night, stairs=hole)
-    sign_front(v, "mcpd", night, cx, y0 - 8, g + 180)
+    g, up = shell(v, x0, y0, x1, y1, 2, "police", night, stairs=hole, vent=("w", y0 + 300))
+    sign(v, "police", night, cx, y0 - 8, g + 180, "s", width=448)
     stairs(v, hole[0], hole[2], hole[1], hole[3], g)
     # front desk
     v.box(cx - 120, y0 + 250, g, cx + 120, y0 + 286, g + 40, WOODWALL, detail=True, lm=16)
@@ -156,15 +322,7 @@ def mcpd(v, rng, cx, iy0, night):
     v.ent("ent_mcpd_terminal", origin="%d %d %d" % (cx + 200, y0 + 300, g + 2), angles="0 270 0")
     for i in range(3):
         prop(v, "furniturechair001a", x0 + 90, y0 + 90 + i * 40, g, 0)
-    # cells along the back right: bars with a gap to walk through
-    cy0 = y1 - 280
-    for i in range(3):
-        a = cx - 20 + i * 180
-        wall(v, a, cy0, a + 4, y1 - WALL, g, g + STOREY - 16, "metal/metalbar001a")
-        for bx in range(a + 24, a + 110, 14):
-            v.box(bx, cy0, g, bx + 4, cy0 + 4, g + STOREY - 16, METAL, detail=True, lm=16)
-        v.box(a + 4, y1 - 80, g, a + 110, y1 - WALL, g + 20, "concrete/concretefloor027a", detail=True, lm=16)       # bunk
-    wall(v, cx - 20 + 540, cy0, cx - 16 + 540, y1 - WALL, g, g + STOREY - 16, "metal/metalbar001a")
+    cells(v, night, cx + 20, x1 - WALL, y1 - 250, y1 - WALL, g)
     v.ent("ent_mcpd_food", origin="%d %d %d" % (cx - 80, y1 - 120, g + 12), angles="0 0 0")
     # upstairs: the offices and an evidence store
     for i in range(3):
@@ -175,12 +333,12 @@ def mcpd(v, rng, cx, iy0, night):
     for i in range(4):
         prop(v, "wood_crate001a", x1 - 70, y0 + 500 + i * 46, up)
     prop(v, "furnituredrawer001a", x0 + 40, y0 + 400, up, 0)
-    for px, py, pz in ((cx - 250, y0 + 200, g), (cx + 250, y0 + 200, g), (cx + 200, y1 - 150, g), (x0 + 250, y1 - 120, g),
+    for px, py, pz in ((cx - 250, y0 + 200, g), (cx + 250, y0 + 200, g), (cx + 200, y1 - 360, g), (x0 + 250, y1 - 120, g),
                        (cx - 250, y0 + 250, up), (cx + 250, y0 + 500, up)):
         light(v, px, py, pz + STOREY - 40, night)
-    for px, py in ((cx, y0 + 120), (cx - 300, y0 + 400), (cx + 300, y0 + 400)):
+    for px, py in ((cx, y0 + 120), (cx - 300, y0 + 400), (cx + 300, y0 + 400), (cx + 180, y1 - 340)):
         node(v, px, py, g)
-        node(v, px, py, up)
+        node(v, px + 56, py + 56, up)
 
 
 # ------------------------------------------------------------------ hospital: reception, ward downstairs and up
@@ -190,6 +348,7 @@ def hospital(v, rng, cx, iy0, night):
     hole = (x0 + 110, y1 - 200, x0 + 520, y1 - 40)
     g, up = shell(v, x0, y0, x1, y1, 2, "white", night, doors=2, stairs=hole)
     sign_front(v, "hospital", night, cx, y0 - 8, g + 180)
+    hang(v, "tbmg_curtain_hospital", x0, x1, y0, up)
     stairs(v, hole[0], hole[2], hole[1], hole[3], g)
     v.box(x0 + 80, y0 + 220, g, x0 + 320, y0 + 256, g + 40, "tbmg/map/curb", detail=True, lm=16)
     prop(v, "breenchair", x0 + 200, y0 + 300, g, 270)
@@ -216,26 +375,29 @@ def hospital(v, rng, cx, iy0, night):
 def bank(v, rng, cx, iy0, night):
     x0, x1, y0 = cx - 480, cx + 480, iy0 + 420
     y1 = y0 + 800
-    g, = shell(v, x0, y0, x1, y1, 1, "stone", night, floor_mat=STONE, doors=2)
+    g, = shell(v, x0, y0, x1, y1, 1, "stone", night, floor_mat=STONE, doors=2, vent=("e", y0 + 520))
     sign_front(v, "bank", night, cx, y0 - 8, g + 180)
     cy = y0 + 430
     wall(v, x0 + WALL, cy, x1 - WALL, cy + 24, g, g + STOREY - 16, {"sides": WOODWALL, "top": WOODWALL, "bottom": WOODWALL},
          [(cx - 240, cx - 120, g + 44, g + 100), (cx - 60, cx + 60, g + 44, g + 100), (cx + 120, cx + 240, g + 44, g + 100),
-          (x1 - 140, x1 - 88, g, g + DOOR_H)])
+          (x1 - 138, x1 - 90, g, g + DOOR_H)])
     door(v, x1 - 114, cy + 12, g)
+    frame(v, x1 - 138, x1 - 90, cy + 12, g)
+    far = through(v, x1 - 114, cy + 12, g)[1]
     for i in range(3):
         v.ent("ent_tbmg_atm", origin="%d %d %d" % (x0 + 40, y0 + 90 + i * 100, g + 2), angles="0 0 0")
-    # the vault at the back left
-    vx = x0 + 330
-    wall(v, vx, cy + 24, vx + WALL, y1 - WALL, g, g + STOREY - 16, METAL, [door_hole(y1 - 120, g)])
-    door(v, vx + 8, y1 - 120, g, 90)
+    # the way down to the vault, and the cash machines
+    down = vault(v, night, x0, x1, y0, y1, g)
+    behind = v.node(cx + 100, cy + 110, g + 8)                   # join the counter door to the stairs down
+    v.link(far, behind)
+    v.link(behind, down)
+    for x in (x0 + 90, x1 - 90):
+        v.ent("ent_tbmg_atm", origin="%d %d %d" % (x, y0 - 22, CURB + 2), angles="0 270 0")
     for i in range(3):
-        v.ent("ent_tbmg_cash_drop", origin="%d %d %d" % (x0 + 90 + i * 70, y1 - 90, g + 10), angles="0 0 0")
-    for i in range(3):
-        prop(v, "furniture_desk01a", cx - 60 + i * 150, y1 - 90, g, 90)
+        prop(v, "furniture_desk01a", cx + 130 + i * 120, y1 - 90, g, 90)
     for i in range(4):
         prop(v, "furniturechair001a", x1 - 60, y0 + 80 + i * 50, g, 180)
-    for px, py in ((cx - 200, y0 + 200), (cx + 200, y0 + 200), (cx, y1 - 180), (x0 + 160, y1 - 160)):
+    for px, py in ((cx - 200, y0 + 200), (cx + 200, y0 + 200), (cx, y1 - 300), (x0 + 160, y1 - 240)):
         light(v, px, py, g + STOREY - 40, night)
     for px in (cx - 200, cx + 200):
         node(v, px, y0 + 200, g)
@@ -245,7 +407,7 @@ def bank(v, rng, cx, iy0, night):
 def market(v, rng, cx, iy0, night):
     x0, x1, y0 = cx - 460, cx + 460, iy0 + 420
     y1 = y0 + 700
-    g, = shell(v, x0, y0, x1, y1, 1, "tan", night, doors=2)
+    g, = shell(v, x0, y0, x1, y1, 1, "tan", night, doors=2, vent=("e", y0 + 260))
     sign_front(v, "market", night, cx, y0 - 8, g + 180)
     for row in range(3):
         for i in range(5):
@@ -290,9 +452,10 @@ def hotel(v, rng, cx, iy0, night):
     y1 = y0 + 960
     back = y1 - 300                                  # the wall behind the reception desk
     hole = (x0 + 300, y1 - 200, x0 + 760, y1 - 40)
-    g, up = shell(v, x0, y0, x1, y1, 2, "office", night, inner=WOODWALL, floor_mat=WOODFLOOR, doors=2, stairs=hole)
+    g, up = shell(v, x0, y0, x1, y1, 2, "office", night, inner=WOODWALL, floor_mat=WOODFLOOR, doors=2, stairs=hole, vent=("w", y0 + 330))
     top = g + STOREY - 16
     sign_front(v, "hotel", night, cx, y0 - 8, g + 180)
+    hang(v, "tbmg_curtain_hotel", x0, x1, y0, up)
     # ---- the lobby
     v.box(cx - 150, back - 120, g, cx + 150, back - 84, g + 42, WOODWALL, detail=True, lm=16)
     prop(v, "breenchair", cx, back - 46, g, 270)
@@ -309,6 +472,8 @@ def hotel(v, rng, cx, iy0, night):
     # ---- behind the lobby: a wooden wall with a door, and the stairs
     wall(v, x0 + WALL, back, x1 - WALL, back + WALL, g, top, {"sides": WOODWALL, "top": WOODWALL, "bottom": WOODWALL}, [door_hole(cx + 250, g)])
     door(v, cx + 250, back + 8, g)
+    frame(v, cx + 226, cx + 274, back + 8, g)
+    through(v, cx + 250, back + 8, g)
     stairs(v, hole[2], hole[0], hole[1], hole[3], g)          # climb westwards from just inside the door
     light(v, cx + 100, back + 100, top - 24, night)
     light(v, x0 + 150, y1 - 110, top - 24, night)
@@ -325,10 +490,14 @@ def hotel(v, rng, cx, iy0, night):
         wall(v, rooms[0][0], hy - 8, inner_x1, hy + 8, up, utop, mats, [door_hole((a + b) // 2, up) for a, b in rooms])
         for a, b in rooms:
             door(v, (a + b) // 2, hy, up)
+            frame(v, (a + b) // 2 - 24, (a + b) // 2 + 24, hy, up)
+            through(v, (a + b) // 2, hy, up)
         ya, yb = (y0 + WALL, hall0 - 8) if south else (hall1 + 8, y1 - 232)
         for a, _ in rooms:
             wall(v, a - 8, ya, a + 8, yb, up, utop, mats)
     wall(v, rooms[0][0] - 8, y1 - 248, inner_x1, y1 - 232, up, utop, mats)       # closes the north rooms off from the stairs
+    node(v, x0 + 100, y1 - 120, up)
+    node(v, x0 + 100, (hall0 + hall1) // 2 + 180, up)
     for i, (a, b) in enumerate(rooms):
         for south in (True, False):
             mid = (a + b) // 2
@@ -366,4 +535,4 @@ def trash(v, rng, a, b, ya, yb, floor):
               texture="decals/decalstain0%02da" % rng.randint(1, 3))
 
 
-BUILDERS = {"mcpd": mcpd, "hospital": hospital, "bank": bank, "market": market, "hotdog": hotdog, "hotel": hotel}
+BUILDERS = {"hospital": hospital, "bank": bank, "market": market, "hotdog": hotdog, "hotel": hotel}

@@ -1,6 +1,0 @@
-"LightmappedGeneric"
-{
-	"$basetexture" "tbmg/map/sign_mcpd_lit"
-	"$surfaceprop" "concrete"
-	"$selfillum" "1"
-}

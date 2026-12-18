@@ -1,0 +1,6 @@
+"LightmappedGeneric"
+{
+	"$basetexture" "tbmg/map/sign_keepout_lit"
+	"$surfaceprop" "metal"
+	"$selfillum" "1"
+}

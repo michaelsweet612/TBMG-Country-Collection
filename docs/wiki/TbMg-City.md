@@ -4,8 +4,8 @@ Our own maps. Pick **TbMg Country Maps** when starting a new game.
 
 | Map | |
 |---|---|
-| `tbmg_city` | Day |
-| `tbmg_city_night` | Night |
+| `tbmg_main_city_optimized` | TbMg Main City, the optimized day map with the new places |
+| `tbmg_main_city_oppenheimer` | The old night map from before the update |
 
 ## What's outside
 

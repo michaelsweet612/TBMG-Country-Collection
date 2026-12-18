@@ -1,5 +1,5 @@
 "LightmappedGeneric"
 {
 	"$basetexture" "tbmg/map/sign_hotdog"
-	"$surfaceprop" "concrete"
+	"$surfaceprop" "metal"
 }

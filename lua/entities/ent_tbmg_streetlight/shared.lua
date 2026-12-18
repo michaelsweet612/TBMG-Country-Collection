@@ -1,6 +1,6 @@
 AddCSLuaFile()
 
--- The TbMg street light (tools/map/lamp.py). It switches itself on when it is dark.
+-- A street light: the Half-Life 2 lamp post, which switches itself on when it is dark.
 ENT.Type      = "anim"
 ENT.Base      = "base_anim"
 ENT.PrintName = "Street Light"

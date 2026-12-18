@@ -1,6 +1,0 @@
-"VertexLitGeneric"
-{
-	"$basetexture" "models/tbmg/props/white"
-	"$color2" "{170 176 184}"
-	"$halflambert" "1"
-}
