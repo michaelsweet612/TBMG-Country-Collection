@@ -621,6 +621,9 @@ else
                 ent.PrintName = info.name
                 ent.NPCName = info.key
             end
+            if TBMG_EnforceOfficerUniform then
+                TBMG_EnforceOfficerUniform(ent)
+            end
         elseif (rec.civType or 0) > 0 then
             local info = CIV_DISPLAY[ID_TO_CIV[rec.civType] or ""]
             if info then

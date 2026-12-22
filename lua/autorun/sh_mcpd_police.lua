@@ -155,8 +155,8 @@ local CONFIG = {
             health    = 51 ,
             stripes   = 3,
             patrolWep = "weapon_stunstick",
-            combatWep = "weapon_smg1",
-            weapons   = { "weapon_stunstick", "weapon_smg1", "weapon_mcpd_glock", "weapon_mcpd_taser", "weapon_mcpd_beanbag" },
+            combatWep = "weapon_mcpd_glock",
+            weapons   = { "weapon_mcpd_glock", "weapon_stunstick", "weapon_mcpd_taser", "weapon_mcpd_beanbag", "weapon_smg1" },
             icon      = "entities/tbmg_mcpd_sergeant.png",
         },
         [4] = {

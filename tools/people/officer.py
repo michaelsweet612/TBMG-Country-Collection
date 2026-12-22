@@ -2,12 +2,12 @@
 
 Generates clean sub-material variants under materials/models/tbmg/people/:
   - mcpd_police    : vestless dark blue uniform (MCPD_NoGear / Civil War / fallback)
-  - mcpd_officer_1 : Rank 1 Officer / Area Guard — black MCPD vest, badge, sleeve patch, 1 gold chevron
-  - mcpd_officer_2 : Rank 2 Corporal            — same + 2 gold chevrons
-  - mcpd_officer_3 : Rank 3 Sergeant            — same + 3 gold chevrons
-  - mcpd_parking   : Rank 8 Parking Officer     — blue & hi-vis yellow MCPD/PARKING vest, badge, sleeve patch
+  - mcpd_officer_1 : Rank 1 Officer / Area Guard — classic black MCPD vest, badge, 1 gold rank chevron
+  - mcpd_officer_2 : Rank 2 Corporal            — same + 2 gold rank chevrons
+  - mcpd_officer_3 : Rank 3 Sergeant            — same + 3 gold rank chevrons
+  - mcpd_parking   : Rank 8 Parking Officer     — blue & hi-vis yellow MCPD/PARKING vest, badge
 
-No chest name tag is baked or rendered on any variant.
+No chest name tag or sleeve logo patch is baked on any variant.
 
 When HL2 VPKs are available, the base navy uniform is rasterized straight from models/police;
 otherwise the existing materials/models/tbmg/people/mcpd_police.vtf is decoded as the base sheet
@@ -32,7 +32,6 @@ from build import write_vtf
 
 OUT = swat.OUT
 BADGE_PATH = os.path.join(REPO, "materials", "tbmg", "mcpd_badge.png")
-PATCH_PATH = os.path.join(REPO, "materials", "tbmg", "mcpd_patch.png")
 
 NAVY = np.array((19, 27, 56), float)
 swat.FABRIC = NAVY
@@ -56,27 +55,27 @@ GOLD_OUTLINE = (14, 16, 24)
 
 VARIANTS = {
     "mcpd_officer_1": {
-        "body": (22, 23, 28),
-        "trim": (46, 49, 58),
-        "strap": (34, 36, 44),
+        "body": (20, 21, 25),
+        "trim": (40, 42, 50),
+        "strap": (32, 34, 41),
         "stripe": None,
         "front": "MCPD",
         "back": "MCPD",
         "chevrons": 1,
     },
     "mcpd_officer_2": {
-        "body": (22, 23, 28),
-        "trim": (46, 49, 58),
-        "strap": (34, 36, 44),
+        "body": (20, 21, 25),
+        "trim": (40, 42, 50),
+        "strap": (32, 34, 41),
         "stripe": None,
         "front": "MCPD",
         "back": "MCPD",
         "chevrons": 2,
     },
     "mcpd_officer_3": {
-        "body": (22, 23, 28),
-        "trim": (46, 49, 58),
-        "strap": (34, 36, 44),
+        "body": (20, 21, 25),
+        "trim": (40, 42, 50),
+        "strap": (32, 34, 41),
         "stripe": None,
         "front": "MCPD",
         "back": "MCPD",
@@ -174,10 +173,10 @@ def draw_chevrons(canvas, cx, top_y, count):
     if count <= 0:
         return
     draw = ImageDraw.Draw(canvas)
-    half_w = 48
-    rise = 20
-    thick = 11
-    step = 22
+    half_w = 50
+    rise = 21
+    thick = 12
+    step = 23
     pad = 3
     for i in range(count):
         apex = top_y + i * step
@@ -226,8 +225,8 @@ def composite_layer(base_arr, overlay_rgba, shade_map, protected, shade_strength
     return base_arr * (1.0 - alpha[:, :, None]) + lit * alpha[:, :, None]
 
 
-def build_variant(base_img, spec, badge_img, patch_img):
-    """Composite vest, badge, front/back MCPD lettering, sleeve patches, and chevrons onto the base sheet."""
+def build_variant(base_img, spec, badge_img):
+    """Composite classic wraparound MCPD vest, badge, front/back lettering, and rank-only sleeve chevrons."""
     W, H = base_img.size
     assert (W, H) == (2048, 1024), f"Expected 2048x1024 metrocop sheet, got {W}x{H}"
 
@@ -251,52 +250,45 @@ def build_variant(base_img, spec, badge_img, patch_img):
     armband_clean = armband_clean.filter(ImageFilter.GaussianBlur(4))
     work = composite_layer(base_arr, armband_clean, shade_map, protected, shade_strength=0.65)
 
-    # 2. Vest cloth layer (torso front + sides + wrapped back panel)
+    # 2. Classic wraparound vest cloth layer (matches original cl_tbmg_vest.lua BANDS + Strap layout,
+    #    positioned slightly lower on the torso: y = 674..992, continuous around front, sides, and back).
     vest = Image.new("RGBA", (W, H), (0, 0, 0, 0))
     vd = ImageDraw.Draw(vest)
 
-    # Front chest panel centered at x = 1536 (y: 622..958)
-    # Shoulder straps extending up over collar shoulders (y: 556..642)
-    vd.rectangle([1342, 562, 1424, 650], fill=strap)
-    vd.rectangle([1648, 562, 1730, 650], fill=strap)
-    vd.rectangle([1342, 562, 1350, 650], fill=trim)
-    vd.rectangle([1416, 562, 1424, 650], fill=trim)
-    vd.rectangle([1648, 562, 1656, 650], fill=trim)
-    vd.rectangle([1722, 562, 1730, 650], fill=trim)
+    vest_top = 674
+    vest_bot = 992
+    collar_h = 18
+    hem_h = 16
 
-    # Front torso vest shell (shaped with neck scoop and armhole curves)
-    front_poly = [
-        (1342, 624), (1430, 624), (1476, 666), (1596, 666), (1642, 624), (1730, 624),
-        (1748, 668), (1764, 756), (1772, 948), (1732, 962),
-        (1340, 962), (1300, 948), (1308, 756), (1324, 668),
+    # Shoulder straps rising cleanly from the top of the front vest over the shoulders
+    vd.rectangle([1356, 594, 1432, vest_top + 10], fill=strap)
+    vd.rectangle([1640, 594, 1716, vest_top + 10], fill=strap)
+    vd.rectangle([1356, 594, 1363, vest_top + 10], fill=trim)
+    vd.rectangle([1425, 594, 1432, vest_top + 10], fill=trim)
+    vd.rectangle([1640, 594, 1647, vest_top + 10], fill=trim)
+    vd.rectangle([1709, 594, 1716, vest_top + 10], fill=trim)
+
+    # Continuous wraparound vest shell across front + sides (x = 1212..1860, y = 674..992)
+    # Armholes taper gently down on the outer sides so the sleeves stay clean navy blue.
+    front_wrap = [
+        (1212, 728), (1296, 728), (1338, vest_top),
+        (1442, vest_top), (1482, vest_top + 18), (1590, vest_top + 18), (1630, vest_top),
+        (1734, vest_top), (1776, 728), (1860, 728),
+        (1860, vest_bot), (1212, vest_bot),
     ]
-    vd.polygon(front_poly, fill=body)
+    vd.polygon(front_wrap, fill=body)
 
-    # Side cummerbund panels connecting front and back below the armholes
-    vd.rectangle([1212, 760, 1308, 944], fill=body)
-    vd.rectangle([1764, 760, 1860, 944], fill=body)
-    # Side trim borders
-    vd.rectangle([1212, 760, 1308, 770], fill=trim)
-    vd.rectangle([1212, 932, 1308, 944], fill=trim)
-    vd.rectangle([1764, 760, 1860, 770], fill=trim)
-    vd.rectangle([1764, 932, 1860, 944], fill=trim)
+    # Collar trim band along the top of the vest (matching BANDS top trim 7.8..9.0)
+    vd.line([(1212, 734), (1296, 734), (1338, vest_top + 8),
+             (1442, vest_top + 8), (1482, vest_top + 26), (1590, vest_top + 26), (1630, vest_top + 8),
+             (1734, vest_top + 8), (1776, 734), (1860, 734)], fill=trim, width=collar_h)
+    # Bottom hem trim band all the way around (matching BANDS bottom trim -8.0..-7.2)
+    vd.rectangle([1212, vest_bot - hem_h, 1860, vest_bot], fill=trim)
 
-    # Front hem & collar trim piping
-    vd.line([(1340, 956), (1732, 956)], fill=trim, width=10)
-    vd.line([(1428, 628), (1476, 670), (1596, 670), (1644, 628)], fill=trim, width=8)
-    # Subtle armored plate carrier panel seams on front chest
-    if stripe is None:
-        vd.rectangle([1366, 864, 1706, 876], fill=strap)
-        vd.rectangle([1366, 898, 1706, 910], fill=strap)
-        vd.line([(1382, 680), (1382, 948)], fill=trim, width=3)
-        vd.line([(1690, 680), (1690, 948)], fill=trim, width=3)
-    else:
-        # Hi-vis horizontal reflective bands on front & sides (Parking Officer vest)
-        vd.rectangle([1212, 846, 1860, 874], fill=stripe)
-        vd.rectangle([1212, 898, 1860, 926], fill=stripe)
-        # Vertical hi-vis shoulder strip accents
-        vd.rectangle([1366, 626, 1396, 846], fill=stripe)
-        vd.rectangle([1676, 626, 1706, 846], fill=stripe)
+    if stripe is not None:
+        # Hi-vis horizontal reflective bands matching BANDS (-6.0..-4.4 and -2.4..-0.8) for Parking Officer
+        vd.rectangle([1212, 864, 1860, 892], fill=stripe)
+        vd.rectangle([1212, 922, 1860, 950], fill=stripe)
 
     # Back vest panel rendered in seamless 384px wrap space (bx=192 is back spine seam x=2048|1024)
     back_w = 384
@@ -304,70 +296,66 @@ def build_variant(base_img, spec, badge_img, patch_img):
     bd = ImageDraw.Draw(back_panel)
     # Clean faint HL2 "C17" stencil near top back seam (y_local: 6..74)
     bd.rectangle([136, 4, 248, 80], fill=(20, 29, 60, 235))
-    # Back vest shape (y_local = y - 512)
+
+    b_top = vest_top - 512       # 162
+    b_side = 728 - 512           # 216
+    b_bot = vest_bot - 512       # 480
+
+    # Upper back shoulder straps connecting seamlessly to front straps
+    bd.rectangle([48, 92, 118, b_top + 10], fill=strap)
+    bd.rectangle([266, 92, 336, b_top + 10], fill=strap)
+    bd.rectangle([48, 92, 55, b_top + 10], fill=trim)
+    bd.rectangle([111, 92, 118, b_top + 10], fill=trim)
+    bd.rectangle([266, 92, 273, b_top + 10], fill=trim)
+    bd.rectangle([329, 92, 336, b_top + 10], fill=trim)
+
     back_poly = [
-        (30, 100), (354, 100),
-        (376, 190), (384, 248), (384, 432),
-        (0, 432), (0, 248), (8, 190),
+        (0, b_side), (26, b_top), (358, b_top), (384, b_side),
+        (384, b_bot), (0, b_bot),
     ]
     bd.polygon(back_poly, fill=body)
-    # Upper back shoulder straps & trim
-    bd.rectangle([42, 66, 114, 110], fill=strap)
-    bd.rectangle([270, 66, 342, 110], fill=strap)
-    bd.line([(30, 104), (354, 104)], fill=trim, width=9)
-    bd.line([(0, 426), (384, 426)], fill=trim, width=10)
-    if stripe is None:
-        bd.rectangle([46, 338, 338, 350], fill=strap)
-        bd.rectangle([46, 372, 338, 384], fill=strap)
-        bd.line([(62, 112), (62, 418)], fill=trim, width=3)
-        bd.line([(322, 112), (322, 418)], fill=trim, width=3)
-    else:
-        bd.rectangle([0, 334, 384, 362], fill=stripe)
-        bd.rectangle([0, 386, 384, 414], fill=stripe)
-        bd.rectangle([42, 106, 68, 334], fill=stripe)
-        bd.rectangle([316, 106, 342, 334], fill=stripe)
+    # Back collar trim and bottom hem trim matching front heights exactly
+    bd.line([(0, b_side + 6), (26, b_top + 8), (358, b_top + 8), (384, b_side + 6)], fill=trim, width=collar_h)
+    bd.rectangle([0, b_bot - hem_h, back_w, b_bot], fill=trim)
+    if stripe is not None:
+        bd.rectangle([0, 864 - 512, back_w, 892 - 512], fill=stripe)
+        bd.rectangle([0, 922 - 512, back_w, 950 - 512], fill=stripe)
 
     # Paste wrapped back vest onto torso island: left half -> x=1856..2048, right half -> x=1024..1216
     vest.alpha_composite(back_panel.crop((0, 0, 192, 512)), (1856, 512))
     vest.alpha_composite(back_panel.crop((192, 0, 384, 512)), (1024, 512))
 
-    work = composite_layer(work, vest, shade_map, protected, shade_strength=0.52)
+    work = composite_layer(work, vest, shade_map, protected, shade_strength=0.48)
 
-    # 3. Crisp insignia & lettering layer (badge, MCPD front/back text, sleeve patches, rank chevrons)
-    #    No chest name tag on any variant.
+    # 3. Crisp insignia & lettering layer (badge, MCPD front/back text, rank-only sleeve chevrons)
+    #    No chest name tag and no sleeve logo patch on any variant.
     insignia = Image.new("RGBA", (W, H), (0, 0, 0, 0))
     idraw = ImageDraw.Draw(insignia)
 
-    # Front chest "MCPD" lettering centered at x=1536, y=804 (below sternum pocket top, well above waist)
+    # Front chest "MCPD" lettering centered on the lowered vest (x=1536, y=826)
     front_font = load_font(62 if len(spec["front"]) <= 4 else 44)
-    draw_centered_text(idraw, 1536, 804, spec["front"], front_font, WHITE_INK + (255,), stroke_width=4)
+    draw_centered_text(idraw, 1536, 826, spec["front"], front_font, WHITE_INK + (255,), stroke_width=4)
 
     # Gold MCPD badge on wearer's LEFT chest (viewer's right when facing officer: x > 1536)
     if badge_img is not None:
-        bw, bh = 68, 78
+        bw, bh = 66, 76
         b_small = badge_img.resize((bw, bh), Image.LANCZOS)
-        insignia.alpha_composite(b_small, (1624 - bw // 2, 718 - bh // 2))
+        insignia.alpha_composite(b_small, (1630 - bw // 2, 742 - bh // 2))
 
     # Back lettering rendered in seamless 384px wrap space so it crosses the spine seam cleanly
     back_text_layer = Image.new("RGBA", (back_w, 512), (0, 0, 0, 0))
     btd = ImageDraw.Draw(back_text_layer)
-    back_font = load_font(64 if len(spec["back"]) <= 4 else 40)
-    draw_centered_text(btd, back_w // 2, 224, spec["back"], back_font, WHITE_INK + (255,), stroke_width=4)
+    back_font = load_font(66 if len(spec["back"]) <= 4 else 40)
+    draw_centered_text(btd, back_w // 2, 294, spec["back"], back_font, WHITE_INK + (255,), stroke_width=4)
     insignia.alpha_composite(back_text_layer.crop((0, 0, 192, 512)), (1856, 512))
     insignia.alpha_composite(back_text_layer.crop((192, 0, 384, 512)), (1024, 512))
 
     # Sleeves (shared UV island 512..1024, 512..1024; outer arm centerline at x = 768)
-    # MCPD shoulder patch on upper outer arm
-    if patch_img is not None:
-        pw, ph = 104, 104
-        p_small = patch_img.resize((pw, ph), Image.LANCZOS)
-        insignia.alpha_composite(p_small, (768 - pw // 2, 606 - ph // 2))
-
-    # Gold rank chevrons (1, 2, or 3) directly below the shoulder patch — horizontally symmetric on both arms
+    # Rank chevrons ONLY (no logo patch) positioned cleanly on upper outer sleeve
     if spec["chevrons"] > 0:
-        draw_chevrons(insignia, 768, 672, spec["chevrons"])
+        draw_chevrons(insignia, 768, 622, spec["chevrons"])
 
-    # Blend insignia with lighter cloth shading so badge/patch/lettering stay sharp and vibrant
+    # Blend insignia with lighter cloth shading so badge/chevrons/lettering stay sharp and vibrant
     work = composite_layer(work, insignia, shade_map, protected, shade_strength=0.18)
 
     return Image.fromarray(np.clip(work, 0, 255).astype(np.uint8), "RGB")
@@ -410,10 +398,9 @@ def main():
         base_img.save(os.path.join(preview_dir, "mcpd_police.png"))
 
     badge_img = Image.open(BADGE_PATH).convert("RGBA") if os.path.exists(BADGE_PATH) else None
-    patch_img = Image.open(PATCH_PATH).convert("RGBA") if os.path.exists(PATCH_PATH) else None
 
     for name, spec in VARIANTS.items():
-        img = build_variant(base_img, spec, badge_img, patch_img)
+        img = build_variant(base_img, spec, badge_img)
         write_vtf(os.path.join(OUT, f"{name}.vtf"), img)
         write_vmt(name)
         if preview_dir:
