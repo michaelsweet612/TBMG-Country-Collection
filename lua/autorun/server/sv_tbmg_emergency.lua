@@ -261,6 +261,9 @@ local function SpawnRevivedSurvivor(rec, spawnPos)
     npc.PrintName        = rec.victimName or "Revived Civilian"
     npc.IsRevivedPatient = true
     npc:SetNWString("PrintName", npc.PrintName)
+    if isCop and TBMG_OFFICER_Dress then
+        TBMG_OFFICER_Dress(npc, 1)
+    end
     MakeEmergencyFriendly(npc)
     return npc
 end

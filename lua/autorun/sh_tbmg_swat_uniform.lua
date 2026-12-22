@@ -16,10 +16,13 @@ local RANKS      = {
 }
 
 local function Dress(ent, sheet)
-    if not IsValid(ent) then return end
+    if not IsValid(ent) or not sheet or sheet == "" then return end
     for i, m in ipairs(ent:GetMaterials()) do
         if string.find(string.lower(m), "metrocop_sheet", 1, true) then
-            ent:SetSubMaterial(i - 1, sheet)
+            local slot = i - 1
+            if ent:GetSubMaterial(slot) ~= sheet then
+                ent:SetSubMaterial(slot, sheet)
+            end
         end
     end
 end
@@ -43,29 +46,63 @@ local function ResolveOfficerSheet(ent, variant)
     return RANKS[1]
 end
 
-function TBMG_SWAT_Dress(ent) Dress(ent, SHEET) end
+local function ResolveUnitSheet(ent)
+    if not IsValid(ent) then return nil end
+    local S = TBMG_SYNC
+    local isSWAT = (S and S.HasFlag(ent, S.F_MCPD_SWAT)) or ent.IsMCPDSWAT == true
+    if isSWAT then return SHEET end
+    local isUnit = (S and S.HasFlag(ent, S.F_MCPD_UNIT)) or ent.IsMCPDUnit == true
+    if not isUnit then return nil end
+    local skip = (S and (S.HasFlag(ent, S.F_MCPD_JUGG) or S.HasFlag(ent, S.F_MCPD_UNDERCOVER) or S.HasFlag(ent, S.F_RIOT)))
+        or ent.IsMCPDJuggernaut == true or ent.IsMCPDUndercover == true or ent.TBMG_Riot == true
+    if skip then return nil end
+    return ResolveOfficerSheet(ent)
+end
+
+function TBMG_SWAT_Dress(ent)
+    Dress(ent, SHEET)
+    if SERVER and IsValid(ent) then
+        timer.Simple(0.05, function()
+            if IsValid(ent) then Dress(ent, SHEET) end
+        end)
+    end
+end
 
 --- Patrol officers, area guards, parking officers, and vestless (MCPD_NoGear) officers.
 --- Applies the matching baked texture via SetSubMaterial so Source replicates it natively in SP & MP.
 function TBMG_OFFICER_Dress(ent, variant)
-    Dress(ent, ResolveOfficerSheet(ent, variant))
+    local sheet = ResolveOfficerSheet(ent, variant)
+    Dress(ent, sheet)
+    if SERVER and IsValid(ent) then
+        timer.Simple(0.05, function()
+            if IsValid(ent) then Dress(ent, sheet) end
+        end)
+    end
+end
+
+--- Client-side safety net: enforces the synced baked uniform on living MCPD units if a sub-material
+--- override was delayed, dropped, or reset while spawning many officers at once.
+function TBMG_EnforceOfficerUniform(ent)
+    local sheet = ResolveUnitSheet(ent)
+    if sheet then Dress(ent, sheet) end
+end
+
+if CLIENT then
+    timer.Create("TBMG_EnforceOfficerUniforms", 1.5, 0, function()
+        if not TBMG_SYNC then return end
+        for _, ent in ipairs(ents.FindByClass("npc_metropolice")) do
+            if IsValid(ent) and not ent:IsDormant() then
+                TBMG_EnforceOfficerUniform(ent)
+            end
+        end
+    end)
 end
 
 -- Bodies keep the exact uniform + baked vest/rank texture on death
 local function DressBody(owner, ragdoll)
     if not (IsValid(owner) and IsValid(ragdoll)) then return end
-    local S = TBMG_SYNC
-    local isSWAT = (S and S.HasFlag(owner, S.F_MCPD_SWAT)) or owner.IsMCPDSWAT == true
-    if isSWAT then
-        TBMG_SWAT_Dress(ragdoll)
-        return
-    end
-    local isUnit = (S and S.HasFlag(owner, S.F_MCPD_UNIT)) or owner.IsMCPDUnit == true
-    local skip = (S and (S.HasFlag(owner, S.F_MCPD_JUGG) or S.HasFlag(owner, S.F_MCPD_UNDERCOVER) or S.HasFlag(owner, S.F_RIOT)))
-        or owner.IsMCPDJuggernaut == true or owner.IsMCPDUndercover == true or owner.TBMG_Riot == true
-    if isUnit and not skip then
-        Dress(ragdoll, ResolveOfficerSheet(owner))
-    end
+    local sheet = ResolveUnitSheet(owner)
+    if sheet then Dress(ragdoll, sheet) end
 end
 hook.Add("CreateEntityRagdoll", "TBMG_SWAT_Uniform", DressBody)
 hook.Add("CreateClientsideRagdoll", "TBMG_SWAT_Uniform", DressBody)

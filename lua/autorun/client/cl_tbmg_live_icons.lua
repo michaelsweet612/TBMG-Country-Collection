@@ -517,12 +517,7 @@ local function DrawHumanoidCosmetics(npcMdl, origin, cosmeticType, extra)
         end
 
     elseif cosmeticType == "mcpd_rank" then
-        local holdSMG = (extra and extra.holdSMG) or false
-        -- Holstered back SMG (if not holding SMG) + waist Manhack (vest, badge, patches & chevrons are baked on the texture)
-        if not holdSMG then
-            local sp, sa = GetBoneTransform(npcMdl, "ValveBiped.Bip01_Spine2")
-            if sp then DrawBoneProp("models/weapons/w_smg1.mdl", sp, sa, Vector(2.4, -6.8, 0), Angle(-42, 0, 0), Vector(0.92, 0.92, 0.92), 1, 1, 1) end
-        end
+        -- Waist Manhack (vest, badge & rank chevrons are baked on the texture)
         local wp, wa = GetBoneTransform(npcMdl, "ValveBiped.Bip01_Spine")
         if wp then DrawBoneProp("models/manhack.mdl", wp, wa, Vector(-1.8, 0.4, -7.8), Angle(0, 90, 0), Vector(0.34, 0.34, 0.34), 1, 1, 1) end
 
@@ -548,8 +543,6 @@ local function DrawHumanoidCosmetics(npcMdl, origin, cosmeticType, extra)
         if TBMG_VEST then TBMG_VEST.Wear(npcMdl, "swat", GetBoneTransform, true) end
 
     elseif cosmeticType == "mcpd_area_guard" then
-        local sp, sa = GetBoneTransform(npcMdl, "ValveBiped.Bip01_Spine2")
-        if sp then DrawBoneProp("models/weapons/w_smg1.mdl", sp, sa, Vector(2.4, -6.8, 0), Angle(-42, 0, 0), Vector(0.92, 0.92, 0.92), 1, 1, 1) end
         local wp, wa = GetBoneTransform(npcMdl, "ValveBiped.Bip01_Spine")
         if wp then DrawBoneProp("models/manhack.mdl", wp, wa, Vector(-1.8, 0.4, -7.8), Angle(0, 90, 0), Vector(0.34, 0.34, 0.34), 1, 1, 1) end
         for _, armBoneName in ipairs({ "ValveBiped.Bip01_L_UpperArm", "ValveBiped.Bip01_R_UpperArm" }) do
@@ -1068,10 +1061,10 @@ local STUDIO_SPECS = {
     mcpd_sergeant = {
         kind = "humanoid",
         model = "models/police.mdl",
-        seqs = { "smg1angryidle1", "idle_smg1_relaxed", "batonidle1", "idle1" },
-        weapon = { model = "models/weapons/w_smg1.mdl", pos = Vector(1, 0, 0), ang = Angle(0, 0, 0) },
+        seqs = { "pistolangryidle2", "idle_pistol_relaxed", "batonidle1", "idle1" },
+        weapon = { model = "models/weapons/w_pistol.mdl", pos = Vector(1, 0, 0), ang = Angle(0, 0, 0) },
         cosmetic = "mcpd_rank",
-        extra = { rank = 3, holdSMG = true },
+        extra = { rank = 3 },
         camOffset = NPC_CAM_STD,
         lookOffset = NPC_LOOK_STD,
         fov = 38,

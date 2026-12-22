@@ -702,7 +702,6 @@ end)
 
 local WhiteMat       = Material("models/debug/debugwhite")
 local StripeCube     = nil
-local HolsterSMG     = nil
 local HolsterPistol  = nil
 local HolsterManhack = nil
 
@@ -713,10 +712,6 @@ local function EnsureGearModels()
             StripeCube:SetNoDraw(true)
             StripeCube:SetMaterial("models/debug/debugwhite")
         end
-    end
-    if not IsValid(HolsterSMG) then
-        HolsterSMG = ClientsideModel("models/weapons/w_smg1.mdl", RENDERGROUP_OPAQUE)
-        if IsValid(HolsterSMG) then HolsterSMG:SetNoDraw(true) end
     end
     if not IsValid(HolsterPistol) then
         HolsterPistol = ClientsideModel("models/weapons/w_pistol.mdl", RENDERGROUP_OPAQUE)
@@ -861,17 +856,6 @@ hook.Add("PostDrawOpaqueRenderables", "MCPD_DrawRankStripesAndHolsters", functio
                         end
                     end
                 elseif bit.band(f, S.F_MCPD_JUGG) == 0 and bit.band(f, S.F_MCPD_PARKING) == 0 then
-                    local holdingSMG = (activeCls == "weapon_smg1" or activeCls == "weapon_mcpd_rifle")
-                    if not holdingSMG then
-                        local spine2 = TBMG_CachedBone(ent, "ValveBiped.Bip01_Spine2")
-                        if spine2 then
-                            local sm = ent:GetBoneMatrix(spine2)
-                            if sm and sm:GetTranslation():LengthSqr() > 1 then
-                                DrawModelOnBone(HolsterSMG, sm:GetTranslation(), sm:GetAngles(), Vector(2.4, -6.8, 0.0), Angle(-42, 0, 0), Vector(0.92, 0.92, 0.92), 1, 1, 1)
-                            end
-                        end
-                    end
-
                     if bit.band(f, S.F_MCPD_MANHACK) ~= 0 then
                         local waistBone = TBMG_CachedBone(ent, "ValveBiped.Bip01_Spine")
                         if waistBone then

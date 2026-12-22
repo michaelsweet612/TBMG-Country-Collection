@@ -1033,6 +1033,7 @@ local function SendPlayerToPrison(ply, offense)
         guard:SetKeyValue("SquadName", "mcpd_prison_guard")
         guard:Spawn()
         guard:Activate()
+        if TBMG_OFFICER_Dress then TBMG_OFFICER_Dress(guard, 1) end
         guard:Give("weapon_stunstick")
         guard:AddEntityRelationship(ply, D_LI, 99)
         guard:SetNPCState(NPC_STATE_IDLE)
@@ -5119,6 +5120,19 @@ hook.Add("PlayerSpawnedNPC", "MCPD_PlayerSpawnedNPC", function(_, ent)
     end
 end)
 
+hook.Add("OnEntityCreated", "MCPD_FallbackInitUnit", function(ent)
+    if not IsValid(ent) then return end
+    timer.Simple(0, function()
+        if not IsValid(ent) or ActiveMCPD[ent] then return end
+        local rankInfo = ent.NPCName and MCPD_POLICE.RankByKey[ent.NPCName] or nil
+        if rankInfo then
+            InitMCPDUnit(ent, rankInfo.rank, false)
+        elseif ent.IsMCPDUnit then
+            InitMCPDUnit(ent, ent.MCPDRank or 1, false)
+        end
+    end)
+end)
+
 hook.Add("PlayerInitialSpawn", "MCPD_PlayerJoinInit", function(ply)
     timer.Simple(1.0, function()
         if not IsValid(ply) then return end
@@ -6699,20 +6713,53 @@ local function UpdateMCPDOfficerCombatAI(now)
     end
 end
 
+local GROUND_PICKUP_WEPS = {
+    weapon_smg1       = true,
+    weapon_shotgun    = true,
+    weapon_ar2        = true,
+    weapon_357        = true,
+    weapon_pistol     = true,
+    weapon_mcpd_rifle = true,
+    weapon_mcpd_glock = true,
+}
+
+local function TryPickupGroundWeapon(npc, state, now)
+    if state.noGear or state.isParking or state.isJuggernaut or state.isSWAT or state.isUndercover or state.isAreaGuard then return false end
+    if now < (state.nextGroundScan or 0) then return false end
+    state.nextGroundScan = now + 1.5
+
+    local curWep = npc:GetActiveWeapon()
+    local curCls = IsValid(curWep) and curWep:GetClass() or ""
+    for _, ent in ipairs(ents.FindInSphere(npc:GetPos(), 115)) do
+        if IsValid(ent) and ent:IsWeapon() and not IsValid(ent:GetOwner()) then
+            local cls = ent:GetClass()
+            if GROUND_PICKUP_WEPS[cls] and cls ~= curCls and cls ~= state.pickedUpWep then
+                ent:Remove()
+                state.pickedUpWep = cls
+                state.patrolStanceWep = cls
+                SetMCPDWeapon(npc, state, cls, true)
+                return true
+            end
+        end
+    end
+    return false
+end
+
 --- Authentic MCPD Weapon Management:
----   • In Combat: keeps each rank's authentic HL2 weapon equipped cleanly (NO mid-firefight gun deletion or swap freezes!)
----       - Officer / Corporal / Undercover / Area Guard -> Pistol (`weapon_pistol`)
----       - Sergeant / SWAT -> SMG (`weapon_smg1`)
----       - Juggernaut -> Pulse Rifle (`weapon_ar2`)
+---   • In Combat: regular officers (Officer / Corporal / Sergeant / Undercover / Area Guard) mostly carry
+---     only their MCPD Glock (`weapon_mcpd_glock`), unless they pick up a gun off the ground or rarely
+---     switch to an alternate weapon. SWAT uses rifle/SMG, Juggernaut uses Pulse Rifle (`weapon_ar2`).
 ---   • Calm Patrol (Regular Officers):
----       - Randomly alternates between empty-handed patrol ("") and pistol patrol ("weapon_pistol")!
----       - Batons NEVER stay out on patrol — pulled out only to whack, then immediately hidden again!
+---       - Alternates between empty-handed patrol ("") and Glock patrol ("weapon_mcpd_glock") — or keeps
+---         any firearm picked up from the ground. Batons are pulled out only to whack, then hidden again.
 local function UpdateSwatWeaponSwitching(now)
     if not next(ActiveMCPD) then return end
     local combatWanted = HasAnyCombatWanted()
 
     for npc, state in pairs(ActiveMCPD) do
         if IsValid(npc) and npc:Health() > 0 and not state.isParking and not state.isJuggernaut and not state.standoffLocked and not state.nonLethalLocked and not state.tactical and not state.playingAnim and not state.batonBeatdown then
+            TryPickupGroundWeapon(npc, state, now)
+
             local enemy = npc:GetEnemy()
             local hasLiveEnemy = IsValid(enemy) and ((enemy:IsPlayer() and enemy:Alive()) or (enemy:IsNPC() and enemy:Health() > 0))
 
@@ -6721,7 +6768,17 @@ local function UpdateSwatWeaponSwitching(now)
                 local curWep = npc:GetActiveWeapon()
                 local curCls = IsValid(curWep) and curWep:GetClass() or ""
                 if curCls == "" or curCls == "weapon_stunstick" or curCls == "weapon_mcpd_taser" or curCls == "weapon_mcpd_beanbag" then
-                    SetMCPDWeapon(npc, state, state.info.combatWep or "weapon_mcpd_glock", false)
+                    local chosen = state.pickedUpWep or state.info.combatWep or "weapon_mcpd_glock"
+                    if not state.isSWAT and not state.isUndercover and not state.isAreaGuard and not state.pickedUpWep then
+                        if state.randomAltWep == nil then
+                            -- Rare random switch (~10% chance) to an SMG; 90% stay Glock-only
+                            state.randomAltWep = (math.random() < 0.10) and "weapon_smg1" or false
+                        end
+                        if state.randomAltWep then
+                            chosen = state.randomAltWep
+                        end
+                    end
+                    SetMCPDWeapon(npc, state, chosen, false)
                 end
             elseif not state.isSWAT then
                 if state.isUndercover or state.isAreaGuard then
@@ -6729,11 +6786,12 @@ local function UpdateSwatWeaponSwitching(now)
                     local curWep = npc:GetActiveWeapon()
                     if IsValid(curWep) then curWep:Remove() end
                 elseif now >= (state.nextPatrolWepRoll or 0) then
-                    -- Regular patrolling officers randomly alternate between empty hands & custom MCPD Glock patrol (NEVER holding baton!)
+                    -- Regular patrolling officers mostly walk with their Glock or empty hands (or keep a ground-pickup gun)
                     state.nextPatrolWepRoll = now + math.Rand(14.0, 26.0)
-                    local nextStance = (math.random() < 0.45) and "weapon_mcpd_glock" or ""
+                    local defaultWep = state.pickedUpWep or "weapon_mcpd_glock"
+                    local nextStance = (math.random() < 0.55) and defaultWep or ""
                     state.patrolStanceWep = nextStance
-                    SetMCPDWeapon(npc, state, nextStance, nextStance == "weapon_mcpd_glock")
+                    SetMCPDWeapon(npc, state, nextStance, nextStance ~= "")
                 else
                     local curWep = npc:GetActiveWeapon()
                     if IsValid(curWep) and (curWep:GetClass() == "weapon_stunstick" or curWep:GetClass() == "weapon_mcpd_taser" or curWep:GetClass() == "weapon_mcpd_beanbag") then
@@ -7310,7 +7368,7 @@ local function UpdateSmartOfficerBehaviors(now)
             if not state.noGear then
                 local wep = npc:GetActiveWeapon()
                 if not IsValid(wep) or wep:GetClass() == "weapon_stunstick" then
-                    SetMCPDWeapon(npc, state, (nearestCr.cls == "ent_barnacle_hydra" and not state.isJuggernaut) and "weapon_smg1" or (state.info.combatWep or "weapon_mcpd_glock"), false)
+                    SetMCPDWeapon(npc, state, state.pickedUpWep or state.info.combatWep or "weapon_mcpd_glock", false)
                 end
             end
             local curEn = npc:GetEnemy()
@@ -7539,7 +7597,7 @@ local function EnforceGlobalApexAlliance(threat, now)
         if oState and not oState.playingAnim then
             local curWep = npc:GetActiveWeapon()
             if not IsValid(curWep) or curWep:GetClass() == "weapon_stunstick" then
-                SetMCPDWeapon(npc, oState, oState.isJuggernaut and (oState.info.combatWep or "weapon_ar2") or "weapon_smg1", false)
+                SetMCPDWeapon(npc, oState, oState.pickedUpWep or oState.info.combatWep or "weapon_mcpd_glock", false)
             end
             if isHydra and d < 600 then
                 local away = npc:GetPos() - threatPos
