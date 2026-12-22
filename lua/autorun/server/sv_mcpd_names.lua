@@ -58,16 +58,14 @@ local function Taken(name)
 end
 
 function TBMG_GiveNameTag(npc)
-    if not IsValid(npc) or npc:GetNWString("MCPD_OfficerName", "") ~= "" then return end
-    local name, tag = Roll()
+    if not IsValid(npc) or (npc.MCPD_OfficerName and npc.MCPD_OfficerName ~= "") then return end
+    local name = Roll()
     for _ = 1, 20 do
         if not Taken(name) then break end
-        name, tag = Roll()
+        name = Roll()
     end
     named[npc] = name
-    npc:SetNWString("MCPD_OfficerName", name)
-    npc:SetNWString("MCPD_NameTag", tag)
-    npc:SetNWString("MCPD_VestName", VestName(tag))
+    npc.MCPD_OfficerName = name
 end
 
 --- What Dispatch calls this officer. Detectives and coroners get named here the first time.
@@ -75,5 +73,5 @@ function TBMG_OfficerName(ent)
     if not IsValid(ent) then return "a fellow officer" end
     if ent:IsPlayer() then return "Officer " .. ent:Nick() end
     TBMG_GiveNameTag(ent)
-    return ent:GetNWString("MCPD_OfficerName", "a fellow officer")
+    return (ent.MCPD_OfficerName and ent.MCPD_OfficerName ~= "") and ent.MCPD_OfficerName or "a fellow officer"
 end

@@ -1,0 +1,6 @@
+"VertexLitGeneric"
+{
+	"$basetexture" "models/tbmg/people/mcpd_parking"
+	"$bumpmap" "models/police/metrocop_sheet_normal"
+	"$halflambert" "1"
+}

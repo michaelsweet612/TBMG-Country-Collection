@@ -35,10 +35,13 @@ function R.Spawn(pos, yaw, kit)
     npc:Activate()
     npc.IsMCPDUnit, npc.IsMCPDAreaGuard, npc.TBMG_Riot = true, true, true     -- police, but never sent anywhere
     npc.PrintName = "MCPD Riot Control"
-    npc:SetNWString("PrintName", npc.PrintName)
-    npc:SetNWBool("IsMCPDUnit", true)
-    npc:SetNWBool("MCPD_IsSWAT", true)                     -- the black kit and helmet
-    npc:SetNWBool("TBMG_Riot", true)
+    if TBMG_SYNC then
+        TBMG_SYNC.SetEntity(npc, {
+            flags = bit.bor(TBMG_SYNC.F_MCPD_UNIT, TBMG_SYNC.F_MCPD_SWAT, TBMG_SYNC.F_RIOT),
+            rank = 5,
+            name = npc.PrintName,
+        })
+    end
     if TBMG_SWAT_Dress then TBMG_SWAT_Dress(npc) end
     npc:SetMaxHealth(260)
     npc:SetHealth(260)
@@ -375,7 +378,7 @@ local function Civilian(e)
     if not (IsValid(e) and e:GetClass() == "npc_citizen" and e:Health() > 0) then return false end
     if e.IsMCPDUnit or e.IsEMSParamedic or e.IsFirefighter or e.IsCoronerOfficer or e.IsDetective or e.IsSecurityGuard
         or e.IsTBMGManaged or e.IsHotdogVendor or e.IsGunDealer or e.IsPropShopDealer
-        or e:GetNWBool("TBMG_DOTWorker", false) then return false end                                           -- at work
+        or e.IsDOTWorker or (TBMG_SYNC and TBMG_SYNC.HasFlag(e, TBMG_SYNC.F_DOT_WORKER)) then return false end                                           -- at work
     if e.TBMG_Cuffed or e.TBMG_VenusCaptured or IsValid(e:GetParent()) then return false end                    -- not free to go
     if BARNACLE_GIANT and BARNACLE_GIANT.IsNPCSwallowed and BARNACLE_GIANT.IsNPCSwallowed(e) then return false end
     local gang = TBMG_GANGS and TBMG_GANGS.Members and TBMG_GANGS.Members[e]

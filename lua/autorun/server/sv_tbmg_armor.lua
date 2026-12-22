@@ -10,9 +10,8 @@ local NOT_SOAKED = bit.bor(DMG_FALL, DMG_DROWN, DMG_DROWNRECOVER or 0, DMG_POISO
 --- put a fresh set of armour (a tier: light, medium, medium2, heavy) on somebody
 function A.Put(ply, tier)
     if not (IsValid(ply) and ply:IsPlayer() and ply:Alive()) or not A.VESTS[tier] then return false end
-    ply:SetNWInt("TBMG_Suit2", A.MaxOf(tier))
-    ply:SetNWInt("TBMG_Suit2Max", A.MaxOf(tier))
-    ply:SetNWString("TBMG_Suit2Style", tier)
+    local maxVal = A.MaxOf(tier)
+    if TBMG_SYNC then TBMG_SYNC.SetSuit2(ply, maxVal, maxVal, tier) end
     -- putting armor on also gives the regular suit its 200 armor
     if not ply:IsSuitEquipped() then ply:EquipSuit() end
     ply:SetMaxArmor(200)
@@ -24,9 +23,7 @@ end
 --- take it off them without a trace (death, respawn)
 function A.Clear(ply)
     if not IsValid(ply) then return end
-    ply:SetNWInt("TBMG_Suit2", 0)
-    ply:SetNWInt("TBMG_Suit2Max", 0)
-    ply:SetNWString("TBMG_Suit2Style", "")
+    if TBMG_SYNC then TBMG_SYNC.SetSuit2(ply, 0, 0, "") end
 end
 
 --- used up: it falls off, tumbles about for a few seconds and goes
@@ -57,7 +54,7 @@ hook.Add("EntityTakeDamage", "TBMG_Armor_Suit2", function(ply, dmg)
     if left < 0.5 then
         A.Break(ply)
     else
-        ply:SetNWInt("TBMG_Suit2", math.ceil(left))
+        if TBMG_SYNC then TBMG_SYNC.SetSuit2(ply, math.ceil(left), A.Max(ply), A.Style(ply)) end
         ply:EmitSound("physics/metal/metal_solid_impact_bullet" .. math.random(1, 4) .. ".wav", 62, 130, 0.6)
     end
 end)

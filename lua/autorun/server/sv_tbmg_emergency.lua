@@ -498,8 +498,9 @@ function TBMG_EMERGENCY.SpawnParamedic(pos, ang, homeAmbulance, bodyRec, isLead)
     npc.StateStart     = CurTime()
     npc.SpawnTime      = CurTime()
     npc.LastHealPly    = 0
-    npc:SetNWString("PrintName", "EMS Paramedic")
-    npc:SetNWBool("TBMG_IsEMSParamedic", true)
+    if TBMG_SYNC then
+        TBMG_SYNC.SetEntity(npc, { flags = TBMG_SYNC.F_EMS, name = "EMS Paramedic" })
+    end
 
     MakeEmergencyFriendly(npc)
     table.insert(ActiveMedics, npc)
@@ -543,8 +544,9 @@ function TBMG_EMERGENCY.SpawnCoronerOfficer(pos, ang, homeVan, bodyRec)
     npc.CoronerState     = bodyRec and "goto_body" or "idle"
     npc.StateStart       = CurTime()
     npc.SpawnTime        = CurTime()
-    npc:SetNWString("PrintName", "MCPD Coroner Officer")
-    npc:SetNWBool("TBMG_IsCoronerOfficer", true)
+    if TBMG_SYNC then
+        TBMG_SYNC.SetEntity(npc, { flags = TBMG_SYNC.F_CORONER, name = "MCPD Coroner Officer" })
+    end
 
     MakeEmergencyFriendly(npc)
     table.insert(ActiveCoroners, npc)
@@ -1042,9 +1044,9 @@ function TBMG_EMERGENCY.SpawnFirefighter(pos, ang, homeTruck, firePos)
     npc.SprayStart     = 0
     npc.LastSpraySnd   = 0
     npc.SpawnTime      = CurTime()
-    npc:SetNWString("PrintName", "Firefighter")
-    npc:SetNWBool("TBMG_IsFirefighter", true)
-    npc:SetNWBool("TBMG_SprayingWater", false)
+    if TBMG_SYNC then
+        TBMG_SYNC.SetEntity(npc, { flags = TBMG_SYNC.F_FIREFIGHTER, name = "Firefighter" })
+    end
     TBMG_EMERGENCY.DressFirefighter(npc)
 
     MakeEmergencyFriendly(npc)
@@ -1210,8 +1212,9 @@ hook.Add("PlayerSpawnedNPC", "TBMG_SpawnEmergencyServices", function(ply, npc)
         npc.SpawnTime      = CurTime()
         npc:SetHealth(120)
         npc:SetMaxHealth(120)
-        npc:SetNWString("PrintName", "EMS Paramedic")
-        npc:SetNWBool("TBMG_IsEMSParamedic", true)
+        if TBMG_SYNC then
+            TBMG_SYNC.SetEntity(npc, { flags = TBMG_SYNC.F_EMS, name = "EMS Paramedic" })
+        end
         MakeEmergencyFriendly(npc)
         table.insert(ActiveMedics, npc)
 
@@ -1233,8 +1236,9 @@ hook.Add("PlayerSpawnedNPC", "TBMG_SpawnEmergencyServices", function(ply, npc)
         npc.SpawnTime     = CurTime()
         npc:SetHealth(150)
         npc:SetMaxHealth(150)
-        npc:SetNWString("PrintName", "Firefighter")
-        npc:SetNWBool("TBMG_IsFirefighter", true)
+        if TBMG_SYNC then
+            TBMG_SYNC.SetEntity(npc, { flags = TBMG_SYNC.F_FIREFIGHTER, name = "Firefighter" })
+        end
         TBMG_EMERGENCY.DressFirefighter(npc)
         MakeEmergencyFriendly(npc)
         table.insert(ActiveFiremen, npc)
@@ -1281,8 +1285,9 @@ hook.Add("PlayerSpawnedNPC", "TBMG_SpawnEmergencyServices", function(ply, npc)
         npc.SpawnTime        = CurTime()
         npc:SetHealth(120)
         npc:SetMaxHealth(120)
-        npc:SetNWString("PrintName", "MCPD Coroner Officer")
-        npc:SetNWBool("TBMG_IsCoronerOfficer", true)
+        if TBMG_SYNC then
+            TBMG_SYNC.SetEntity(npc, { flags = TBMG_SYNC.F_CORONER, name = "MCPD Coroner Officer" })
+        end
         MakeEmergencyFriendly(npc)
         table.insert(ActiveCoroners, npc)
     end
@@ -1680,7 +1685,7 @@ hook.Add("Think", "TBMG_EmergencyServicesAI", function()
                             m.TreatStart = now
                             m.StateStart = now
                             StartScriptedPose(m, KNEEL_SEQS)
-                            m:SetNWBool("TBMG_MedicKneeling", true)
+                            if TBMG_SYNC then TBMG_SYNC.SetFlag(m, TBMG_SYNC.F_MEDIC_KNEELING, true) end
                             TBMG_EMS.Arrive(m, rec, now)
                         else
                             m:SetLastPosition(rPos)
@@ -1694,12 +1699,12 @@ hook.Add("Think", "TBMG_EmergencyServicesAI", function()
                 elseif m.MedicState == "treating" then
                     if not rec or rec.state == "resolved" then
                         StopScriptedPose(m)
-                        m:SetNWBool("TBMG_MedicKneeling", false)
+                        if TBMG_SYNC then TBMG_SYNC.SetFlag(m, TBMG_SYNC.F_MEDIC_KNEELING, false) end
                         AdvanceMedicAfterBody(m, now, voDir)
                     elseif rec.triageDone then
                         -- Partner medic mirrors the lead medic's outcome cleanly
                         StopScriptedPose(m)
-                        m:SetNWBool("TBMG_MedicKneeling", false)
+                        if TBMG_SYNC then TBMG_SYNC.SetFlag(m, TBMG_SYNC.F_MEDIC_KNEELING, false) end
                         if rec.state == "awaiting_transport" or (rec.state == "revived" and (IsValid(rec.survivor) or rec.onStretcher)) then
                             m.MedicState = "check_survivor"
                             m.StateStart = now
@@ -1712,7 +1717,7 @@ hook.Add("Think", "TBMG_EmergencyServicesAI", function()
                         end
                     elseif not IsValid(rec.ragdoll) then
                         StopScriptedPose(m)
-                        m:SetNWBool("TBMG_MedicKneeling", false)
+                        if TBMG_SYNC then TBMG_SYNC.SetFlag(m, TBMG_SYNC.F_MEDIC_KNEELING, false) end
                         AdvanceMedicAfterBody(m, now, voDir)
                     else
                         FacePosition(m, TBMG_EMS.ChestPos(rec.ragdoll))
@@ -1720,7 +1725,7 @@ hook.Add("Think", "TBMG_EmergencyServicesAI", function()
 
                         if TBMG_EMS.Treat(m, rec, now) then
                             StopScriptedPose(m)
-                            m:SetNWBool("TBMG_MedicKneeling", false)
+                            if TBMG_SYNC then TBMG_SYNC.SetFlag(m, TBMG_SYNC.F_MEDIC_KNEELING, false) end
 
                             if m.IsLeadMedic or not rec.triageDone then
                                 rec.triageDone = true
@@ -2199,7 +2204,7 @@ hook.Add("Think", "TBMG_EmergencyServicesAI", function()
                         ff:SetSchedule(SCHED_IDLE_STAND)
                         local aimAng = (firePos - ff:GetPos()):Angle()
                         ff:SetAngles(Angle(0, aimAng.y, 0))
-                        ff:SetNWBool("TBMG_SprayingWater", true)
+                        if TBMG_SYNC then TBMG_SYNC.SetFlag(ff, TBMG_SYNC.F_SPRAYING_WATER, true) end
                         ff:SetNWVector("TBMG_WaterTarget", firePos + Vector(0, 0, 18))
 
                         if ff.SprayStart == 0 then
@@ -2221,14 +2226,14 @@ hook.Add("Think", "TBMG_EmergencyServicesAI", function()
                             ff.SprayStart = 0
                         end
                     else
-                        ff:SetNWBool("TBMG_SprayingWater", false)
+                        if TBMG_SYNC then TBMG_SYNC.SetFlag(ff, TBMG_SYNC.F_SPRAYING_WATER, false) end
                         ff.SprayStart = 0
                         ff:SetLastPosition(firePos)
                         ff:SetSchedule(SCHED_FORCED_GO_RUN)
                     end
                 else
                     -- No active fires nearby! Turn off hose & return to Fire Truck if deployed
-                    ff:SetNWBool("TBMG_SprayingWater", false)
+                    if TBMG_SYNC then TBMG_SYNC.SetFlag(ff, TBMG_SYNC.F_SPRAYING_WATER, false) end
                     ff.SprayStart = 0
 
                     local trk = ff.HomeFireTruck

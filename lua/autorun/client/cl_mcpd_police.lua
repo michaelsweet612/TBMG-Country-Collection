@@ -23,19 +23,16 @@ local CONFIG = MCPD_POLICE.Config
 -- ============================================================================
 
 local function SyncMCPDClientName(ent)
-    if not IsValid(ent) then return end
-    if ent:GetNWBool("IsMCPDUnit", false) then
-        local rank = ent:GetNWInt("MCPDRank", 1)
+    if not IsValid(ent) or not TBMG_SYNC then return end
+    if TBMG_SYNC.HasFlag(ent, TBMG_SYNC.F_MCPD_UNIT) then
+        local rank = TBMG_SYNC.GetRank(ent, 1)
         local info = CONFIG.Ranks[rank] or CONFIG.Ranks[1]
-        local cleanName = ent:GetNWString("PrintName", "")
-        if cleanName == "" then cleanName = info.name end
-        local npcKey = ent:GetNWString("NPCName", "")
-        if npcKey == "" then npcKey = info.key end
+        local customName = TBMG_SYNC.GetName(ent)
 
         ent.IsMCPDUnit = true
         ent.MCPDRank   = rank
-        ent.PrintName  = cleanName
-        ent.NPCName    = npcKey
+        ent.PrintName  = (customName ~= "") and customName or info.name
+        ent.NPCName    = info.key
     end
 end
 
@@ -779,8 +776,9 @@ local function GetVisibleMCPD()
                 if IsValid(ent)
                     and not ent:IsDormant()
                     and not ent:GetNoDraw()
-                    and ent:GetNWBool("IsMCPDUnit", false)
-                    and ent:GetNWBool("MCPD_Alive", true)
+                    and TBMG_SYNC
+                    and TBMG_SYNC.HasFlag(ent, TBMG_SYNC.F_MCPD_UNIT)
+                    and TBMG_SYNC.IsAlive(ent)
                 then
                     CachedMCPD[#CachedMCPD + 1] = ent
                 end
@@ -813,6 +811,8 @@ end
 hook.Add("PostDrawOpaqueRenderables", "MCPD_DrawRankStripesAndHolsters", function(bDepth, bSkybox)
     if bSkybox then return end
     if TBMG_BG and not TBMG_BG.On("gear") then return end
+    local S = TBMG_SYNC
+    if not S then return end
 
     -- only officers you can actually see get their little extras (stripes, holsters, slung rifle)
     local units, eye, look = {}, EyePos(), EyeAngles():Forward()
@@ -830,52 +830,55 @@ hook.Add("PostDrawOpaqueRenderables", "MCPD_DrawRankStripesAndHolsters", functio
     -- PASS 1: Holstered SMG/Manhack on Officers + Back-Slung Assault Rifle & Thigh Pistol on SWAT!
     render.MaterialOverride(nil)
     for _, ent in ipairs(units) do
-        if IsValid(ent) and not ent:IsDormant() and ent:GetNWBool("MCPD_Alive", true) and not ent:GetNWBool("MCPD_NoGear", false) then
-            local activeWep = ent:GetActiveWeapon()
-            local activeCls = IsValid(activeWep) and activeWep:GetClass() or ""
+        if IsValid(ent) and not ent:IsDormant() then
+            local f = S.GetFlags(ent)
+            if bit.band(f, S.F_MCPD_DEAD) == 0 and bit.band(f, S.F_MCPD_NOGEAR) == 0 then
+                local activeWep = ent:GetActiveWeapon()
+                local activeCls = IsValid(activeWep) and activeWep:GetClass() or ""
 
-            if ent:GetNWBool("MCPD_IsUndercover", false) then
-                -- Undercover MCPD Officer: plain civilian clothes with pistol holstered upright & flush OUTSIDE right hip!
-                -- (`w_pistol.mdl` barrel=+X, grip=-Z, thin=+Y; `Bip01_R_Thigh` down=+X, fwd=+Y, outside=-Z -> Angle(8, 0, -90)!)
-                if activeCls ~= "weapon_pistol" and activeCls ~= "weapon_smg1" and activeCls ~= "weapon_mcpd_rifle" then
-                    local rThigh = TBMG_CachedBone(ent, "ValveBiped.Bip01_R_Thigh")
-                    if rThigh then
-                        local tm = ent:GetBoneMatrix(rThigh)
-                        if tm and tm:GetTranslation():LengthSqr() > 1 then
-                            DrawModelOnBone(HolsterPistol, tm:GetTranslation(), tm:GetAngles(), Vector(2.4, 0.2, -6.4), Angle(8, 0, -90), Vector(0.95, 0.95, 0.95), 0.78, 0.80, 0.84)
+                if bit.band(f, S.F_MCPD_UNDERCOVER) ~= 0 then
+                    -- Undercover MCPD Officer: plain civilian clothes with pistol holstered upright & flush OUTSIDE right hip!
+                    -- (`w_pistol.mdl` barrel=+X, grip=-Z, thin=+Y; `Bip01_R_Thigh` down=+X, fwd=+Y, outside=-Z -> Angle(8, 0, -90)!)
+                    if activeCls ~= "weapon_pistol" and activeCls ~= "weapon_smg1" and activeCls ~= "weapon_mcpd_rifle" then
+                        local rThigh = TBMG_CachedBone(ent, "ValveBiped.Bip01_R_Thigh")
+                        if rThigh then
+                            local tm = ent:GetBoneMatrix(rThigh)
+                            if tm and tm:GetTranslation():LengthSqr() > 1 then
+                                DrawModelOnBone(HolsterPistol, tm:GetTranslation(), tm:GetAngles(), Vector(2.4, 0.2, -6.4), Angle(8, 0, -90), Vector(0.95, 0.95, 0.95), 0.78, 0.80, 0.84)
+                            end
                         end
                     end
-                end
-            elseif ent:GetNWBool("MCPD_IsSWAT", false) then
-                -- SWAT: the rifle is slung across the back whenever something else is in their hands.
-                -- (Helmet, pads and leg holster are in cl_tbmg_swat_gear.lua.)
-                if activeCls ~= "weapon_mcpd_rifle" and activeCls ~= "weapon_smg1" and not ent:GetNWBool("TBMG_Riot", false) and not ent:GetNWBool("TBMG_Ballistic", false) then
-                    local spine2 = TBMG_CachedBone(ent, "ValveBiped.Bip01_Spine2")
-                    if spine2 then
-                        local sm = ent:GetBoneMatrix(spine2)
-                        if sm and sm:GetTranslation():LengthSqr() > 1 then
-                            DrawSlungRifle(sm:GetTranslation(), sm:GetAngles())
+                elseif bit.band(f, S.F_MCPD_SWAT) ~= 0 then
+                    -- SWAT: the rifle is slung across the back whenever something else is in their hands.
+                    -- (Helmet, pads and leg holster are in cl_tbmg_swat_gear.lua.)
+                    if activeCls ~= "weapon_mcpd_rifle" and activeCls ~= "weapon_smg1" and bit.band(f, S.F_RIOT) == 0 and bit.band(f, S.F_BALLISTIC) == 0 then
+                        local spine2 = TBMG_CachedBone(ent, "ValveBiped.Bip01_Spine2")
+                        if spine2 then
+                            local sm = ent:GetBoneMatrix(spine2)
+                            if sm and sm:GetTranslation():LengthSqr() > 1 then
+                                DrawSlungRifle(sm:GetTranslation(), sm:GetAngles())
+                            end
                         end
                     end
-                end
-            elseif not ent:GetNWBool("MCPD_IsJuggernaut", false) and not ent:GetNWBool("MCPD_IsParkingOfficer", false) then
-                local holdingSMG = (activeCls == "weapon_smg1" or activeCls == "weapon_mcpd_rifle")
-                if not holdingSMG then
-                    local spine2 = TBMG_CachedBone(ent, "ValveBiped.Bip01_Spine2")
-                    if spine2 then
-                        local sm = ent:GetBoneMatrix(spine2)
-                        if sm and sm:GetTranslation():LengthSqr() > 1 then
-                            DrawModelOnBone(HolsterSMG, sm:GetTranslation(), sm:GetAngles(), Vector(2.4, -6.8, 0.0), Angle(-42, 0, 0), Vector(0.92, 0.92, 0.92), 1, 1, 1)
+                elseif bit.band(f, S.F_MCPD_JUGG) == 0 and bit.band(f, S.F_MCPD_PARKING) == 0 then
+                    local holdingSMG = (activeCls == "weapon_smg1" or activeCls == "weapon_mcpd_rifle")
+                    if not holdingSMG then
+                        local spine2 = TBMG_CachedBone(ent, "ValveBiped.Bip01_Spine2")
+                        if spine2 then
+                            local sm = ent:GetBoneMatrix(spine2)
+                            if sm and sm:GetTranslation():LengthSqr() > 1 then
+                                DrawModelOnBone(HolsterSMG, sm:GetTranslation(), sm:GetAngles(), Vector(2.4, -6.8, 0.0), Angle(-42, 0, 0), Vector(0.92, 0.92, 0.92), 1, 1, 1)
+                            end
                         end
                     end
-                end
 
-                if ent:GetNWBool("MCPD_HasManhack", true) then
-                    local waistBone = TBMG_CachedBone(ent, "ValveBiped.Bip01_Spine")
-                    if waistBone then
-                        local wm = ent:GetBoneMatrix(waistBone)
-                        if wm and wm:GetTranslation():LengthSqr() > 1 then
-                            DrawModelOnBone(HolsterManhack, wm:GetTranslation(), wm:GetAngles(), Vector(-1.8, 0.4, -7.8), Angle(0, 90, 0), Vector(0.34, 0.34, 0.34), 1, 1, 1)
+                    if bit.band(f, S.F_MCPD_MANHACK) ~= 0 then
+                        local waistBone = TBMG_CachedBone(ent, "ValveBiped.Bip01_Spine")
+                        if waistBone then
+                            local wm = ent:GetBoneMatrix(waistBone)
+                            if wm and wm:GetTranslation():LengthSqr() > 1 then
+                                DrawModelOnBone(HolsterManhack, wm:GetTranslation(), wm:GetAngles(), Vector(-1.8, 0.4, -7.8), Angle(0, 90, 0), Vector(0.34, 0.34, 0.34), 1, 1, 1)
+                            end
                         end
                     end
                 end
@@ -883,70 +886,72 @@ hook.Add("PostDrawOpaqueRenderables", "MCPD_DrawRankStripesAndHolsters", functio
         end
     end
 
-    -- PASS 2: Rank Stripes (Officers), Riot Steel & Beacons (Juggernauts), & Tactical Armor Vest/Gear (SWAT)!
+    -- PASS 2: Riot Steel & Beacons (Juggernauts), Undercover Holster, Parking PDA, & Area Guard Stripes!
     if IsValid(StripeCube) then
         render.MaterialOverride(WhiteMat)
         local flashRed = (math.floor(CurTime() * 7.0) % 2 == 0)
         for _, ent in ipairs(units) do
-            if IsValid(ent) and not ent:IsDormant() and ent:GetNWBool("MCPD_Alive", true) then
-                if ent:GetNWBool("MCPD_IsJuggernaut", false) then
-                    -- Heavy Bolted Ballistic Chest Plate + Back Plate
-                    local sp2 = TBMG_CachedBone(ent, "ValveBiped.Bip01_Spine2")
-                    if sp2 then
-                        local sm = ent:GetBoneMatrix(sp2)
-                        if sm and sm:GetTranslation():LengthSqr() > 1 then
-                            local p, a = sm:GetTranslation(), sm:GetAngles()
-                            DrawAccentPiece(p, a, Vector(2.2, 6.2, 0), Angle(0, 0, 0), Vector(1.15, 0.28, 1.12), 0.16, 0.19, 0.25)
-                            DrawAccentPiece(p, a, Vector(1.8, -6.4, 0), Angle(0, 0, 0), Vector(1.10, 0.26, 1.08), 0.15, 0.18, 0.23)
+            if IsValid(ent) and not ent:IsDormant() then
+                local f = S.GetFlags(ent)
+                if bit.band(f, S.F_MCPD_DEAD) == 0 then
+                    if bit.band(f, S.F_MCPD_JUGG) ~= 0 then
+                        -- Heavy Bolted Ballistic Chest Plate + Back Plate
+                        local sp2 = TBMG_CachedBone(ent, "ValveBiped.Bip01_Spine2")
+                        if sp2 then
+                            local sm = ent:GetBoneMatrix(sp2)
+                            if sm and sm:GetTranslation():LengthSqr() > 1 then
+                                local p, a = sm:GetTranslation(), sm:GetAngles()
+                                DrawAccentPiece(p, a, Vector(2.2, 6.2, 0), Angle(0, 0, 0), Vector(1.15, 0.28, 1.12), 0.16, 0.19, 0.25)
+                                DrawAccentPiece(p, a, Vector(1.8, -6.4, 0), Angle(0, 0, 0), Vector(1.10, 0.26, 1.08), 0.15, 0.18, 0.23)
+                            end
                         end
-                    end
-                    -- Oversized Steel Shoulder Pauldrons + Alternating Red/Blue Police Shoulder Beacons!
-                    for idxArm, armBoneName in ipairs({ "ValveBiped.Bip01_L_UpperArm", "ValveBiped.Bip01_R_UpperArm" }) do
-                        local armBone = TBMG_CachedBone(ent, armBoneName)
-                        if armBone then
-                            local m = ent:GetBoneMatrix(armBone)
-                            if m and m:GetTranslation():LengthSqr() > 1 then
-                                local aPos, aAng = m:GetTranslation(), m:GetAngles()
-                                DrawAccentPiece(aPos, aAng, Vector(2.4, 0, 0), Angle(0, 0, 0), Vector(0.68, 0.72, 0.72), 0.18, 0.21, 0.28)
-                                if idxArm == 1 then
-                                    DrawAccentPiece(aPos, aAng, Vector(0.6, 2.2, 3.6), Angle(0, 0, 0), Vector(0.24, 0.24, 0.24), flashRed and 1.0 or 0.25, 0.08, 0.08)
-                                else
-                                    DrawAccentPiece(aPos, aAng, Vector(0.6, 2.2, -3.6), Angle(0, 0, 0), Vector(0.24, 0.24, 0.24), 0.08, 0.22, (not flashRed) and 1.0 or 0.25)
+                        -- Oversized Steel Shoulder Pauldrons + Alternating Red/Blue Police Shoulder Beacons!
+                        for idxArm, armBoneName in ipairs({ "ValveBiped.Bip01_L_UpperArm", "ValveBiped.Bip01_R_UpperArm" }) do
+                            local armBone = TBMG_CachedBone(ent, armBoneName)
+                            if armBone then
+                                local m = ent:GetBoneMatrix(armBone)
+                                if m and m:GetTranslation():LengthSqr() > 1 then
+                                    local aPos, aAng = m:GetTranslation(), m:GetAngles()
+                                    DrawAccentPiece(aPos, aAng, Vector(2.4, 0, 0), Angle(0, 0, 0), Vector(0.68, 0.72, 0.72), 0.18, 0.21, 0.28)
+                                    if idxArm == 1 then
+                                        DrawAccentPiece(aPos, aAng, Vector(0.6, 2.2, 3.6), Angle(0, 0, 0), Vector(0.24, 0.24, 0.24), flashRed and 1.0 or 0.25, 0.08, 0.08)
+                                    else
+                                        DrawAccentPiece(aPos, aAng, Vector(0.6, 2.2, -3.6), Angle(0, 0, 0), Vector(0.24, 0.24, 0.24), 0.08, 0.22, (not flashRed) and 1.0 or 0.25)
+                                    end
                                 end
                             end
                         end
-                    end
-                elseif ent:GetNWBool("MCPD_IsUndercover", false) then
-                    -- Undercover Officer: ONLY a snug dark hip holster sleeve outside right hip (ZERO police stripes/badges/baton!)
-                    local rThigh = TBMG_CachedBone(ent, "ValveBiped.Bip01_R_Thigh")
-                    if rThigh then
-                        local tm = ent:GetBoneMatrix(rThigh)
-                        if tm and tm:GetTranslation():LengthSqr() > 1 then
-                            DrawAccentPiece(tm:GetTranslation(), tm:GetAngles(), Vector(2.8, 0.2, -5.8), Angle(0, 0, 0), Vector(0.42, 0.24, 0.14), 0.09, 0.10, 0.12)
+                    elseif bit.band(f, S.F_MCPD_UNDERCOVER) ~= 0 then
+                        -- Undercover Officer: ONLY a snug dark hip holster sleeve outside right hip (ZERO police stripes/badges/baton!)
+                        local rThigh = TBMG_CachedBone(ent, "ValveBiped.Bip01_R_Thigh")
+                        if rThigh then
+                            local tm = ent:GetBoneMatrix(rThigh)
+                            if tm and tm:GetTranslation():LengthSqr() > 1 then
+                                DrawAccentPiece(tm:GetTranslation(), tm:GetAngles(), Vector(2.8, 0.2, -5.8), Angle(0, 0, 0), Vector(0.42, 0.24, 0.14), 0.09, 0.10, 0.12)
+                            end
                         end
-                    end
-                elseif ent:GetNWBool("MCPD_IsParkingOfficer", false) then
-                    -- the vest itself is drawn by cl_tbmg_vest.lua
-                    -- Handheld Electronic Parking Ticket PDA in Right Hand!
-                    local rHand = TBMG_CachedBone(ent, "ValveBiped.Bip01_R_Hand")
-                    if rHand then
-                        local hm = ent:GetBoneMatrix(rHand)
-                        if hm and hm:GetTranslation():LengthSqr() > 1 then
-                            local hp, ha = hm:GetTranslation(), hm:GetAngles()
-                            DrawAccentPiece(hp, ha, Vector(3.4, -1.6, 0.4), Angle(15, 0, 0), Vector(0.42, 0.14, 0.28), 0.12, 0.14, 0.18)
-                            DrawAccentPiece(hp, ha, Vector(3.6, -2.3, 0.4), Angle(15, 0, 0), Vector(0.28, 0.06, 0.20), 0.28, 0.78, 0.96)
+                    elseif bit.band(f, S.F_MCPD_PARKING) ~= 0 then
+                        -- Parking vest is baked onto the uniform texture; draw handheld electronic ticket PDA in right hand
+                        local rHand = TBMG_CachedBone(ent, "ValveBiped.Bip01_R_Hand")
+                        if rHand then
+                            local hm = ent:GetBoneMatrix(rHand)
+                            if hm and hm:GetTranslation():LengthSqr() > 1 then
+                                local hp, ha = hm:GetTranslation(), hm:GetAngles()
+                                DrawAccentPiece(hp, ha, Vector(3.4, -1.6, 0.4), Angle(15, 0, 0), Vector(0.42, 0.14, 0.28), 0.12, 0.14, 0.18)
+                                DrawAccentPiece(hp, ha, Vector(3.6, -2.3, 0.4), Angle(15, 0, 0), Vector(0.28, 0.06, 0.20), 0.28, 0.78, 0.96)
+                            end
                         end
-                    end
-                elseif ent:GetNWBool("MCPD_IsAreaGuard", false) then
-                    -- MCPD Area Guard: amber/yellow checkpoint guard stripes on both shoulders!
-                    for _, armBoneName in ipairs({ "ValveBiped.Bip01_L_UpperArm", "ValveBiped.Bip01_R_UpperArm" }) do
-                        local armBone = TBMG_CachedBone(ent, armBoneName)
-                        if armBone then
-                            local m = ent:GetBoneMatrix(armBone)
-                            if m and m:GetTranslation():LengthSqr() > 1 then
-                                local aPos, aAng = m:GetTranslation(), m:GetAngles()
-                                DrawAccentPiece(aPos, aAng, Vector(3.2, 0, 0), Angle(0, 0, 0), Vector(0.14, 0.46, 0.46), 1.0, 0.76, 0.08)
-                                DrawAccentPiece(aPos, aAng, Vector(4.6, 0, 0), Angle(0, 0, 0), Vector(0.06, 0.44, 0.44), 0.12, 0.12, 0.14)
+                    elseif bit.band(f, S.F_MCPD_AREAGUARD) ~= 0 then
+                        -- MCPD Area Guard: amber/yellow checkpoint guard stripes on both shoulders!
+                        for _, armBoneName in ipairs({ "ValveBiped.Bip01_L_UpperArm", "ValveBiped.Bip01_R_UpperArm" }) do
+                            local armBone = TBMG_CachedBone(ent, armBoneName)
+                            if armBone then
+                                local m = ent:GetBoneMatrix(armBone)
+                                if m and m:GetTranslation():LengthSqr() > 1 then
+                                    local aPos, aAng = m:GetTranslation(), m:GetAngles()
+                                    DrawAccentPiece(aPos, aAng, Vector(3.2, 0, 0), Angle(0, 0, 0), Vector(0.14, 0.46, 0.46), 1.0, 0.76, 0.08)
+                                    DrawAccentPiece(aPos, aAng, Vector(4.6, 0, 0), Angle(0, 0, 0), Vector(0.06, 0.44, 0.44), 0.12, 0.12, 0.14)
+                                end
                             end
                         end
                     end

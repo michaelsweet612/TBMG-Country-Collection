@@ -1,14 +1,15 @@
 --[[===========================================================================
     TbMg gear for people, in the same style as Angel's MCPD vest: smooth shells
     with the shading baked in, shoulder straps and white lettering.
-      officer  black MCPD vest, yellow badge, random name tag or unit number
-      parking  blue and yellow MCPD parking vest
       swat     all-black tactical kit with MCPD sleeve patches (cl_tbmg_swat_gear.lua)
       dot      orange DOT vest
       builder  orange safety vest and hard hat
       ems      lime EMS vest and red trauma backpack
       fire     fire helmet and breathing set (the coat and trousers are painted on the body)
       gang     backward cap and neck bandana in the crew's colour
+      officer / civilian / plate / heavy  player Suit 2 armor vests
+    Patrol officer, area guard, and parking officer vests/patches/chevrons are
+    baked directly onto the officer body textures (tools/people/officer.py).
     Every shape comes from cl_tbmg_vest_fit.lua, measured off the real models.
 ===========================================================================--]]
 
@@ -27,18 +28,12 @@ local Mat = CreateMaterial("tbmg_vest_v1", "UnlitGeneric", {
 })
 
 local WHITE_INK, BADGE = Color(242, 248, 255), { 248, 204, 62 }
-local TAG_BACK, TAG_INK = Color(206, 212, 220), Color(14, 16, 22)
 
 V.STYLES = {
-    officer = {
+    officer = {                                      -- player Suit 2 Medium Armor vest (no chest name tag or sleeve chevrons)
         body = { 20, 21, 25 }, trim = { 40, 42, 50 }, stripe = { 20, 21, 25 }, strap = { 32, 34, 41 }, plain = true,
         front = "MCPD", back = "MCPD", ink = WHITE_INK, frontScale = 0.095, backScale = 0.12,
-        badge = BADGE, nameTag = true, sleeve = 1,                         -- the yellow badge, the MCPD patch and one chevron
-    },
-    parking = {
-        body = { 24, 46, 104 }, trim = { 40, 66, 132 }, stripe = { 232, 236, 60 }, strap = { 40, 66, 132 },
-        front = "MCPD", back = "PARKING", ink = WHITE_INK, frontScale = 0.085, backScale = 0.085,
-        badge = BADGE, nameTag = true, sleeve = 0,
+        badge = BADGE,
     },
     swat = {
         body = { 33, 34, 38 }, trim = { 23, 24, 27 }, stripe = { 33, 34, 38 }, strap = { 30, 31, 35 }, thick = 0.45, plain = true,
@@ -74,14 +69,6 @@ V.STYLES = {
         ink = WHITE_INK,
     },
 }
-
--- corporals and sergeants: the same kit with two or three chevrons
-for rank = 2, 3 do
-    local copy = {}
-    for key, value in pairs(V.STYLES.officer) do copy[key] = value end
-    copy.sleeve = rank
-    V.STYLES["officer" .. rank] = copy
-end
 
 V.STYLES.gang_red   = { gang = { 188, 30, 34 } }
 V.STYLES.gang_green = { gang = { 36, 138, 58 } }
@@ -527,9 +514,6 @@ function V.Build(style, shape)
     end
     if st.badge then Badge(verts, fit, grow, st.badge) end
     if st.realBadge then Part("Spine2", nil, RealBadge(fit, grow), nil, BadgeMaterial()) end
-    if st.sleeve and TBMG_SWATGEAR and TBMG_SWATGEAR.Sleeves then
-        TBMG_SWATGEAR.Sleeves({ Vert = Vert, Quad = Quad }, fit, Part, st.sleeve)
-    end
 
     if st.tactical and TBMG_SWATGEAR then
         TBMG_SWATGEAR.Build({ Vert = Vert, Quad = Quad, Blob = Blob, Tape = Tape, RingAt = RingAt, SurfaceX = SurfaceX, Norm = Norm },
@@ -560,11 +544,6 @@ function V.Build(style, shape)
     if tankText then texts[#texts + 1] = { text = "MCFD", pos = Vector(tankText, 0, 2.4), ang = Angle(0, -90, 90), scale = 0.052 } end
     if st.front then texts[#texts + 1] = { text = st.front, pos = Vector(Flat(1), 0, st.frontZ or 2.8), ang = Angle(0, 90, 90), scale = st.frontScale } end
     if st.back then texts[#texts + 1] = { text = st.back, pos = Vector(Flat(-1), 0, 2.8), ang = Angle(0, -90, 90), scale = st.backScale } end
-    if st.nameTag then
-        -- a short name (or a unit number), very small, in the same lettering as the MCPD just under it, like a name tape
-        local scale = (st.frontScale or 0.09) * 0.46
-        texts[#texts + 1] = { nameTag = true, pos = Vector(Flat(1), 0, (st.frontZ or 2.8) + 2.75), ang = Angle(0, 90, 90), scale = scale }
-    end
     Part("Spine2", nil, verts, texts)
 
     if st.hat and fit.head then
@@ -604,16 +583,6 @@ local function BoneOf(ent, name)
     if bone == nil then bone = ent:LookupBone(name) or false ids[name] = bone end
     local m = bone and ent:GetBoneMatrix(bone)
     if m and m:GetTranslation():LengthSqr() > 1 then return m:GetTranslation(), m:GetAngles() end
-end
-
-local function NameTag(label)
-    if label == "" then return end
-    local first, last = string.match(label, "^(.-)\n(.*)$")
-    local lines = first and { first, last } or { label }
-    surface.SetFont("TBMG_Vest_Font")
-    local wide = 1
-    for _, line in ipairs(lines) do wide = max(wide, (surface.GetTextSize(line))) end
-    return lines, wide
 end
 
 --- Draws a set of gear on a person. getBone and fullBright are for the spawn-menu icons.
@@ -658,49 +627,33 @@ function V.Wear(ent, styleKey, getBone, fullBright, noText)
 
             for _, t in ipairs(noText and {} or part.texts) do
                 local tPos, tAng = LocalToWorld(t.pos, t.ang, pos, ang)
-                if t.nameTag then
-                    -- what the server put on the tape: a short first name, or UNIT and a number when the name is too long
-                    local first = ent:GetNWString("MCPD_VestName", "")
-                    if first == "" then
-                        local name = string.match(ent:GetNWString("MCPD_NameTag", ""), "^[^\n]*") or ""
-                        first = (#name <= 8 and not string.find(name, " ", 1, true)) and string.upper(name) or ("UNIT " .. (ent:EntIndex() % 900 + 100))
-                    end
-                    if first ~= "" then
-                        surface.SetFont("TBMG_Vest_Font")
-                        local wide = surface.GetTextSize(first)
-                        cam.Start3D2D(tPos, tAng, min(t.scale, 10.5 / max(1, wide)))
-                            draw.SimpleText(first, "TBMG_Vest_Font", 0, 0, st.ink, TEXT_ALIGN_CENTER, TEXT_ALIGN_CENTER)
-                        cam.End3D2D()
-                    end
-                else
-                    local label = t.text
-                    if t.unit then label = "E" .. (math.abs(ent.EntIndex and ent:EntIndex() or 0) % 30 + 1) end     -- engine number
-                    cam.Start3D2D(tPos, tAng, t.scale)
-                        draw.SimpleText(label, "TBMG_Vest_Font", 0, 0, st.ink, TEXT_ALIGN_CENTER, TEXT_ALIGN_CENTER)
-                    cam.End3D2D()
-                end
+                local label = t.text
+                if t.unit then label = "E" .. (math.abs(ent.EntIndex and ent:EntIndex() or 0) % 30 + 1) end     -- engine number
+                cam.Start3D2D(tPos, tAng, t.scale)
+                    draw.SimpleText(label, "TBMG_Vest_Font", 0, 0, st.ink, TEXT_ALIGN_CENTER, TEXT_ALIGN_CENTER)
+                cam.End3D2D()
             end
         end
     end
 end
 
--- who wears what
+-- who wears what (patrol/area guard/parking officer vests, patches & chevrons are baked onto their body textures)
 local function OfficerStyle(npc)
-    if not npc:GetNWBool("IsMCPDUnit", false) or npc:GetNWBool("MCPD_NoGear", false) then return end
-    if npc:GetNWBool("MCPD_IsParkingOfficer", false) then return "parking" end
-    if npc:GetNWBool("MCPD_IsSWAT", false) then return "swat" end
-    if npc:GetNWBool("MCPD_IsJuggernaut", false) or npc:GetNWBool("MCPD_IsUndercover", false) then return end
-    local rank = npc:GetNWInt("MCPDRank", 1)
-    return (rank == 2 or rank == 3) and ("officer" .. rank) or "officer"
+    local S = TBMG_SYNC
+    if not S then return end
+    if not S.HasFlag(npc, S.F_MCPD_UNIT) or S.HasFlag(npc, S.F_MCPD_NOGEAR) then return end
+    if S.HasFlag(npc, S.F_MCPD_SWAT) then return "swat" end
 end
 
 local function CitizenStyle(npc)
-    local crew = npc:GetNWString("TBMG_Gang", "")
+    local S = TBMG_SYNC
+    if not S then return end
+    local crew = S.GetGang(npc)
     if crew ~= "" then return "gang_" .. crew end
-    if npc:GetNWBool("TBMG_DOTWorker", false) then return "dot" end
-    if npc:GetNWBool("TBMG_IsConstructionWorker", false) then return "builder" end
-    if npc:GetNWBool("TBMG_IsEMSParamedic", false) then return "ems" end
-    if npc:GetNWBool("TBMG_IsFirefighter", false) then return "fire" end
+    if S.HasFlag(npc, S.F_DOT_WORKER) then return "dot" end
+    if S.HasFlag(npc, S.F_BUILDER) then return "builder" end
+    if S.HasFlag(npc, S.F_EMS) then return "ems" end
+    if S.HasFlag(npc, S.F_FIREFIGHTER) then return "fire" end
 end
 
 local wearers = {}
@@ -714,9 +667,12 @@ timer.Create("TBMG_Vest_Wearers", 0.5, 0, function()
         end
     end
     -- people wearing a vest they picked up (Suit 2)
+    local S = TBMG_SYNC
     for _, ply in ipairs(player.GetAll()) do
-        local tier = TBMG_ARMOR and TBMG_ARMOR.VESTS[ply:GetNWString("TBMG_Suit2Style", "")]
-        if tier and V.STYLES[tier.style] and ply:Alive() and ply:GetNWInt("TBMG_Suit2", 0) > 0 then
+        local suitVal, _, suitStyle = 0, 0, ""
+        if S then suitVal, _, suitStyle = S.GetSuit2(ply) end
+        local tier = TBMG_ARMOR and TBMG_ARMOR.VESTS[suitStyle]
+        if tier and V.STYLES[tier.style] and ply:Alive() and suitVal > 0 then
             list[#list + 1] = { ply, tier.style }
         end
     end
@@ -725,11 +681,13 @@ end)
 
 hook.Add("PostDrawOpaqueRenderables", "TBMG_Vests", function(_, sky)
     if sky then return end
+    local S = TBMG_SYNC
     local eye, look = EyePos(), EyeAngles():Forward()
     for _, w in ipairs(wearers) do
         local npc = w[1]
         local own = npc == LocalPlayer() and not npc:ShouldDrawLocalPlayer()                      -- your own chest in first person
-        if IsValid(npc) and not own and not npc:IsDormant() and not npc:GetNoDraw() and npc:GetNWBool("MCPD_Alive", true) then
+        local alive = not S or S.IsAlive(npc)
+        if IsValid(npc) and not own and not npc:IsDormant() and not npc:GetNoDraw() and alive then
             local to = npc:GetPos() - eye
             local d2 = to:LengthSqr()
             -- skip anyone behind the camera, and the lettering on anyone too far off to read it
@@ -741,10 +699,10 @@ hook.Add("PostDrawOpaqueRenderables", "TBMG_Vests", function(_, sky)
 end)
 
 -- Building a set of gear is the slow part (thousands of vertices worked out in Lua), and it used to happen the moment
--- the first officer of each kind came into view, which was a stall every time SWAT or the riot line first spawned.
+-- the first wearer of each kind came into view, which was a stall every time SWAT or the riot line first spawned.
 -- So it is done quietly a little while after the map loads, one set at a time.
 local WARM = {
-    { "officer", "police" }, { "officer2", "police" }, { "officer3", "police" }, { "swat", "police" }, { "parking", "police" },
+    { "swat", "police" },
     { "officer", "male" }, { "civilian", "male" }, { "plate", "male" }, { "heavy", "male" }, { "swat", "male" }, { "ems", "male" }, { "fire", "male" }, { "dot", "male" }, { "builder", "male" },
 }
 for n, set in ipairs(WARM) do

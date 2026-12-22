@@ -34,7 +34,7 @@ end
 --- anything that makes showing off a bad idea (or somebody else's business)
 local function Busy(npc)
     if npc.MCPD_CivAssistBusy or npc.TBMG_RunningToReportBody or npc.TBMG_Cuffed then return true end
-    if npc:GetNWBool("TBMG_Cuffed", false) or npc:GetNWBool("TBMG_OnBrickPhone", false) then return true end
+    if npc:GetNWBool("TBMG_Cuffed", false) or (TBMG_SYNC and TBMG_SYNC.HasFlag(npc, TBMG_SYNC.F_BRICK_PHONE)) then return true end
     if npc:GetNWInt("MCPD_WantedStars", 0) > 0 or npc:IsOnFire() then return true end
     if MCPD_POLICE and MCPD_POLICE.IsCivilWarActive and MCPD_POLICE.IsCivilWarActive() then return true end
     local enemy = npc:GetEnemy()

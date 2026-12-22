@@ -1854,7 +1854,7 @@ local function TryDeployManhack(npc, state, target, now)
 
     state.hasManhack = false
     state.nextManhack = now + (CONFIG.ManhackDeployCooldown or 35.0)
-    npc:SetNWBool("MCPD_HasManhack", false)
+    if TBMG_SYNC then TBMG_SYNC.SetFlag(npc, TBMG_SYNC.F_MCPD_MANHACK, false) end
 
     PlayOfficerVoice(npc, "npc/metropolice/vo/visceratordeployed.wav")
     local ang = (target:GetPos() - npc:GetPos()):Angle()
@@ -1865,7 +1865,7 @@ local function TryDeployManhack(npc, state, target, now)
         local mh = ents.Create("npc_manhack")
         if not IsValid(mh) then
             state.hasManhack = true
-            npc:SetNWBool("MCPD_HasManhack", true)
+            if TBMG_SYNC then TBMG_SYNC.SetFlag(npc, TBMG_SYNC.F_MCPD_MANHACK, true) end
             return
         end
 
@@ -1913,7 +1913,7 @@ local function UpdateDeployedManhacks()
             if IsValid(owner) and ActiveMCPD[owner] then
                 ActiveMCPD[owner].activeManhack = nil
                 ActiveMCPD[owner].hasManhack = true
-                owner:SetNWBool("MCPD_HasManhack", true)
+                if TBMG_SYNC then TBMG_SYNC.SetFlag(owner, TBMG_SYNC.F_MCPD_MANHACK, true) end
             end
         elseif not IsValid(mh) or mh:Health() <= 0 then
             DeployedManhacks[mh] = nil
@@ -1943,7 +1943,7 @@ local function UpdateDeployedManhacks()
                         local state = ActiveMCPD[owner]
                         state.activeManhack = nil
                         state.hasManhack = true
-                        owner:SetNWBool("MCPD_HasManhack", true)
+                        if TBMG_SYNC then TBMG_SYNC.SetFlag(owner, TBMG_SYNC.F_MCPD_MANHACK, true) end
                         PlayMCPDOneShot(owner, state, "deploy", true, true)
                         owner:EmitSound("items/ammo_pickup.wav", 75, 115, 0.85, CHAN_ITEM)
                     else
@@ -2192,7 +2192,7 @@ local MCPD_PoliceForceGraceUntil = 0
 --- Area Guards, Undercover Officers, Prison Guards, Combine Military, AND stock HL2 Metrocops!
 local function IsAnyPoliceOfficer(ent)
     if not IsValid(ent) then return false end
-    if ActiveMCPD[ent] or ent.IsMCPDUnit or ent:GetNWBool("IsMCPDUnit", false) then return true end
+    if ActiveMCPD[ent] or ent.IsMCPDUnit or (TBMG_SYNC and TBMG_SYNC.IsMCPD(ent)) then return true end
     if ent.MCPD_IsPrisonGuard or ent.IsMCPDMilitary or ActiveMilitarySoldiers[ent] or ent.IsCoronerOfficer or ent.IsDetective then return true end
     return false          -- a normal HL2 metrocop is not MCPD: the mod leaves them alone
 end
@@ -3227,8 +3227,6 @@ function MCPD_POLICE.SpawnArmedOfficerAt(pos, rankNum, target, forceNoGear)
     end
     InitMCPDUnit(npc, rankNum, (not info.isParking) and (not isCWNoGear))
     if isCWNoGear then
-        npc:SetNWBool("MCPD_NoGear", true)
-        npc:SetNWBool("MCPD_HasManhack", false)
         if npc.StripWeapons then npc:StripWeapons() end
         local aw = npc:GetActiveWeapon()
         if IsValid(aw) then aw:Remove() end
@@ -4360,7 +4358,7 @@ SetWantedLevel = function(ent, newStars, isFlashing, customCaption, skipOverwatc
     -- When ANY Civilian, Criminal, or Sketchy Gun Dealer becomes wanted (2*+), immediately arm them so they SHOOT BACK at MCPD!
     if newStars >= 2 and ent:IsNPC() and ent:GetClass() == "npc_citizen" and not ent.IsMCPDUnit and not ent.IsTBMGRPGGang and ent.TBMG_Gang ~= "blue" then
         if ent.IsTBMGCriminal then
-            ent:SetNWBool("TBMG_HoldingCrowbar", false)
+            if TBMG_SYNC then TBMG_SYNC.SetFlag(ent, TBMG_SYNC.F_CROWBAR, false) end
         end
         ent:CapabilitiesAdd(CAP_WEAPON_RANGE_ATTACK1)
         ent:CapabilitiesAdd(CAP_MOVE_SHOOT)
@@ -4953,22 +4951,23 @@ InitMCPDUnit = function(npc, rankNum, startArmed)
     npc.PrintName            = info.name
     npc.NPCName              = info.key
 
+    local isNoGear   = (npc.MCPD_NoGear == true)
+    local hasManhack = (not isNoGear) and (not isJugg) and (not isSWAT) and (not isAreaGuard) and (not isUndercover) and (not isParking)
+
     npc:SetName(info.name)
-    npc:SetNWBool("IsMCPDUnit", true)
-    npc:SetNWBool("MCPD_IsJuggernaut", isJugg)
-    npc:SetNWBool("MCPD_IsSWAT", isSWAT)
-    npc:SetNWBool("MCPD_IsAreaGuard", isAreaGuard)
-    npc:SetNWBool("MCPD_IsUndercover", isUndercover)
-    npc:SetNWBool("MCPD_IsParkingOfficer", isParking)
-    local isNoGear     = (npc.MCPD_NoGear == true)
-    npc:SetNWBool("MCPD_NoGear", isNoGear)
-    npc:SetNWBool("MCPD_Alive", true)
-    npc:SetNWInt("MCPDRank", rankNum)
     if TBMG_GiveNameTag then TBMG_GiveNameTag(npc) end
-    npc:SetNWBool("MCPD_HasManhack", (not isNoGear) and (not isJugg) and (not isSWAT) and (not isAreaGuard) and (not isUndercover) and (not isParking))
-    npc:SetNWString("Name", info.name)
-    npc:SetNWString("PrintName", info.name)
-    npc:SetNWString("NPCName", info.key)
+    if TBMG_SYNC then
+        local S = TBMG_SYNC
+        local flags = S.F_MCPD_UNIT
+        if isJugg       then flags = bit.bor(flags, S.F_MCPD_JUGG) end
+        if isSWAT       then flags = bit.bor(flags, S.F_MCPD_SWAT) end
+        if isAreaGuard  then flags = bit.bor(flags, S.F_MCPD_AREAGUARD) end
+        if isUndercover then flags = bit.bor(flags, S.F_MCPD_UNDERCOVER) end
+        if isParking    then flags = bit.bor(flags, S.F_MCPD_PARKING) end
+        if isNoGear     then flags = bit.bor(flags, S.F_MCPD_NOGEAR) end
+        if hasManhack   then flags = bit.bor(flags, S.F_MCPD_MANHACK) end
+        S.SetEntity(npc, { flags = flags, rank = rankNum })
+    end
 
     if isJugg then
         -- Towering dark ballistic-steel police juggernaut frame!
@@ -4984,9 +4983,12 @@ InitMCPDUnit = function(npc, rankNum, startArmed)
         npc:CapabilitiesAdd(CAP_WEAPON_RANGE_ATTACK1)
         npc:CapabilitiesAdd(CAP_MOVE_SHOOT)
     else
-        -- Patrol officers, area guards and parking officers: the dark blue MCPD uniform
+        -- Patrol officers, area guards, parking officers, and vestless (MCPD_NoGear) units: baked dark blue MCPD uniforms
         npc:SetColor(Color(255, 255, 255))
-        if TBMG_OFFICER_Dress then TBMG_OFFICER_Dress(npc) end
+        if TBMG_OFFICER_Dress then
+            local variant = isNoGear and "nogear" or (isParking and "parking" or rankNum)
+            TBMG_OFFICER_Dress(npc, variant)
+        end
     end
 
     npc:SetMaxHealth(info.health)
@@ -5015,7 +5017,7 @@ InitMCPDUnit = function(npc, rankNum, startArmed)
         isUndercover   = isUndercover,
         isParking      = isParking,
         noGear         = isNoGear,
-        hasManhack     = (not isNoGear) and (not isJugg) and (not isSWAT) and (not isAreaGuard) and (not isUndercover) and (not isParking),
+        hasManhack     = hasManhack,
         activeManhack  = nil,
         nextManhack         = CurTime() + 5.0,
         nextSwatSwap        = CurTime() + 3.5,
@@ -5099,12 +5101,10 @@ end
 hook.Add("EntityKeyValue", "MCPD_TagKeyValue", function(ent, key, value)
     if key == "mcpd_unit" and value == "1" then
         ent.IsMCPDUnit = true
-        ent:SetNWBool("IsMCPDUnit", true)
     elseif key == "mcpd_rank" then
         local r = tonumber(value)
         if r then
             ent.MCPDRank = math.Clamp(r, 1, 8)
-            ent:SetNWInt("MCPDRank", ent.MCPDRank)
         end
     end
 end)
@@ -5889,7 +5889,7 @@ hook.Add("OnNPCKilled", "MCPD_OfficerKilledEscalation", function(victim, rawAtta
     local wasSWAT   = victim.IsMCPDSWAT == true or (officerState and officerState.isSWAT == true)
 
     if wasOfficer then
-        victim:SetNWBool("MCPD_Alive", false)
+        if TBMG_SYNC then TBMG_SYNC.SetFlag(victim, TBMG_SYNC.F_MCPD_DEAD, true) end
         ActiveMCPD[victim] = nil
 
         -- Suppress tiny stock health vials & spawn full MCPD / SWAT / Juggernaut drops!

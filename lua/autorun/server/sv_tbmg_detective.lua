@@ -317,7 +317,7 @@ end
 
 local function Stand(npc)
     TBMG_EMERGENCY.Unpose(npc)
-    npc:SetNWBool("TBMG_MedicKneeling", false)
+    if TBMG_SYNC then TBMG_SYNC.SetFlag(npc, TBMG_SYNC.F_MEDIC_KNEELING, false) end
 end
 
 local function Witness(job)
@@ -415,7 +415,7 @@ local function Think(job)
         elseif WalkTo(job, rec.ragdoll:GetPos(), 90, 20) then
             TBMG_EMERGENCY.Face(npc, rec.ragdoll:GetPos())
             TBMG_EMERGENCY.Pose(npc)
-            npc:SetNWBool("TBMG_MedicKneeling", true)
+            if TBMG_SYNC then TBMG_SYNC.SetFlag(npc, TBMG_SYNC.F_MEDIC_KNEELING, true) end
             Voice(npc, "question0" .. math.random(1, 6))
             Go(job, "examine")
         end

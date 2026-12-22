@@ -40,7 +40,7 @@ local function DrawBonePiece(mdl, bonePos, boneAng, localPos, localAng, scaleVec
 end
 
 local function DrawFirefighterWaterStream(ent)
-    if not ent:GetNWBool("TBMG_SprayingWater", false) then return end
+    if not (TBMG_SYNC and TBMG_SYNC.HasFlag(ent, TBMG_SYNC.F_SPRAYING_WATER)) then return end
     local target = ent:GetNWVector("TBMG_WaterTarget", vector_origin)
     if target == vector_origin then return end
 
@@ -93,9 +93,10 @@ local function DrawCoronerOfficerGear(ent)
 end
 
 local function UpdateEmergencyHeadAndArmBones(ent, now)
+    local S = TBMG_SYNC
     local headIdx = ent:LookupBone("ValveBiped.Bip01_Head1")
     local disUntil = ent:GetNWFloat("TBMG_DisappointedUntil", 0)
-    local isKneeling = ent:GetNWBool("TBMG_MedicKneeling", false)
+    local isKneeling = S and S.HasFlag(ent, S.F_MEDIC_KNEELING) or false
 
     if headIdx then
         if disUntil > now then
@@ -123,7 +124,7 @@ local function UpdateEmergencyHeadAndArmBones(ent, now)
     if rArm and lArm then
         if isKneeling then
             -- hands still while checking breathing, pumping only during CPR
-            local pump = ent:GetNWBool("TBMG_MedicCPR", false) and math.sin(now * 11.5) * 14 or 0
+            local pump = (S and S.HasFlag(ent, S.F_MEDIC_CPR)) and math.sin(now * 11.5) * 14 or 0
             ent:ManipulateBoneAngles(rArm, Angle(-12, 26 + pump, 8))
             ent:ManipulateBoneAngles(lArm, Angle( 12, 26 + pump, -8))
             ent.TBMG_ArmBoneMod = true
@@ -137,6 +138,7 @@ end
 
 hook.Add("PostDrawOpaqueRenderables", "TBMG_EmergencyNPCGear", function(bDepth, bSkybox)
     if bSkybox then return end
+    local S = TBMG_SYNC
     local now = CurTime()
     local anyFound = false
     for _, ent in ipairs(ents.FindByClass("npc_citizen")) do
@@ -147,7 +149,7 @@ hook.Add("PostDrawOpaqueRenderables", "TBMG_EmergencyNPCGear", function(bDepth, 
     for _, ent in ipairs(ents.FindByClass("npc_metropolice")) do
         if IsValid(ent) and not ent:IsDormant() then
             UpdateEmergencyHeadAndArmBones(ent, now)
-            if ent:GetNWBool("TBMG_IsCoronerOfficer", false) then
+            if S and S.HasFlag(ent, S.F_CORONER) then
                 if not anyFound then
                     EnsureAssets()
                     anyFound = true
@@ -160,8 +162,10 @@ end)
 
 hook.Add("PostDrawTranslucentRenderables", "TBMG_FirefighterWaterStreams", function(bDepth, bSkybox)
     if bSkybox then return end
+    local S = TBMG_SYNC
+    if not S then return end
     for _, ent in ipairs(ents.FindByClass("npc_citizen")) do
-        if IsValid(ent) and not ent:IsDormant() and ent:GetNWBool("TBMG_IsFirefighter", false) then
+        if IsValid(ent) and not ent:IsDormant() and S.HasFlag(ent, S.F_FIREFIGHTER) then
             DrawFirefighterWaterStream(ent)
         end
     end

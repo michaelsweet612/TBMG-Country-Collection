@@ -46,8 +46,9 @@ function ENT:Initialize()
     self:SetColor(Color(255, 248, 232))
     self:DrawShadow(true)
 
-    self:SetNWString("PrintName", "Hot Dog Vendor")
-    self:SetNWBool("IsTBMGCivilian", true)
+    if TBMG_SYNC then
+        TBMG_SYNC.SetEntity(self, { flags = TBMG_SYNC.F_CIVILIAN, civType = "hotdog_vendor" })
+    end
 
     -- Play looping natural citizen idle standing animation
     local seq = self:LookupSequence("idle_subtle")

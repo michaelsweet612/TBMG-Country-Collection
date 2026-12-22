@@ -51,7 +51,7 @@ CreateConVar("tbmg_mcpd_civ_ask_player",   "1",      bit.bor(FCVAR_ARCHIVE, FCVA
 
 --- what a beanbag or taser shot can hit: an officer's never touches a fellow officer
 function TBMG_ShotFilter(owner, wep)
-    local officer = IsValid(owner) and owner:IsNPC() and (owner.IsMCPDUnit or owner:GetNWBool("IsMCPDUnit", false))
+    local officer = IsValid(owner) and owner:IsNPC() and (owner.IsMCPDUnit or (TBMG_SYNC and TBMG_SYNC.IsMCPD(owner)))
     return function(e)
         if e == owner or e == wep then return false end
         return not (officer and MCPD_POLICE and MCPD_POLICE.IsPolice and MCPD_POLICE.IsPolice(e))
@@ -62,7 +62,7 @@ end
 function TBMG_IsStockCop(ent)
     return IsValid(ent) and ent:GetClass() == "npc_metropolice"
         and not (ent.IsMCPDUnit or ent.IsMCPDMilitary or ent.MCPD_IsPrisonGuard or ent.IsCoronerOfficer
-                 or ent.IsDetective or ent:GetNWBool("IsMCPDUnit", false))
+                 or ent.IsDetective or (TBMG_SYNC and TBMG_SYNC.IsMCPD(ent)))
 end
 CreateConVar("tbmg_mcpd_civ_traps",           "1", bit.bor(FCVAR_ARCHIVE, FCVAR_REPLICATED), "Player Police (Default ON): Civilians can randomly ambush on-duty officers, lure them with fake reports to rob/shoot them, or offer bribes (Lethal Force Authorized).", 0, 1)
 CreateConVar("tbmg_auto_give_surrender",      "1", bit.bor(FCVAR_ARCHIVE, FCVAR_REPLICATED), "Auto-give the Surrender weapon to all players on spawn so they can raise their hands to make MCPD cease fire (1 = on [default], 0 = off).", 0, 1)
@@ -405,17 +405,17 @@ end)
 
 function MCPD_POLICE.IsMCPD(ent)
     if not IsValid(ent) then return false end
-    return ent.IsMCPDUnit == true or ent:GetNWBool("IsMCPDUnit", false) == true
+    return ent.IsMCPDUnit == true or (TBMG_SYNC and TBMG_SYNC.IsMCPD(ent)) == true
 end
 
 function MCPD_POLICE.IsSWAT(ent)
     if not IsValid(ent) then return false end
-    return ent.IsMCPDSWAT == true or ent:GetNWBool("MCPD_IsSWAT", false) == true
+    return ent.IsMCPDSWAT == true or (TBMG_SYNC and TBMG_SYNC.HasFlag(ent, TBMG_SYNC.F_MCPD_SWAT)) == true
 end
 
 function MCPD_POLICE.GetRank(ent)
     if not IsValid(ent) then return 0 end
-    return ent.MCPDRank or ent:GetNWInt("MCPDRank", 0)
+    return ent.MCPDRank or (TBMG_SYNC and TBMG_SYNC.GetRank(ent, 0)) or 0
 end
 
 function MCPD_POLICE.IsCivilWarActive()

@@ -102,7 +102,7 @@ function TBMG_EMS.Arrive(medic, rec, now)
         rec.care.medic, rec.care.stageStart = medic, now
     end
     rec.care.stage = rec.care.stage or "assess"
-    medic:SetNWBool("TBMG_MedicCPR", false)
+    if TBMG_SYNC then TBMG_SYNC.SetFlag(medic, TBMG_SYNC.F_MEDIC_CPR, false) end
     Kneel(medic, rec)
     if fresh then Say(medic, "Checking for breathing and a pulse...") end
 end
@@ -130,7 +130,7 @@ function TBMG_EMS.Treat(medic, rec, now)
         care.medic, care.stageStart = medic, now
     end
     if care.medic ~= medic then
-        medic:SetNWBool("TBMG_MedicCPR", care.stage == "cpr")     -- the partner helps
+        if TBMG_SYNC then TBMG_SYNC.SetFlag(medic, TBMG_SYNC.F_MEDIC_CPR, care.stage == "cpr") end     -- the partner helps
         return false
     end
 
@@ -140,7 +140,7 @@ function TBMG_EMS.Treat(medic, rec, now)
             care.stage, care.stageStart = "monitor", now
             local amb = medic.HomeAmbulance
             if AmbOk(amb) and amb.PartnerInCab then
-                medic:SetNWBool("TBMG_MedicKneeling", false)
+                if TBMG_SYNC then TBMG_SYNC.SetFlag(medic, TBMG_SYNC.F_MEDIC_KNEELING, false) end
                 medic.TBMG_ScriptedSeq = nil
                 medic:SetNPCState(NPC_STATE_IDLE)
                 medic:SetSchedule(SCHED_IDLE_STAND)
@@ -162,10 +162,10 @@ function TBMG_EMS.Treat(medic, rec, now)
             Say(medic, "No pulse on the monitor. Starting CPR!")
         end
     elseif care.stage == "cpr" then
-        medic:SetNWBool("TBMG_MedicCPR", true)
+        if TBMG_SYNC then TBMG_SYNC.SetFlag(medic, TBMG_SYNC.F_MEDIC_CPR, true) end
         if t >= CPR_TIME then
             care.stage = "done"
-            medic:SetNWBool("TBMG_MedicCPR", false)
+            if TBMG_SYNC then TBMG_SYNC.SetFlag(medic, TBMG_SYNC.F_MEDIC_CPR, false) end
             return true
         end
     else

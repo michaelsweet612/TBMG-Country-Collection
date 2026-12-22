@@ -517,17 +517,14 @@ local function DrawHumanoidCosmetics(npcMdl, origin, cosmeticType, extra)
         end
 
     elseif cosmeticType == "mcpd_rank" then
-        local rank = (extra and extra.rank) or 1
         local holdSMG = (extra and extra.holdSMG) or false
-        -- Holstered back SMG (if not holding SMG) + waist Manhack
+        -- Holstered back SMG (if not holding SMG) + waist Manhack (vest, badge, patches & chevrons are baked on the texture)
         if not holdSMG then
             local sp, sa = GetBoneTransform(npcMdl, "ValveBiped.Bip01_Spine2")
             if sp then DrawBoneProp("models/weapons/w_smg1.mdl", sp, sa, Vector(2.4, -6.8, 0), Angle(-42, 0, 0), Vector(0.92, 0.92, 0.92), 1, 1, 1) end
         end
         local wp, wa = GetBoneTransform(npcMdl, "ValveBiped.Bip01_Spine")
         if wp then DrawBoneProp("models/manhack.mdl", wp, wa, Vector(-1.8, 0.4, -7.8), Angle(0, 90, 0), Vector(0.34, 0.34, 0.34), 1, 1, 1) end
-        -- the rank is the gold chevrons on the sleeve, part of the vest gear
-        if TBMG_VEST then TBMG_VEST.Wear(npcMdl, (rank == 2 or rank == 3) and ("officer" .. rank) or "officer", GetBoneTransform, true) end
 
     elseif cosmeticType == "mcpd_juggernaut" then
         local sp, sa = GetBoneTransform(npcMdl, "ValveBiped.Bip01_Spine2")
@@ -562,7 +559,6 @@ local function DrawHumanoidCosmetics(npcMdl, origin, cosmeticType, extra)
                 DrawBoneCube(aPos, aAng, Vector(4.6, 0, 0), Angle(0, 0, 0), Vector(0.06, 0.44, 0.44), 0.12, 0.12, 0.14)
             end
         end
-        if TBMG_VEST then TBMG_VEST.Wear(npcMdl, "officer", GetBoneTransform, true) end
 
     elseif cosmeticType == "civilian_gobbler" then
         local hPos, hAng = GetBoneTransform(npcMdl, "ValveBiped.Bip01_Head1")
@@ -602,8 +598,7 @@ local function DrawHumanoidCosmetics(npcMdl, origin, cosmeticType, extra)
         end
 
     elseif cosmeticType == "mcpd_parking" then
-        -- the same vest as in game (cl_tbmg_vest.lua) + handheld electronic ticket PDA
-        if TBMG_VEST then TBMG_VEST.Wear(npcMdl, "parking", GetBoneTransform, true) end
+        -- Parking vest is baked on the texture; draw only the handheld electronic ticket PDA
         local hp, ha = GetBoneTransform(npcMdl, "ValveBiped.Bip01_R_Hand")
         if hp then
             DrawBoneCube(hp, ha, Vector(3.4, -1.6, 0.4), Angle(15, 0, 0), Vector(0.42, 0.14, 0.28), 0.12, 0.14, 0.18)
@@ -1733,8 +1728,14 @@ local function RenderEntitySpec3D(spec, origin)
         npc:InvalidateBoneCache()
         npc:SetupBones()
         if spec.swatUniform and TBMG_SWAT_Dress then TBMG_SWAT_Dress(npc) end
-        if spec.cosmetic and string.find(spec.cosmetic, "mcpd_rank", 1, true) or spec.cosmetic == "mcpd_parking" or spec.cosmetic == "mcpd_area_guard" then
-            if TBMG_OFFICER_Dress then TBMG_OFFICER_Dress(npc) end
+        if TBMG_OFFICER_Dress then
+            if spec.cosmetic == "mcpd_parking" then
+                TBMG_OFFICER_Dress(npc, "parking")
+            elseif spec.cosmetic == "mcpd_area_guard" then
+                TBMG_OFFICER_Dress(npc, 1)
+            elseif spec.cosmetic and string.find(spec.cosmetic, "mcpd_rank", 1, true) then
+                TBMG_OFFICER_Dress(npc, (spec.extra and spec.extra.rank) or 1)
+            end
         end
 
         if spec.materialOverride then

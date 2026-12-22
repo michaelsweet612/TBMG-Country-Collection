@@ -499,14 +499,15 @@ end
 --- An officer with the rifle or beanbag gun up: ease into the shouldered pose and follow the target.
 --- Returns true when it posed them.
 local function Shoulder(ent, wep, spec)
-    local aiming = ent:GetNWBool("TBMG_Aiming", false)
+    local S = TBMG_SYNC
+    local aiming = S and S.HasFlag(ent, S.F_AIMING) or false
     local now = CurTime()
     local dt = min(0.1, now - (ent.TBMG_AimClock or now))
     ent.TBMG_AimClock = now
     ent.TBMG_AimUp = math.Approach(ent.TBMG_AimUp or 0, aiming and 1 or 0, dt * 4)
     local up = ent.TBMG_AimUp
     if aiming then
-        local at = ent:GetNWVector("TBMG_AimAt", ent:GetPos() + ent:GetForward() * 200 + Vector(0, 0, 56))
+        local at = (S and S.GetAimAt(ent)) or (ent:GetPos() + ent:GetForward() * 200 + Vector(0, 0, 56))
         ent.TBMG_AimPoint = ent.TBMG_AimPoint and LerpVector(min(1, dt * 9), ent.TBMG_AimPoint, at) or at
     end
     if up <= 0 or not ent.TBMG_AimPoint then ent.TBMG_AimPoint = nil return false end
