@@ -14,12 +14,17 @@ TBMG_CIVILIANS = TBMG_CIVILIANS or {}
 hook.Add("OnEntityCreated", "TBMGCiv_ClientNameSync", function(ent)
     if not IsValid(ent) then return end
     timer.Simple(0.25, function()
-        if not IsValid(ent) then return end
-        if not ent:GetNWBool("IsTBMGCivilian", false) and not ent:GetNWBool("TBMG_IsCriminal", false) and not ent:GetNWBool("TBMG_RPGGang", false) and not ent:GetNWBool("TBMG_IsSketchyGunDealer", false) then return end
-        local name = ent:GetNWString("PrintName", "")
-        if name ~= "" then ent.PrintName = name end
-        local key = ent:GetNWString("NPCName", "")
-        if key ~= "" then ent.NPCName = key end
+        if not IsValid(ent) or not TBMG_SYNC then return end
+        local civType = TBMG_SYNC.GetCivType(ent)
+        if civType == "" then return end
+        local info = TBMG_SYNC.GetCivDisplay and TBMG_SYNC.GetCivDisplay(civType)
+        local custom = TBMG_SYNC.GetName(ent)
+        if custom ~= "" then
+            ent.PrintName = custom
+        elseif info then
+            ent.PrintName = info.name
+        end
+        if info then ent.NPCName = info.key end
     end)
 end)
 
@@ -46,20 +51,25 @@ end
 
 hook.Add("PostDrawOpaqueRenderables", "TBMGCiv_DrawSnitchBrickPhone", function(bDepth, bSkybox)
     if bSkybox then return end
+    local S = TBMG_SYNC
+    if not S then return end
 
     local snitches  = {}
     local richCivs  = {}
     local criminals = {}
     for _, ent in ipairs(ents.FindByClass("npc_citizen")) do
         if IsValid(ent) and not ent:IsDormant() and not ent:GetNoDraw() then
-            if ent:GetNWBool("TBMG_OnBrickPhone", false) then
-                snitches[#snitches + 1] = ent
-            end
-            if ent:GetNWBool("TBMG_IsRichCivilian", false) then
-                richCivs[#richCivs + 1] = ent
-            end
-            if ent:GetNWBool("TBMG_HoldingCrowbar", false) then
-                criminals[#criminals + 1] = ent
+            local f = S.GetFlags(ent)
+            if f ~= 0 then
+                if bit.band(f, S.F_BRICK_PHONE) ~= 0 then
+                    snitches[#snitches + 1] = ent
+                end
+                if bit.band(f, S.F_RICH_CIV) ~= 0 then
+                    richCivs[#richCivs + 1] = ent
+                end
+                if bit.band(f, S.F_CROWBAR) ~= 0 then
+                    criminals[#criminals + 1] = ent
+                end
             end
         end
     end
@@ -319,10 +329,13 @@ hook.Add("PostDrawTranslucentRenderables", "TBMGCiv_DrawGunDealerTags", function
     local lpPos = lp:GetPos()
     local eyeAng = EyeAngles()
 
+    local S = TBMG_SYNC
+    if not S then return end
+
     for _, ent in ipairs(ents.FindByClass("npc_citizen")) do
-        if IsValid(ent) and not ent:IsDormant() and ent:GetNWBool("TBMG_IsGunDealer", false) then
+        if IsValid(ent) and not ent:IsDormant() and S.HasFlag(ent, S.F_GUN_DEALER) then
             if ent:GetPos():DistToSqr(lpPos) <= (320 * 320) then
-                local isSketchy = ent:GetNWBool("TBMG_IsSketchyGunDealer", false)
+                local isSketchy = S.HasFlag(ent, S.F_SKETCHY_DEALER)
                 local pos = ent:EyePos() + Vector(0, 0, 16)
                 local ang = Angle(0, eyeAng.y - 90, 90)
                 cam.Start3D2D(pos, ang, 0.12)

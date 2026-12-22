@@ -282,8 +282,8 @@ local function ClassifyTarget(ent)
     if ent:IsNPC() then
         if ent.IsMCPDUnit or ent.IsMCPDMilitary or ent.MCPD_IsPrisonGuard then
             local name = (MCPD_POLICE.GetCleanEntityName and MCPD_POLICE.GetCleanEntityName(ent)) or cls
-            -- the vest only shows a first name; the terminal has the whole thing
-            local full = ent:GetNWString("MCPD_OfficerName", "")
+            -- server-side officer name for the terminal roster
+            local full = ent.MCPD_OfficerName or ""
             if full ~= "" then name = name .. ": " .. full end
             return "police", name
         end

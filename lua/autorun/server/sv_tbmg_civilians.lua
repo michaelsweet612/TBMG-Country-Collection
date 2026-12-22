@@ -96,19 +96,20 @@ local function InitTBMGCivilian(npc, typeId, gender, cleanName, npcKey)
     npc.NPCName               = npcKey or "tbmg_regular_civilian"
 
     npc:SetName(npc.PrintName)
-    npc:SetNWBool("IsTBMGCivilian", npc.IsTBMGCivilian)
-    npc:SetNWBool("TBMG_RPGGang", isGang)
-    npc:SetNWBool("TBMG_IsCriminal", isCriminal)
-    npc:SetNWBool("TBMG_HoldingCrowbar", isCriminal)
-    npc:SetNWBool("TBMG_IsGunDealer", npc.IsGunDealer)
-    npc:SetNWBool("TBMG_IsPropShopDealer", isPropShop)
-    npc:SetNWBool("TBMG_IsSketchyGunDealer", isSketchyDeal)
-    npc:SetNWBool("TBMG_IsConstructionWorker", isBuilder)
-    npc:SetNWBool("TBMG_IsRichCivilian", isRich)
-    npc:SetNWString("TBMGCivType", typeId)
-    npc:SetNWString("PrintName", npc.PrintName)
-    npc:SetNWString("NPCName", npc.NPCName)
-    npc:SetNWBool("TBMG_OnBrickPhone", false)
+    if TBMG_SYNC then
+        local S = TBMG_SYNC
+        local flags = 0
+        if npc.IsTBMGCivilian then flags = bit.bor(flags, S.F_CIVILIAN) end
+        if isGang             then flags = bit.bor(flags, S.F_RPG_GANG) end
+        if isCriminal         then flags = bit.bor(flags, S.F_CRIMINAL, S.F_CROWBAR) end
+        if npc.IsGunDealer    then flags = bit.bor(flags, S.F_GUN_DEALER) end
+        if isPropShop         then flags = bit.bor(flags, S.F_PROP_SHOP) end
+        if isSketchyDeal      then flags = bit.bor(flags, S.F_SKETCHY_DEALER) end
+        if isBuilder          then flags = bit.bor(flags, S.F_BUILDER) end
+        if isRich             then flags = bit.bor(flags, S.F_RICH_CIV) end
+        local customName = (cleanName and cleanName ~= "" and cleanName ~= fallbackName) and cleanName or nil
+        S.SetEntity(npc, { flags = flags, civType = typeId, name = customName })
+    end
 
     local maxHP = isGang and 150 or (isSketchyDeal and 140 or (isShopDetonate and 130 or (isCriminal and 125 or ((isGunDealer or isPropShop) and 120 or (isBuilder and 115 or 50)))))
     npc:SetMaxHealth(maxHP)
@@ -904,11 +905,11 @@ local function TriggerCreatureReport(npc, state, creatureEnt, creatureName)
         -- Uniformed officer is far -> civilian pulls out phone and reports the creature's location!
         npc:StopMoving()
         npc:ClearSchedule()
-        npc:SetNWBool("TBMG_OnBrickPhone", true)
+        if TBMG_SYNC then TBMG_SYNC.SetFlag(npc, TBMG_SYNC.F_BRICK_PHONE, true) end
         npc:EmitSound("buttons/button17.wav", 80, 120, 0.85, CHAN_ITEM)
         timer.Simple(2.0, function()
             if not IsValid(npc) or ActiveCivilians[npc] ~= state then return end
-            npc:SetNWBool("TBMG_OnBrickPhone", false)
+            if TBMG_SYNC then TBMG_SYNC.SetFlag(npc, TBMG_SYNC.F_BRICK_PHONE, false) end
             state.reportingCreature = false
             if npc:Health() > 0 and MCPD_POLICE and MCPD_POLICE.ReportCreatureSighting then
                 MCPD_POLICE.ReportCreatureSighting(spotPos, creatureEnt, creatureName, npc, nearCop)
@@ -978,7 +979,7 @@ local function TriggerSnitch(npc, state, suspect, isRandomCall, customClaim, des
         -- Pull out brick phone to ear & call MCPD!
         npc:StopMoving()
         npc:ClearSchedule()
-        npc:SetNWBool("TBMG_OnBrickPhone", true)
+        if TBMG_SYNC then TBMG_SYNC.SetFlag(npc, TBMG_SYNC.F_BRICK_PHONE, true) end
         npc:EmitSound("buttons/button17.wav", 80, 120, 0.85, CHAN_ITEM)
         if isPly and TBMG_NotifyEvent then
             if isRealCrime then
@@ -992,7 +993,7 @@ local function TriggerSnitch(npc, state, suspect, isRandomCall, customClaim, des
 
         timer.Simple(2.2, function()
             if not IsValid(npc) or ActiveCivilians[npc] ~= state then return end
-            npc:SetNWBool("TBMG_OnBrickPhone", false)
+            if TBMG_SYNC then TBMG_SYNC.SetFlag(npc, TBMG_SYNC.F_BRICK_PHONE, false) end
             state.snitching = false
             if npc:Health() > 0 and IsSuspectAlive(suspect) and MCPD_POLICE and MCPD_POLICE.ReportSnitchCrime then
                 MCPD_POLICE.ReportSnitchCrime(suspect, crimePos, npc, isRandomCall, claim, starsToReport, isRealCrime)
@@ -1541,7 +1542,7 @@ hook.Add("EntityTakeDamage", "TBMGCiv_SelfDefense", function(target, dmginfo)
     elseif state.typeId == "rpg_gang" or state.typeId == "sketchy_gun_dealer" or state.typeId == "shop_sketchy" or state.typeId == "criminal" then
         if state.typeId == "criminal" then
             state.sneaking = false
-            target:SetNWBool("TBMG_HoldingCrowbar", false)
+            if TBMG_SYNC then TBMG_SYNC.SetFlag(target, TBMG_SYNC.F_CROWBAR, false) end
             local curWep = target:GetActiveWeapon()
             if not IsValid(curWep) or (curWep:GetClass() ~= "weapon_pistol" and curWep:GetClass() ~= "weapon_smg1") then
                 target:CapabilitiesAdd(CAP_WEAPON_RANGE_ATTACK1)
@@ -2165,11 +2166,11 @@ hook.Add("Think", "TBMGCiv_MainThink", function()
                     if viaATM and IsValid(atmEnt) then
                         atmEnt:EmitSound("buttons/button14.wav", 74, 126, 0.72, CHAN_AUTO)
                     else
-                        npc:SetNWBool("TBMG_OnBrickPhone", true)
+                        if TBMG_SYNC then TBMG_SYNC.SetFlag(npc, TBMG_SYNC.F_BRICK_PHONE, true) end
                         npc:EmitSound("buttons/button14.wav", 68, 124, 0.62, CHAN_ITEM)
                         timer.Simple(2.2, function()
                             if IsValid(npc) and ActiveCivilians[npc] == state and not state.snitching and not state.reportingCreature then
-                                npc:SetNWBool("TBMG_OnBrickPhone", false)
+                                if TBMG_SYNC then TBMG_SYNC.SetFlag(npc, TBMG_SYNC.F_BRICK_PHONE, false) end
                             end
                         end)
                     end
@@ -2316,12 +2317,12 @@ end
 local function EnsureCriminalCrowbar(npc, state)
     local wep = npc:GetActiveWeapon()
     if IsValid(wep) then wep:Remove() end
-    npc:SetNWBool("TBMG_HoldingCrowbar", true)
+    if TBMG_SYNC then TBMG_SYNC.SetFlag(npc, TBMG_SYNC.F_CROWBAR, true) end
 end
 
 local function EnsureCriminalGun(npc, state, preferSMG)
     state.sneaking = false
-    npc:SetNWBool("TBMG_HoldingCrowbar", false)
+    if TBMG_SYNC then TBMG_SYNC.SetFlag(npc, TBMG_SYNC.F_CROWBAR, false) end
     local wep = npc:GetActiveWeapon()
     local curCls = IsValid(wep) and wep:GetClass() or ""
     if curCls ~= "weapon_pistol" and curCls ~= "weapon_smg1" then
@@ -2401,7 +2402,7 @@ hook.Add("Think", "TBMGCiv_CriminalFastThink", function()
 
         if isCivilWar then
             state.sneaking = false
-            npc:SetNWBool("TBMG_HoldingCrowbar", false)
+            if TBMG_SYNC then TBMG_SYNC.SetFlag(npc, TBMG_SYNC.F_CROWBAR, false) end
             continue
         end
 
@@ -2691,7 +2692,7 @@ function TBMG_CIVS.ArmSingleForCivilWar(npc)
         state.reportingCreature = false
         if state.typeId == "criminal" then
             state.sneaking = false
-            npc:SetNWBool("TBMG_HoldingCrowbar", false)
+            if TBMG_SYNC then TBMG_SYNC.SetFlag(npc, TBMG_SYNC.F_CROWBAR, false) end
         end
     end
 
@@ -2782,7 +2783,7 @@ function TBMG_CIVS.RestoreFromCivilWar()
                 if preWep == "" then
                     if IsValid(curWep) then curWep:Remove() end
                     if state and state.typeId == "criminal" then
-                        ent:SetNWBool("TBMG_HoldingCrowbar", true)
+                        if TBMG_SYNC then TBMG_SYNC.SetFlag(ent, TBMG_SYNC.F_CROWBAR, true) end
                     end
                 elseif not IsValid(curWep) or curWep:GetClass() ~= preWep then
                     if IsValid(curWep) then curWep:Remove() end

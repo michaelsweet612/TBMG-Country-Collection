@@ -730,7 +730,7 @@ function TBMG_TRAFFIC.ApplyJeepSuspensionPhysics(ent, phys, dt, desiredSteer, de
         nextSteer = curSteer + math.Clamp(nextSteer - curSteer, -slew, slew)
     end
     ent.SmoothSteer = nextSteer
-    ent:SetNWFloat("TBMG_Steer", ent.SmoothSteer)
+    if TBMG_SYNC then TBMG_SYNC.SetSteer(ent, ent.SmoothSteer) end
 
     -- Engine pitch modulation
     if ent.EnginePatch then

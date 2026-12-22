@@ -421,9 +421,11 @@ local SIGNALS = {
 local Workers = {}
 
 function TBMG_DOT.PostWorker(npc, yaw, side)
-    npc:SetNWBool("TBMG_DOTWorker", true)
-    npc:SetNWString("PrintName", "DOT Worker")
+    npc.IsDOTWorker = true
     npc.PrintName = "DOT Worker"
+    if TBMG_SYNC then
+        TBMG_SYNC.SetEntity(npc, { flags = TBMG_SYNC.F_DOT_WORKER, name = "DOT Worker" })
+    end
     npc:CapabilitiesRemove(CAP_MOVE_GROUND)       -- nothing gets to walk him off the job
     npc.TBMG_PostYaw = yaw
     npc.TBMG_Signals = SIGNALS[side or ""]

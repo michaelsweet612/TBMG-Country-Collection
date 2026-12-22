@@ -35,8 +35,10 @@ local function Send(suspect)
     if not IsValid(npc) then return nil end
     npc.TBMG_Ballistic, npc.MCPD_IsReinforcement = true, true
     npc.PrintName = "MCPD Ballistic SWAT"
-    npc:SetNWString("PrintName", npc.PrintName)
-    npc:SetNWBool("TBMG_Ballistic", true)
+    if TBMG_SYNC then
+        TBMG_SYNC.SetFlag(npc, TBMG_SYNC.F_BALLISTIC, true)
+        TBMG_SYNC.SetEntity(npc, { name = npc.PrintName })
+    end
     npc:SetMaxHealth(320)
     npc:SetHealth(320)
     local state = P.GetActiveMCPDTable and P.GetActiveMCPDTable()[npc]

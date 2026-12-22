@@ -42,17 +42,15 @@ local function Alive(npc) return IsValid(npc) and npc:Health() > 0 end
 
 local function Aim(npc, at)
     npc.TBMG_AimSet = CurTime()
-    if not npc:GetNWBool("TBMG_Aiming", false) then npc:SetNWBool("TBMG_Aiming", true) end
-    local was = npc.TBMG_AimSent
-    if not was or was:DistToSqr(at) > 36 then          -- only send it when it has really moved
-        npc.TBMG_AimSent = at
-        npc:SetNWVector("TBMG_AimAt", at)
-    end
+    npc.TBMG_AimingState = true
+    if TBMG_SYNC then TBMG_SYNC.SetAim(npc, true, at) end
 end
 
 local function Lower(npc)
-    if npc:GetNWBool("TBMG_Aiming", false) then npc:SetNWBool("TBMG_Aiming", false) end
-    npc.TBMG_AimSent = nil
+    if npc.TBMG_AimingState then
+        npc.TBMG_AimingState = false
+        if TBMG_SYNC then TBMG_SYNC.SetAim(npc, false) end
+    end
 end
 T.Aim, T.Lower = Aim, Lower
 

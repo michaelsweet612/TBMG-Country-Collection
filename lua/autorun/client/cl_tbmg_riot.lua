@@ -195,8 +195,10 @@ local function Built(kind)
 end
 
 local function KindOf(npc)
-    if npc:GetNWBool("TBMG_Ballistic", false) then return "ballistic" end
-    if npc:GetNWBool("TBMG_Riot", false) then return "riot" end
+    local S = TBMG_SYNC
+    if not S then return end
+    if S.HasFlag(npc, S.F_BALLISTIC) then return "ballistic" end
+    if S.HasFlag(npc, S.F_RIOT) then return "riot" end
 end
 
 -- ------------------------------------------------------------------ the arm that holds it

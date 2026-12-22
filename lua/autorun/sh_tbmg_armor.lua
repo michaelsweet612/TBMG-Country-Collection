@@ -30,16 +30,21 @@ end
 
 --- how much Suit 2 somebody has left (0 when they are not wearing a vest)
 function A.Get(ply)
-    if not IsValid(ply) then return 0 end
-    return ply:GetNWInt("TBMG_Suit2", 0)
+    if not (IsValid(ply) and TBMG_SYNC) then return 0 end
+    local val = TBMG_SYNC.GetSuit2(ply)
+    return val
 end
 
 --- which tier they are wearing ("" for none)
 function A.Style(ply)
-    return IsValid(ply) and ply:GetNWString("TBMG_Suit2Style", "") or ""
+    if not (IsValid(ply) and TBMG_SYNC) then return "" end
+    local _, _, style = TBMG_SYNC.GetSuit2(ply)
+    return style
 end
 
 --- how much their armour held when it was new
 function A.Max(ply)
-    return IsValid(ply) and ply:GetNWInt("TBMG_Suit2Max", 100) or 100
+    if not (IsValid(ply) and TBMG_SYNC) then return 100 end
+    local _, maxVal = TBMG_SYNC.GetSuit2(ply)
+    return maxVal
 end

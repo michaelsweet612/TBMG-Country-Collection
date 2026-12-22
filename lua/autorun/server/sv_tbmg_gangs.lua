@@ -50,8 +50,9 @@ function G.Init(npc, colour, gun)
     npc.PrintName, npc.TBMGCivType = name, "gang_" .. colour
     npc.IsTBMGCivilian = false                      -- not for the everyday civilian errands
     npc:SetName(name)
-    npc:SetNWString("TBMG_Gang", colour)
-    npc:SetNWString("PrintName", name)
+    if TBMG_SYNC then
+        TBMG_SYNC.SetEntity(npc, { gang = colour, civType = "gang_" .. colour })
+    end
     npc:SetKeyValue("spawnflags", tostring(bit.bor(npc:GetSpawnFlags(), 1048576)))     -- nobody can recruit them with "use"
     if TBMG_GANG_Dress then TBMG_GANG_Dress(npc, colour) end
     npc:SetMaxHealth(crew.health)

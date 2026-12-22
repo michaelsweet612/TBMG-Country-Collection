@@ -15,7 +15,7 @@ end
 -- bodies keep their colors on
 local function DressBody(owner, ragdoll)
     if not (IsValid(owner) and IsValid(ragdoll)) then return end
-    local colour = owner:GetNWString("TBMG_Gang", "")
+    local colour = (TBMG_SYNC and TBMG_SYNC.GetGang(owner)) or owner.TBMG_Gang or ""
     if colour ~= "" then TBMG_GANG_Dress(ragdoll, colour) end
 end
 hook.Add("CreateEntityRagdoll", "TBMG_Gang_Clothes", DressBody)
