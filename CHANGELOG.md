@@ -2,6 +2,11 @@
 
 What changed in each release.
 
+## v1.3.5
+
+- Fixed the STOP sign posts and plate backs appearing red instead of grey metal: after flipping the sign texture in v1.3.4, the steel UV `(0.5, 0.9)` landed inside the red octagon. Moved the post and back-plate UVs in `stopsign.vvd` (and `signs.py`) to `(0.5, 0.1)` so they sample the grey steel band while keeping the STOP and yellow faces intact.
+- Nothing removed.
+
 ## v1.3.4
 
 - Fixed the STOP signs: the sheet was read upside down, so the red plate showed grey steel and a flipped yellow plate, and "STOP" was upside down. The texture is flipped to match the model, so every sign in the map reads correctly without recompiling the map.
