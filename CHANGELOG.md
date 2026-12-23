@@ -2,6 +2,11 @@
 
 What changed in each release.
 
+## v1.3.4
+
+- Fixed the STOP signs: the sheet was read upside down, so the red plate showed grey steel and a flipped yellow plate, and "STOP" was upside down. The texture is flipped to match the model, so every sign in the map reads correctly without recompiling the map.
+- Removed nothing.
+
 ## v1.3.3
 
 - Added a `tbmg_stopsigns` console command that tells you which map you are on, whether the STOP sign model is installed, and how far the nearest of the map's 47 STOP signs is. `tbmg_stopsigns_goto` takes you next to it (superadmin or singleplayer).
