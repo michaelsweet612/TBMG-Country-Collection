@@ -45,7 +45,10 @@ def junction_stops(v, ns, ew, avenue_x, avenue_y, curb):
 
 
 def _font(size):
-    return ImageFont.truetype("C:/Windows/Fonts/arialbd.ttf", size)
+    for path in ("C:/Windows/Fonts/arialbd.ttf", "/usr/share/fonts/truetype/liberation/LiberationSans-Bold.ttf", "/usr/share/fonts/truetype/dejavu/DejaVuSans-Bold.ttf"):
+        if os.path.isfile(path):
+            return ImageFont.truetype(path, size)
+    return ImageFont.load_default()
 
 
 def _faces():
@@ -63,14 +66,17 @@ def _faces():
     return im
 
 
-def main():
+def main(vtf_only=False):
     from meshlib import Mesh, write_smd, blank_smd, write_phys_smd, cuboid, vmt, outward
     import build
     os.makedirs(MAT, exist_ok=True)
     os.makedirs(OUT, exist_ok=True)
-    build.write_vtf(os.path.join(MAT, "stopsign.vtf"), _faces())
+    build.write_vtf(os.path.join(MAT, "stopsign.vtf"), _faces().transpose(Image.FLIP_TOP_BOTTOM))   # the model reads the sheet bottom-up
     vmt(os.path.join(MAT, "stopsign.vmt"), "VertexLitGeneric", {"$basetexture": "models/tbmg/props/stopsign", "$halflambert": 1, "$nocull": 1})
 
+    if vtf_only:
+        print("stop sign texture rebuilt")
+        return
     m = Mesh()
     plain = [(0.5, 0.9)] * 3
 
@@ -125,4 +131,4 @@ def main():
 
 
 if __name__ == "__main__":
-    main()
+    main(vtf_only="--texture" in sys.argv)
