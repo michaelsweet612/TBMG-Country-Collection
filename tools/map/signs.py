@@ -78,12 +78,12 @@ def main(vtf_only=False):
         print("stop sign texture rebuilt")
         return
     m = Mesh()
-    plain = [(0.5, 0.9)] * 3
+    plain = [(0.5, 0.1)] * 3
 
     def steel(a, b, c):
         m.tri(a, b, c, "stopsign", plain)
     post = Mesh()
-    post.box((0.9, 0, 55), (0.9, 1.4, 55), ("stopsign", (0.5, 0.9)))              # the post
+    post.box((0.9, 0, 55), (0.9, 1.4, 55), ("stopsign", (0.5, 0.1)))              # the post
     outward(post, lambda _: (0.9, 0, 55))
     m.extend(post)
 
