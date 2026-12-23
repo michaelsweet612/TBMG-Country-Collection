@@ -2,6 +2,11 @@
 
 What changed in each release.
 
+## v1.3.3
+
+- Added a `tbmg_stopsigns` console command that tells you which map you are on, whether the STOP sign model is installed, and how far the nearest of the map's 47 STOP signs is. `tbmg_stopsigns_goto` takes you next to it (superadmin or singleplayer).
+- Nothing removed. The signs are already compiled into `tbmg_main_city.bsp` (47 of them, on the side streets and the highway slip roads; the big avenues use traffic lights instead). They are missing only on `tbmg_main_city_optimized`, the older city, or on an outdated copy of the map file, so the check points that out instead of leaving you guessing.
+
 ## v1.3.0
 
 - Vehicle wheels turn and steer. A camera inside a vehicle sees out instead of showing the inside.
