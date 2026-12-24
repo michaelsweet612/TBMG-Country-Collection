@@ -27,8 +27,8 @@ DEEP = 64
 DRIVES = [(-14100, 200), (-13200, 200), (MAIN_Y, WIDE), (-11600, 200), (-10900, 200)]     # what crosses the ditch: y, width
 OFFSET = MAIN_Y + 8200
 # the ground that buildings and yards take up, so that no tree is planted on it
-TAKEN = [(-10900, -12200, -5900, -10300), (-2800, -12250, -2000, -11700), (-10900, -10500, -10200, -10000),
-         (-3200, -11350, -2700, -11000), (-3200, -14600, -2700, -14200), (1200, -14300, 2500, -13300)]
+TAKEN = [(-10900, -12200, -5900, -10300), (-3100, -12180, -1420, -10580), (-10900, -10500, -10200, -10000),
+         (-3440, -11350, -3080, -11000), (-3200, -14600, -2700, -14200), (1200, -14300, 2500, -13300)]
 
 
 def scatter(rng, x0, y0, x1, y1, n):
@@ -299,20 +299,88 @@ def farm(v, rng, night):
         v.node(x, y + o, 12)
 
 
-def sheriff(v, night):
-    x0, y0, x1, y1 = -2680, MAIN_Y + 260, -2180, MAIN_Y + 580
-    v.walls.append((x0, y0, x1, y1))
-    v.box(x0, y0, -8, x1, y1, 144, "brick/brickwall001a", lm=48)
-    v.box(x0 - 8, y0 - 8, 144, x1 + 8, y1 + 8, 164, TRIM, detail=True)
-    mid = (x0 + x1) // 2
-    v.box(mid - 30, y0 - 4, 0, mid + 30, y0, 112, TRIM, detail=True)
-    v.box(mid - 24, y0 - 6, 0, mid + 24, y0 - 4, 106, WOOD, detail=True)
-    for x in (x0 + 100, x1 - 100):
-        board(v, "tbmg/map/lit_window" if night else "tbmg/map/window", x, y0 - 1, 40, 80, 64, "s", pixels=(64, 128))
-    board(v, "tbmg/map/sign_sheriff%s" % ("_lit" if night else ""), mid, y0 - 10, 114, 208, 52, "s")
+def sheriff(v, rng, night):
+    """The Main Country Sheriff Department: one-storey explorable station with lobby, sheriff office,
+    holding cells, and a much larger countryside walled backyard with an officers' gate and patrol carport."""
+    import interiors
+    import town
+    curb = interiors.CURB
+    iron = "metal/metalwall048a"
+    x0, y0, x1, y1 = -3040, -12120, -1480, -10660                         # huge countryside compound (1560 x 1460)
+    bx0, by0, bx1, by1 = -2640, -11920, -1620, -11400                     # 1-storey explorable station (1020 x 520)
+    cx = (bx0 + bx1) // 2
+    v.box(x0, y0, -8, x1, y1, curb, {"top": "tbmg/map/lot", "sides": "tbmg/map/curb"}, detail=True, lm=48)
+    g, = interiors.shell(v, bx0, by0, bx1, by1, 1, "brick", night, inner=PLASTER, floor_mat=interiors.TILE,
+                         doors=2, vent=("e", by0 + 240))
+    from vmf import sign as wall_sign
+    wall_sign(v, "sheriff", night, cx, by0 - 8, g + 168, "s", width=512)
+    # lobby desk, dispatch terminal, sheriff's desk, coffee/food counter, and 3 holding cells
+    v.box(cx - 140, by0 + 180, g, cx + 100, by0 + 216, g + 40, WOOD, detail=True, lm=16)
+    v.ent("ent_mcpd_terminal", origin="%d %d %d" % (cx + 180, by0 + 210, g + 2), angles="0 270 0")
+    v.ent("ent_mcpd_food", origin="%d %d %d" % (bx0 + 120, by1 - 80, g + 12), angles="0 0 0")
+    # sheriff's corner office desk + locker cabinet on the west side
+    v.box(bx0 + 60, by0 + 240, g, bx0 + 180, by0 + 286, g + 34, WOOD, detail=True, lm=16)
+    v.box(bx0 + 24, by1 - 220, g, bx0 + 54, by1 - 120, g + 96, iron, detail=True, lm=16)
+    interiors.cells(v, night, cx - 20, bx1 - interiors.WALL, by1 - 210, by1 - interiors.WALL, g, prefix="tbmg_sheriff_cell")
+    for px, py in ((bx0 + 220, by0 + 140), (cx + 180, by0 + 140), (bx0 + 220, by1 - 140), (cx, by0 + 290)):
+        interiors.light(v, px, py, g + interiors.STOREY - 36, night)
+    for px, py in ((cx, by0 + 110), (bx0 + 220, by0 + 200), (cx + 180, by0 + 240), (bx0 + 220, by1 - 140), (cx + 160, by1 - 260)):
+        v.node(px, py, g + 8)
+
+    # big walled backyard behind the station (1560 x 740) with officers' sliding vehicle gate + side door
+    back = by1
+    top = curb + 150
+
+    def yard_wall(a, b, c, d):
+        v.box(a, b, curb, c, d, top, CONCRETE, detail=True)
+        v.box(a, b, top, c, d, top + 6, iron, detail=True)
+
+    yard_wall(x0, back, x0 + 16, y1)
+    yard_wall(x0, y1 - 16, x1, y1)
+    yard_wall(x1 - 16, back, x1, y1)
+    yard_wall(bx1, back - 16, x1, back)
+    yard_wall(x0, back - 16, x0 + 24, back)
+    yard_wall(x0 + 256, back - 16, x0 + 272, back)                        # between vehicle gate and pedestrian door
+    yard_wall(x0 + 320, back - 16, bx0, back)
+    v.box(x0 + 272, back - 16, curb + 108, x0 + 320, back, top, CONCRETE, detail=True)
+    # officers' sliding gate (opens for on-duty officers & patrol vehicles via sv_tbmg_places.lua)
+    with v.group("func_door", targetname="tbmg_sheriff_gate", movedir="0 180 0", speed=90, wait=-1, lip=4,
+                 spawnflags=0, dmg=0, forceclosed=0):
+        for z in (curb + 6, curb + 60, curb + 120):
+            v.box(x0 + 22, back - 24, z, x0 + 258, back - 18, z + 8, iron)
+        for x in range(x0 + 22, x0 + 256, 18):
+            v.box(x, back - 23, curb + 6, x + 6, back - 19, top, iron)
+    town.target(v, "tbmg_sheriff_gate_at", x0 + 140, back - 20, curb + 40)
+    v.barred.append(((x0 + 14, back - 20), (x0 + 264, back - 20)))
+    interiors.door(v, x0 + 296, back - 8, curb)
+    interiors.through(v, x0 + 296, back - 8, curb)
+    board(v, "tbmg/map/sign_authorized%s" % ("_lit" if night else ""), x0 + 356, back - 18, curb + 70, 112, 28, "s")
+
+    # covered countryside patrol carport at the north-east corner of the big backyard
+    cp_x0, cp_y0, cp_x1, cp_y1 = x1 - 660, y1 - 300, x1 - 40, y1 - 32
+    for px in (cp_x0, (cp_x0 + cp_x1) // 2, cp_x1 - 12):
+        for py in (cp_y0, cp_y1 - 12):
+            v.box(px, py, curb, px + 12, py + 12, curb + 128, iron, detail=True)
+    v.box(cp_x0 - 8, cp_y0 - 8, curb + 128, cp_x1 + 8, cp_y1 + 8, curb + 140,
+          {"top": ROOF, "sides": iron, "bottom": PLASTER}, detail=True)
+
+    # 6 cruiser parking bays along the north wall + front visitor bays
+    for i in range(6):
+        px = x0 + 240 + i * 200
+        v.box(px, y1 - 260, curb, px + 4, y1 - 40, curb + 1, TRIM, detail=True, lm=64)
+    for px in range(bx0 + 80, bx1 - 60, 220):
+        v.box(px, y0 + 16, curb, px + 4, y0 + 140, curb + 1, TRIM, detail=True, lm=64)
+
+    for px, py in ((x0 + 140, y0 + 260), (x0 + 140, back - 180), (x0 + 140, back + 180), (x0 + 140, y1 - 340),
+                   (cx - 260, y1 - 340), (cx + 260, y1 - 340), (x1 - 200, y1 - 340), (cx - 260, y0 + 120), (cx + 260, y0 + 120)):
+        v.node(px, py, curb + 8)
+    v.link(v.node(x0 + 296, back - 70, curb + 8), v.node(x0 + 296, back + 60, curb + 8))
     if night:
-        v.ent("light", origin="%d %d 120" % (mid, y0 - 70), _light="255 210 140 220", _quadratic_attn=1, _fifty_percent_distance=150,
-              _zero_percent_distance=600)
+        for px in (x0 + 240, cx, x1 - 260):
+            v.ent("light", origin="%d %d %d" % (px, y1 - 340, 220), _light="255 232 190 260", _quadratic_attn=1,
+                  _fifty_percent_distance=300, _zero_percent_distance=950)
+        v.ent("light", origin="%d %d 140" % (cx, by0 - 70), _light="255 214 150 220", _quadratic_attn=1,
+              _fifty_percent_distance=180, _zero_percent_distance=650)
 
 
 def _place_signs(v, land):
@@ -376,8 +444,8 @@ def build(v, rng, night):
         far = -3900 if cy in (-14100, -11600) else -3450
         shut_house(v, far, cy - 180, far + 360, cy + 180, night, rng, floors=size)
     farm(v, rng, night)
-    sheriff(v, night)
-    for x0, y0 in ((-3100, -14500), (-6900, -10640), (-10800, -10450), (-3000, -11260)):
+    sheriff(v, rng, night)
+    for x0, y0 in ((-3100, -14500), (-6900, -10640), (-10800, -10450), (-3340, -11260)):
         shed(v, x0, y0, x0 + 200, y0 + 150)
     _place_signs(v, land)
     _offroad_trees(v, rng, land)

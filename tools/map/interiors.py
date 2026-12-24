@@ -329,7 +329,7 @@ def sign_front(v, key, night, x, y, z):
     sign(v, key, night, x, y, z, "s", width=256)
 
 
-def cells(v, night, x0, x1, y0, y1, floor):
+def cells(v, night, x0, x1, y0, y1, floor, prefix="tbmg_cell"):
     """solid holding cells: a heavy door that slides sideways, worked only by the button outside it,
     with a little window; inside a bunk, a toilet and a mirror that shows nothing"""
     top = floor + STOREY - 16
@@ -342,7 +342,7 @@ def cells(v, night, x0, x1, y0, y1, floor):
         for p, q, lo, hi in ((a + 12, mid - 32, floor, top), (mid + 32, b, floor, top), (mid - 32, mid + 32, floor + 112, top)):
             if q > p:
                 v.box(p, y0, lo, q, y0 + 12, hi, solid, detail=True, lm=16)
-        name = "tbmg_cell_%d" % i
+        name = "%s_%d" % (prefix, i)
         with v.group("func_door", targetname=name, movedir="0 0 0", speed=70, wait=-1, lip=4, spawnflags=0, dmg=0, forceclosed=0):
             y = y0 - 8
             for p, q, lo, hi in ((mid - 36, mid + 36, floor, floor + 72), (mid - 36, mid + 36, floor + 92, floor + 116),

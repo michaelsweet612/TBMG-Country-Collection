@@ -153,20 +153,26 @@ hook.Add("PlayerUse", "TBMG_Places", function(ply, ent)
 end)
 
 -- ============================================================================
--- THE OFFICERS' GATE AT THE POLICE DEPARTMENT
+-- THE OFFICERS' GATES (MCPD + MAIN COUNTRY SHERIFF DEPARTMENT)
 -- ============================================================================
 timer.Create("TBMG_PoliceGate", 0.6, 0, function()
     if not ourMap() then return end
-    local at = markPos("tbmg_police_gate_at")
-    local gate = mark("tbmg_police_gate")
-    if not at or not gate then return end
-    local near = false
-    for _, e in ipairs(ents.FindInSphere(at, 330)) do
-        if officer(e) then near = true break end
-    end
-    if near ~= (gate.TBMG_Open == true) then
-        gate.TBMG_Open = near
-        gate:Fire(near and "Open" or "Close")
+    for _, pair in ipairs({
+        { "tbmg_police_gate_at", "tbmg_police_gate" },
+        { "tbmg_sheriff_gate_at", "tbmg_sheriff_gate" },
+    }) do
+        local at = markPos(pair[1])
+        local gate = mark(pair[2])
+        if at and gate then
+            local near = false
+            for _, e in ipairs(ents.FindInSphere(at, 330)) do
+                if officer(e) then near = true break end
+            end
+            if near ~= (gate.TBMG_Open == true) then
+                gate.TBMG_Open = near
+                gate:Fire(near and "Open" or "Close")
+            end
+        end
     end
 end)
 
