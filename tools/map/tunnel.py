@@ -1,5 +1,5 @@
 """Out west past the countryside: the dirt road runs into a long tunnel under a mountain that reaches the sky, and on
-the far side, in a valley of its own, stands the TBMG supermarket.  The only way there is through the tunnel.
+the far side, in a valley of its own, stands the Seafood Superstore.  The only way there is through the tunnel.
 
 The mountains are the same two things as the hills: hidden solid cores (nodraw, they block the view and the way)
 under shells of displacements that give them their shape.
@@ -133,7 +133,12 @@ def supermarket(v, night):
     v.walls.append(STORE)
     v.box(x0, y0, -8, x1, y1, g, {"top": "tbmg/map/floor_light", "sides": CONCRETE}, detail=True, lm=32)
     for r in ((x0, y0, x1, y0 + 16), (x0, y1 - 16, x1, y1), (x0, y0 + 16, x0 + 16, y1 - 16)):
-        v.box(r[0], r[1], g, r[2], r[3], top, wall, lm=32)
+        v.box(r[0], r[1], -64, r[2], r[3], top, wall, lm=32)
+    # occluders inside the solid outer walls so standing behind the Seafood Superstore culls everything on the far side
+    with v.group("func_occluder", StartActive=1):
+        v.box(x0 + 2, y0 + 2, g, x0 + 14, y1 - 2, top - 4, "tools/toolsoccluder")
+        v.box(x0 + 16, y0 + 2, g, x1 - 16, y0 + 14, top - 4, "tools/toolsoccluder")
+        v.box(x0 + 16, y1 - 14, g, x1 - 16, y1 - 2, top - 4, "tools/toolsoccluder")
     # the front: two wide ways in, with windows between and beside them
     openings = [(mid - 260, mid - 132), (mid + 132, mid + 260)]
     at = y0 + 16
@@ -149,6 +154,10 @@ def supermarket(v, night):
     v.box(x0, y0, top, x1, y1, top + 16, {"top": "tbmg/map/roof_top", "bottom": "tbmg/map/plaster", "sides": CONCRETE}, lm=48)
     sign_text = "tbmg/map/sign_supermarket%s" % ("_lit" if night else "")
     board(v, sign_text, x1 + 4, mid, top - 40, 512, 128, "e")
+    # fresh seafood counter along the back wall (chilled ice bed + glass display)
+    v.box(x0 + 16, y0 + 220, g, x0 + 76, y1 - 220, g + 38, {"top": "tbmg/map/floor_light", "sides": "tbmg/map/trim"}, detail=True, lm=32)
+    v.box(x0 + 72, y0 + 220, g + 38, x0 + 76, y1 - 220, g + 68, "glass/glasswindow007a", detail=True, lm=32)
+    v.box(x0 + 16, y0 + 220, g + 68, x0 + 76, y1 - 220, g + 72, "metal/metalwall048a", detail=True, lm=32)
     # aisles
     for row in range(6):
         y = y0 + 180 + row * 228

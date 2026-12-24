@@ -306,15 +306,17 @@ def turnarounds(v, night):
                   128, 32, face)
 
 
-def occluders(v, most=40):
-    """a hidden box inside each of the biggest buildings: what is wholly behind one is not drawn at all"""
+def occluders(v, most=96):
+    """a hidden box inside each solid building from ground level to roof: anything behind the wall is not drawn at all"""
     solid = []
     for x0, y0, x1, y1 in v.walls:
-        tall = [b for b in v.boxes if b[0] == x0 and b[1] == y0 and b[3] == x1 and b[4] == y1 and b[5] - b[2] >= 300]
-        if tall and x1 - x0 >= 400 and y1 - y0 >= 400:
-            b = tall[0]
-            solid.append(((x1 - x0 + y1 - y0) * (b[5] - b[2]), x0, y0, b[2], x1, y1, b[5]))
-    for _, x0, y0, z0, x1, y1, z1 in sorted(solid, reverse=True)[:most]:     # each costs a little to test, so only the biggest
+        parts = [b for b in v.boxes if b[0] == x0 and b[1] == y0 and b[3] == x1 and b[4] == y1]
+        if parts and x1 - x0 >= 320 and y1 - y0 >= 320:
+            z0 = max(min(b[2] for b in parts), -8)
+            z1 = max(b[5] for b in parts)
+            if z1 - z0 >= 240:
+                solid.append(((x1 - x0 + y1 - y0) * (z1 - z0), x0, y0, z0, x1, y1, z1))
+    for _, x0, y0, z0, x1, y1, z1 in sorted(solid, reverse=True)[:most]:
         with v.group("func_occluder", StartActive=1):
             v.box(x0 + 24, y0 + 24, z0 + 8, x1 - 24, y1 - 24, z1 - 8, "tools/toolsoccluder")
 

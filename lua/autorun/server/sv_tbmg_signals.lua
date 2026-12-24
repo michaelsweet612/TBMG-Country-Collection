@@ -9,7 +9,7 @@ local S = TBMG_SIGNALS
 local GREEN, YELLOW, RED = 0, 1, 2
 local MIN_GREEN, MAX_GREEN = 5, 15          -- seconds, when somebody is waiting the other way
 local lights = {}                           -- [junction id] = { phase, stage, since, posts }
-local stops = {}                            -- [junction id] = which way has to stop (tbmg_main_city's STOP signs)
+local stops = {}                            -- [junction id] = which way stops: 1 EW, 2 NS, 3 all-way (4-way stop)
 
 --- "1": only on our own maps, "2": on any map with roads, "0": off
 local function Enabled()
@@ -24,7 +24,7 @@ local function PhaseOf(dx, dy) return math.abs(dx) >= math.abs(dy) and 1 or 2 en
 function S.State(j, dx, dy, ent)
     local stop = stops[j]
     if stop then
-        if PhaseOf(dx, dy) ~= stop or not IsValid(ent) then return nil end
+        if (stop ~= 3 and PhaseOf(dx, dy) ~= stop) or not IsValid(ent) then return nil end
         -- stand a moment at the line, then take a turn like at any junction
         local now = CurTime()
         if ent.TBMG_StopAt == j and now > ent.TBMG_StopTill and now - ent.TBMG_StopTill < 8 then return nil end
@@ -73,7 +73,13 @@ function S.Place()
                 local d = (j.x - sign.x) ^ 2 + (j.y - sign.y) ^ 2
                 if d < bestDist and not j.highway then bestDist, bestId = d, id end
             end
-            if bestId then stops[bestId] = sign.phase end
+            if bestId then
+                if stops[bestId] and stops[bestId] ~= sign.phase then
+                    stops[bestId] = 3                                        -- both EW and NS stop signs = 4-way stop
+                else
+                    stops[bestId] = sign.phase
+                end
+            end
         end
         for index, spot in ipairs(TBMG_MAPDATA.signals) do
             local best, bestDist, bestId = nil, 500 * 500, nil

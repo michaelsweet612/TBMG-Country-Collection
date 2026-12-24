@@ -1,0 +1,6 @@
+"VertexLitGeneric"
+{
+	"$basetexture" "models/tbmg/props/yieldsign"
+	"$halflambert" "1"
+	"$nocull" "1"
+}

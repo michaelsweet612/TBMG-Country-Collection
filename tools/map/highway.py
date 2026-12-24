@@ -262,15 +262,15 @@ def interchange(v, centre, o, a, out):
             one_way(v, x, y, DECK, a[0] * way, a[1] * way)
             # no way in here: it is the end of the slip road that comes up off the highway
             if (side == 1) == inner:
-                # ... and whoever comes up it stops before joining; the road across does not
+                # ... and whoever comes up it stops before joining; the road across does not (2-way STOP)
                 hx, hy = -a[0] * side, -a[1] * side                       # the way they drive on the flat piece
                 sx, sy = pt((near0 + near1) / 2, side * 300)
-                signs.stop(v, sx + hy * 138, sy - hx * 138, BRIDGE, hx, hy)
+                signs.stop(v, sx + hy * 138, sy - hx * 138, BRIDGE, hx, hy, cross=True)
             else:
-                # the way on to the highway: stop before joining it (a sign only; the traffic already waits for a gap)
+                # the way on to the highway: YIELD before merging onto highway traffic
                 hx, hy = a[0] * way, a[1] * way
                 sx, sy = pt(lo + SLIP / 2, side * 2150)
-                signs.stop(v, sx + hy * (SLIP / 2 - 34), sy - hx * (SLIP / 2 - 34), DECK, hx, hy, traffic=False)
+                signs.yield_sign(v, sx + hy * (SLIP / 2 - 34), sy - hx * (SLIP / 2 - 34), DECK, hx, hy)
                 for u in (near0 + 16, near1 - 16):
                     x, y = pt(u, side * 320)
                     no_entry(v, x, y, BRIDGE, -a[0] * side, -a[1] * side)

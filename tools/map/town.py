@@ -290,7 +290,7 @@ def hood(v, rng, night, house, lamp):
     v.static("models/props_foliage/tree_dead02.mdl", cx, cy, 0, 40)
     v.box(cx - 256, cy + 590, 0, cx + 256, 1944, 2, {"top": ("tbmg/map/road_lane", "[1 0 0 %g] 1" % (-(cx - 256)), "[0 -1 0 0] 1"),
                                                      "sides": "tbmg/map/curb"}, detail=True, lm=48)
-    signs.stop(v, cx + 280, 1900, 0, 0, 1)                          # leaving the roundabout: the road across carries on
+    signs.stop(v, cx + 280, 1900, 0, 0, 1, cross=True)               # leaving the roundabout: the road across carries on
     board(v, "tbmg/map/sign_hood%s" % ("_lit" if night else ""), cx + 360, 1860, 50, 160, 40, "n")
     for px in (cx + 292, cx + 424):
         v.box(px, 1858, 0, px + 4, 1862, 50, IRON, detail=True)

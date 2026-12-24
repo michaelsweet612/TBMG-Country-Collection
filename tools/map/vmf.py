@@ -280,7 +280,7 @@ class Vmf:
                 fade = 1800                               # small things fade away at a distance
             elif "gravestone" in model or "gaspump" in model or "hedge_" in model:
                 fade = 2800
-            elif "stopsign" in model or "traffic_light" in model:
+            elif "stopsign" in model or "yieldsign" in model or "traffic_light" in model:
                 fade = 4200
             elif "tree_" in model or "fallentree" in model or "rockgranite" in model:
                 fade = 5200

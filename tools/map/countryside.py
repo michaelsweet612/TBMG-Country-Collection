@@ -7,6 +7,7 @@ a sheriff's office and an abandoned house (haunted.py)."""
 import math
 
 import mountain
+import signs
 from vmf import board
 
 LAND, LAND_MUD, EARTH = "tbmg/map/land", "tbmg/map/land_mud", "tbmg/map/earth"
@@ -314,6 +315,54 @@ def sheriff(v, night):
               _zero_percent_distance=600)
 
 
+def _place_signs(v, land):
+    """STOP signs in the countryside:
+    - Streets entering the main road (MAIN_Y): 2-way STOP with 'CROSS TRAFFIC DOES NOT STOP' (cross=True)
+    - Neighborhood drives & off-road trails entering a dirt road: regular STOP without plaque (cross=False)"""
+    half = WIDE // 2
+    # Two neighborhood street approaches (north and south SIDE_X) entering the main road (MAIN_Y)
+    for x, y, hx, hy in (
+        (SIDE_X - half - 24, MAIN_Y + half + 24, 0, -1),              # north neighborhood street -> main road
+        (SIDE_X + half + 10, MAIN_Y - half - 24, 0, 1),               # south neighborhood street -> main road (west of ditch)
+        (-8950 - 112 - 24, MAIN_Y + half + 24, 0, -1),                # farm lane -> main road
+        (-1100 - 256 - 24, MAIN_Y + half + 24, 0, -1),                # south bridge approach -> main road
+    ):
+        signs.stop(v, x, y, int(round(land.height(x, y))), hx, hy, traffic=True, cross=True)
+
+    # Neighborhood streets/drives entering the dirt road SIDE_X: regular STOP (no bottom plaque)
+    for cy, width in DRIVES:
+        if cy != MAIN_Y:
+            x, y = SIDE_X + half + 10, cy + width // 2 + 14           # x=-4998 (strictly west of DITCH=-4990), driver's right
+            signs.stop(v, x, y, int(round(land.height(x, y))), -1, 0, traffic=False, cross=False)
+
+    # Off-road mud loop exits entering the dirt road MAIN_Y from the south: regular STOP (no bottom plaque)
+    for mx in (-6600, -9700):
+        x, y = mx + 160 + 24, MAIN_Y - half - 24
+        signs.stop(v, x, y, int(round(land.height(x, y))), 0, 1, traffic=False, cross=False)
+
+
+def _offroad_trees(v, rng, land):
+    """Dense forest around the mud loop and mounds off-roading trails south of MAIN_Y."""
+    models = ["tree_pine05", "tree_pine06", "tree_deciduous_02a", "tree_deciduous_03a", "tree_poplar_01", "oak_tree01"]
+    weights = [30, 30, 16, 12, 8, 4]
+    placed = []
+    tries = 0
+    while len(placed) < 90 and tries < 4000:
+        tries += 1
+        x = rng.randint(-11120, -5600)
+        y = rng.randint(-14680, MAIN_Y - WIDE // 2 - 90)
+        model = rng.choices(models, weights=weights, k=1)[0]
+        room = 130 if model == "oak_tree01" else 55
+        if not land.clear(x, y, room):
+            continue
+        min_gap = 240 if model == "oak_tree01" else 175
+        if any((x - px) ** 2 + (y - py) ** 2 < min_gap * min_gap for px, py in placed):
+            continue
+        z = int(round(land.height(x, y))) - 10
+        v.static("models/props_foliage/%s.mdl" % model, x, y, z, rng.randint(0, 359), fade=4600)
+        placed.append((x, y))
+
+
 def build(v, rng, night):
     land = Land(rng)
     land.build(v)
@@ -335,4 +384,6 @@ def build(v, rng, night):
     sheriff(v, night)
     for x0, y0 in ((-3100, -14500), (-6900, -10640), (-10800, -10450), (-3000, -11260)):
         shed(v, x0, y0, x0 + 200, y0 + 150)
+    _place_signs(v, land)
+    _offroad_trees(v, rng, land)
     return land
