@@ -22,7 +22,13 @@ SIDE_X = -5200                              # the potholed road north and south 
 RAMP_FOOT = -12000                          # where the road off the south bridge reaches the ground
 WIDE = 384
 DITCH = (-4990, -4690)                      # beside the potholed road, to the east
-DITCH_Y = (-14600, -10700)
+DITCH_Y = (-14600, -10400)                  # continues north via fake highway & hill culverts straight into the south canal
+# open concrete drainage channel segments outside REGION connecting the ditch under the south highway & hill into the south canal
+DITCH_SEGMENTS = [
+    (DITCH[0], -10400, DITCH[1], -10000),   # countryside north edge to south highway embankment
+    (DITCH[0], -8400, DITCH[1], -7600),     # north side of south highway to south perimeter hill
+    (DITCH[0], -6500, DITCH[1], -6064),     # north side of south perimeter hill into south canal wall
+]
 DEEP = 64
 DRIVES = [(-14100, 200), (-13200, 200), (MAIN_Y, WIDE), (-11600, 200), (-10900, 200)]     # what crosses the ditch: y, width
 OFFSET = MAIN_Y + 8200
@@ -175,6 +181,30 @@ class Land:
         return all(w.distance(x, y) > w.half + w.bank + room for w in self.ways)
 
 
+def culvert_portal(v, x0, x1, edge_y, into_dir):
+    """a concrete culvert headwall & dark fake water tunnel mouth entering an embankment or hill at `edge_y`
+    (`into_dir` = +1 heading north into the bank, -1 heading south into the bank)"""
+    ta, tb = sorted((edge_y - into_dir * 84, edge_y + into_dir * 16))
+    # airtight concrete end-cap below ground behind the black backing so there are zero VVIS leaks
+    ea, eb = sorted((edge_y, edge_y + into_dir * 16))
+    v.box(x0, ea, -DEEP - 16, x1, eb, 0, CONCRETE, detail=False, lm=64)
+    # concrete tunnel roof and flanking side walls
+    v.box(x0 - 20, ta, 32, x1 + 20, tb, 52, CONCRETE, detail=True, lm=32)
+    v.box(x0 - 20, ta, 0, x0 + 24, tb, 32, CONCRETE, detail=True, lm=32)
+    v.box(x1 - 24, ta, 0, x1 + 20, tb, 32, CONCRETE, detail=True, lm=32)
+    # headwall parapet & wing walls at the tunnel mouth
+    ha, hb = sorted((edge_y - into_dir * 84, edge_y - into_dir * 68))
+    v.box(x0 - 52, ha, -DEEP, x0 + 24, hb, 64, CONCRETE, detail=True, lm=32)
+    v.box(x1 - 24, ha, -DEEP, x1 + 52, hb, 64, CONCRETE, detail=True, lm=32)
+    v.box(x0 - 52, ha, 52, x1 + 52, hb, 64, CONCRETE, detail=True, lm=32)
+    # pitch-black recessed backing inside the tunnel so it reads as a deep water culvert
+    ba, bb = sorted((edge_y - into_dir * 4, edge_y + into_dir * 8))
+    v.box(x0 + 22, ba, -DEEP, x1 - 22, bb, 34, "tools/toolsblack", detail=True)
+    # iron culvert grate recessed inside the tunnel mouth
+    ga, gb = sorted((edge_y - into_dir * 48, edge_y - into_dir * 44))
+    v.grate(x0 + 24, ga, -16, x1 - 24, gb, 32)
+
+
 def ditch(v):
     x0, x1 = DITCH
     mid = (x0 + x1) / 2
@@ -188,6 +218,24 @@ def ditch(v):
         for p, q in ((x0, mid - 36), (mid + 36, x1)):
             v.box(p, a, -DEEP - 8, q, b, -10, {"sides": CONCRETE, "top": CONCRETE}, detail=True)
         v.box(x0, a, -8, x1, b, -3, {"top": EARTH, "sides": CONCRETE, "bottom": CONCRETE}, detail=True)
+    # concrete transition wing collar where the earthen countryside ditch meets the concrete channel at y = -10400
+    v.box(x0 - 16, -10424, -DEEP - 16, x0 + 24, -10400, 8, CONCRETE, detail=False, lm=48)
+    v.box(x1 - 24, -10424, -DEEP - 16, x1 + 16, -10400, 8, CONCRETE, detail=False, lm=48)
+    # concrete-lined open ditch segments carrying the water north under the highway & south hill right into the south canal
+    for sx0, sy0, sx1, sy1 in DITCH_SEGMENTS:
+        v.box(sx0, sy0, -DEEP - 16, sx1, sy1, -DEEP, {"top": CONCRETE, "sides": CONCRETE, "bottom": "tools/toolsnodraw"},
+              detail=False, lm=64)
+        v.box(sx0, sy0, -DEEP, sx0 + 24, sy1, 0, CONCRETE, detail=False, lm=48)
+        v.box(sx1 - 24, sy0, -DEEP, sx1, sy1, 0, CONCRETE, detail=False, lm=48)
+        v.box(sx0 - 8, sy0, 0, sx0 + 24, sy1, 8, CONCRETE, detail=True, lm=48)
+        v.box(sx1 - 24, sy0, 0, sx1 + 8, sy1, 8, CONCRETE, detail=True, lm=48)
+        v.box(sx0 + 24, sy0, -DEEP, sx1 - 24, sy1, -16,
+              {"top": ("tbmg/map/creek", "[1 0 0 0] 0.5", "[0 -1 0 0] 0.5")}, lm=64)
+    # fake water tunnels under the south highway and the south perimeter hill
+    culvert_portal(v, x0, x1, -10000, +1)
+    culvert_portal(v, x0, x1, -8400, -1)
+    culvert_portal(v, x0, x1, -7600, +1)
+    culvert_portal(v, x0, x1, -6500, -1)
 
 
 def gable(v, x0, y0, x1, y1, z, rise, mat, along="x", over=24):

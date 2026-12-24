@@ -127,10 +127,10 @@ def build(v, city, streets, blocks, cuts_ns, cuts_ew):
         for y in span(-(highway.SOUTH - highway.FOOT - 240), edge, 700):
             inside_city = city[0] - 128 < x < city[2] + 128 and city[1] - 128 < y < city[3] + 128
             in_canal = any(c[0] - 120 < x < c[2] + 120 and c[1] - 180 < y < c[3] + 180 for c in canals.CANALS)
-            if not inside_city and not in_canal and not highway.busy(x, y, 100):
+            in_ditch = any(d[0] - 80 < x < d[2] + 80 and d[1] - 80 < y < d[3] + 80 for d in countryside.DITCH_SEGMENTS)
+            if not inside_city and not in_canal and not in_ditch and not highway.busy(x, y, 100):
                 made += put(x, y, 0)
     # the open countryside, away from its roads (those have their own)
-    made += put(4330, canals.CANALS[1][1] - 460, 0, True)            # between the city and the north canal's ramp
     for x in span(countryside.REGION[0] + 300, countryside.REGION[2] - 300, 600):
         for y in span(countryside.REGION[1] + 300, countryside.REGION[3] - 200, 600):
             ditched = countryside.DITCH[0] - 80 < x < countryside.DITCH[1] + 80
@@ -140,5 +140,5 @@ def build(v, city, streets, blocks, cuts_ns, cuts_ew):
     rx0, ry0, rx1, ry1 = extras.ROT
     for x in span(rx0 + 160, rx1 - 120, 380):
         for y in span(ry0 + 160, ry1 - 160, 380):
-            made += put(x, y, 0)
+            made += put(x, y, CURB)
     return made
