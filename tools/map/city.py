@@ -178,7 +178,7 @@ def column_row(block):
 
 
 # which block (column from the west, row from the south) holds what
-SPECIAL = {(1, 1): "hotel", (2, 1): "square", (3, 1): "market", (1, 2): "hospital", (2, 2): "bank",
+SPECIAL = {(1, 1): "hotel", (2, 1): "square", (3, 1): "market", (3, 2): "hospital", (2, 2): "bank",
            (1, 0): "plaza", (2, 0): "park", (3, 0): "lot", (0, 3): "haunted",
            (4, 1): "parking"}
 
