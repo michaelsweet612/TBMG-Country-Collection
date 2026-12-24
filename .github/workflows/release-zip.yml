@@ -1,7 +1,7 @@
 name: Release zip
 
-# When a release is published, attach a zip with only the game files, ready for GM Publisher.
-# No README or other extra files: GMA addons don't accept them.
+# When a release is published, attach two zips: the full mod (drop into garrysmod/addons) and the GM Publisher
+# one (game files only, checked against what a GMA accepts, for uploading to the Workshop).
 on:
   release:
     types: [published]
@@ -20,16 +20,11 @@ jobs:
         with:
           persist-credentials: false
 
-      - name: Build and attach the zip
+      - name: Build both zips and attach them
         env:
           GH_TOKEN: ${{ github.token }}
           TAG: ${{ github.event.release.tag_name }}
         run: |
-          git archive --format=zip --prefix=npc_grigori_brother/ -o npc_grigori_brother.zip HEAD -- addon.json gamemodes lua maps materials models sound
-          # stop here if anything that is not a game file got in
-          allowed='^npc_grigori_brother/(addon\.json|lua/.*\.lua|maps/[^/]*\.(bsp|nav|ain)|maps/thumb/[^/]*\.png|materials/.*\.(vmt|vtf|png|jpg)|models/.*\.(mdl|vtx|phy|ani|vvd)|sound/.*\.(wav|mp3|ogg)|gamemodes/[^/]+/[^/]+\.txt)$'
-          if unzip -Z1 npc_grigori_brother.zip | grep -v '/$' | grep -Ev "$allowed"; then
-            echo "::error::The files listed above can't go in a GMA addon."
-            exit 1
-          fi
-          gh release upload "$TAG" npc_grigori_brother.zip --clobber
+          # fails on its own if a file that a GMA can't hold got in
+          python3 tools/package_release.py .
+          gh release upload "$TAG" npc_grigori_brother.zip npc_grigori_brother_gmpublisher.zip --clobber

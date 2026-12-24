@@ -2,6 +2,13 @@
 
 What changed in each release.
 
+## v1.3.7
+
+- Every release now carries two zips: `npc_grigori_brother.zip` (the full mod, drop into `garrysmod/addons`, with README, changelog and an `INSTALL.txt`) and `npc_grigori_brother_gmpublisher.zip` (game files only, for GM Publisher and the Workshop). Both are built by `tools/package_release.py`, which stops if a file a GMA addon can't hold gets in.
+- The release workflow now uses that script, so the two zips are attached automatically.
+- Replaced the single zip, which was the Workshop kind of package but was being handed to players as the mod.
+- README download steps rewritten around the two zips.
+
 ## v1.3.6 Emergency update
 
 - Added `npc_grigori_brother.zip` back to the release. Releases v1.3.1 to v1.3.5 shipped without it, so the only download was GitHub's "Source code" zip, a folder called `TBMG-Country-Collection-main` with the wrong name and layout. The game ignores it, so nothing showed up: no NPCs, no maps. This zip holds everything new since v1.3.0 (baked officer uniforms, net sync, stop signs, the stop sign fixes and the check command) in the folder the game wants.
