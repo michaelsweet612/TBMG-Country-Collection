@@ -144,21 +144,54 @@ def ring(v):
         v.terrain(band(-MED, MED), 0, lambda x, y: DECK * min(1, abs(across(x, y)) / MED), "tbmg/map/yard", power=2)
         v.terrain(band(-FOOT, -EDGE), 0, lambda x, y: DECK * max(0, min(1, (FOOT + across(x, y)) / (FOOT - EDGE))), "tbmg/map/yard", power=2)
         v.terrain(band(EDGE, FOOT), 0, lambda x, y: DECK * max(0, min(1, (FOOT - across(x, y)) / (FOOT - EDGE))), "tbmg/map/yard", power=2)
-        # a concrete barrier along the outside edge, broken where the slip roads leave and join; red and white on the bends
+        # a concrete barrier along the outside edge, cleanly clipped around every interchange merge lane; red and white on the bends
         off = EDGE + 16
-        mx, my = (ax + bx) / 2 + rx * off, (ay + by) / 2 + ry * off
-        if not busy(mx, my, 60):
-            (px, py), (qx, qy) = pts[i - 1], pts[(i + 2) % n]
-            turn = max(abs(px * 0 + math.atan2(math.sin(math.atan2(by - ay, bx - ax) - math.atan2(ay - py, ax - px)),
-                                               math.cos(math.atan2(by - ay, bx - ax) - math.atan2(ay - py, ax - px)))),
-                       abs(math.atan2(math.sin(math.atan2(qy - by, qx - bx) - math.atan2(by - ay, bx - ax)),
-                                      math.cos(math.atan2(qy - by, qx - bx) - math.atan2(by - ay, bx - ax)))))
-            bend = turn > 0.03
-            mat = (TURN, "[%g %g 0 0] 0.5" % (dx, dy), "[0 0 -1 0] 0.5") if bend else CONCRETE
-            # the two ends are cut along the bend, so that the pieces meet without gaps
-            _solid_between(v, [at(i, off + o) + (DECK + h,) for o, h in PROFILE], [at(j, off + o) + (DECK + h,) for o, h in PROFILE], mat)
-            if bend and i % 2 == 0:
-                arrow(v, mx, my, DECK + 34, dx, dy)
+        (px, py), (qx, qy) = pts[i - 1], pts[(i + 2) % n]
+        turn = max(abs(math.atan2(math.sin(math.atan2(by - ay, bx - ax) - math.atan2(ay - py, ax - px)),
+                                  math.cos(math.atan2(by - ay, bx - ax) - math.atan2(ay - py, ax - px)))),
+                   abs(math.atan2(math.sin(math.atan2(qy - by, qx - bx) - math.atan2(by - ay, bx - ax)),
+                                  math.cos(math.atan2(qy - by, qx - bx) - math.atan2(by - ay, bx - ax)))))
+        bend = turn > 0.03
+        mat = (TURN, "[%g %g 0 0] 0.5" % (dx, dy), "[0 0 -1 0] 0.5") if bend else CONCRETE
+        p0, p1 = at(i, off), at(j, off)
+        spans = [(0.0, 1.0)]
+        for (cx, cy), o_vec, a_vec, out_d in JUNCTIONS:
+            u0 = (p0[0] - cx) * o_vec[0] + (p0[1] - cy) * o_vec[1]
+            u1 = (p1[0] - cx) * o_vec[0] + (p1[1] - cy) * o_vec[1]
+            if min(u0, u1) > out_d + EDGE + 200 or max(u0, u1) < out_d + EDGE - 200:
+                continue
+            w0 = (p0[0] - cx) * a_vec[0] + (p0[1] - cy) * a_vec[1]
+            w1 = (p1[0] - cx) * a_vec[0] + (p1[1] - cy) * a_vec[1]
+            cut = REACH + 16
+            if abs(w1 - w0) < 1e-6:
+                if abs(w0) < cut:
+                    spans = []
+                continue
+            ta, tb = (-cut - w0) / (w1 - w0), (cut - w0) / (w1 - w0)
+            c0, c1 = min(ta, tb), max(ta, tb)
+            if c1 <= 0.0 or c0 >= 1.0:
+                continue
+            kept = []
+            for s0, s1 in spans:
+                if c1 <= s0 or c0 >= s1:
+                    kept.append((s0, s1))
+                else:
+                    if s0 < c0:
+                        kept.append((s0, c0))
+                    if c1 < s1:
+                        kept.append((c1, s1))
+            spans = kept
+        for s0, s1 in spans:
+            if s0 == 0.0 and s1 == 1.0:
+                # the two ends are cut along the bend, so that the pieces meet without gaps
+                _solid_between(v, [at(i, off + o) + (DECK + h,) for o, h in PROFILE], [at(j, off + o) + (DECK + h,) for o, h in PROFILE], mat)
+                if bend and i % 2 == 0:
+                    mx, my = (ax + bx) / 2 + rx * off, (ay + by) / 2 + ry * off
+                    arrow(v, mx, my, DECK + 34, dx, dy)
+            else:
+                q0 = (p0[0] + (p1[0] - p0[0]) * s0, p0[1] + (p1[1] - p0[1]) * s0, DECK)
+                q1 = (p0[0] + (p1[0] - p0[0]) * s1, p0[1] + (p1[1] - p0[1]) * s1, DECK)
+                barrier(v, q0, q1)
         # which way each carriageway goes
         for off, way in ((MED + LANES // 2, 1), (-MED - LANES // 2, -1)):
             for t in ([0.5] if l < 1200 else [0.25, 0.75]):
