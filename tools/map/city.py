@@ -469,6 +469,7 @@ def underground_seal(v):
         keep.append((sx0 - 16, sy0 - 16, -80, sx1 + 16, sy1 + 16, -64))
     for cx0, cy0, cx1, cy1 in canals.CANALS:
         keep.append((cx0 - canals.WALL, cy0 - canals.WALL, -canals.DEPTH - 128, cx1 + canals.WALL, cy1 + canals.WALL, -64))
+    keep.extend(mansion.underground_keep())
     pieces = [(tunnel.WEST, -HALF, low, HALF, HALF, -64)]
     for h in keep:
         out = []
@@ -512,7 +513,7 @@ def make(night):
     v.lamps = 0
     iy_bank = EW[2][0] + EW[2][1] // 2 + SIDE
     wx0, wy0, wx1, wy1 = interiors.bank_well(332, iy_bank)
-    v.holes = under.holes() + haunted.holes() + [(wx0, wy0, under.CEIL, wx1, wy1, CURB + 3)]
+    v.holes = under.holes() + haunted.holes() + mansion.holes() + [(wx0, wy0, under.CEIL, wx1, wy1, CURB + 3)]
     shell(v)
     underground_seal(v)
     vis_hints(v)

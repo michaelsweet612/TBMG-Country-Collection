@@ -4,15 +4,38 @@ import math
 
 import interiors
 import town
-from interiors import PLASTER, STOREY, WOODFLOOR, WOODWALL, bed, light, shell, stair_box, switchback
+from interiors import DOOR_H, PLASTER, STOREY, WOODFLOOR, WOODWALL, bed, door, door_hole, frame, light, shell, stair_box, switchback, through, wall
 from vmf import board
 
 CURB = 8
 FENCE, THICK = 240, 16                 # how tall the wall stands, and how thick
 CONCRETE, IRON = "concrete/concretewall064a", "metal/metalwall048a"
+DARK = "concrete/concretewall008a"
+GLASS = "glass/glasswindow007a"
 BRICK = "brick/brickwall001a"
 TRIM, SHUTTER = "tbmg/map/trim", "tbmg/map/shutter"
 LEVER_MODEL = "models/tbmg/props/gate_lever.mdl"
+
+# Fixed world coordinates of the Rich Mansion underground complex (under extras.ROT = (-10600, 3400, -7900, 7800))
+# cx = -9250, hy0 = 4360, hx0 = -9650, hx1 = -8850, hy1 = 4860
+BASEMENT_STAIR = (-9162, 4750, -8886, 4834)
+BFLOOR, BCEIL = -224, -64
+POOL_DEPTH = -312
+LFLOOR, LCEIL = -416, -256
+
+
+def holes():
+    """stairwell opening carved through the house floor and lawn slab into the basement"""
+    x0, y0, x1, y1 = BASEMENT_STAIR
+    return [(x0, y0, BCEIL, x1, y1, CURB + 3)]
+
+
+def underground_keep():
+    """underground volumes kept clear of city.py's nodraw underground_seal"""
+    return [
+        (-9816, 4204, POOL_DEPTH - 16, -8724, 4936, BCEIL),     # indoor pool + normal basement
+        (-9356, 3564, LFLOOR - 16, -8744, 4220, BCEIL),         # DO NOT ENTER stair + secret potion laboratory
+    ]
 
 
 def _fitted_railing(v, along_x, mid, p, q, z):
@@ -200,6 +223,19 @@ def house(v, rng, cx, hy0, night):
     v.box(x1 - 260, y0 + 220, g, x1 - 170, y0 + 280, g + 30, "tbmg/map/curtain", detail=True, lm=16)       # a sofa by the fire
     v.box(x1 - 260, y0 + 220, g + 30, x1 - 244, y0 + 280, g + 56, "tbmg/map/curtain", detail=True, lm=16)
     v.box(x0 + 150, y0 + 130, g, x0 + 310, y0 + 190, g + 34, WOODWALL, detail=True, lm=16)                  # the dining table
+
+    # ---- basement entrance alcove in the NE corner of the ground floor
+    sx0, sy0, sx1, sy1 = BASEMENT_STAIR
+    gtop = g + STOREY - 16
+    bmats = {"sides": PLASTER, "top": PLASTER, "bottom": PLASTER}
+    wall(v, sx0 - 8, sy0 - 8, sx1 + 12, sy0, g, gtop, bmats)
+    wall(v, sx0 - 8, sy0, sx0, sy1 + 10, g, gtop, bmats, [door_hole((sy0 + sy1) // 2, g)])
+    door(v, sx0 - 4, (sy0 + sy1) // 2, g, 90)
+    frame(v, sy0 + 18, sy1 - 18, sx0 - 4, g, along_x=False)
+    through(v, sx0 - 4, (sy0 + sy1) // 2, g, along_x=False)
+    # basement + indoor pool + secret deeper potion laboratory underneath the house
+    underground(v, g, night)
+
     # bedrooms above
     for floor in (one, two):
         for x, y in ((x1 - 90, y0 + 90), (x1 - 90, y0 + 250), (x1 - 250, y0 + 90)):
@@ -214,11 +250,181 @@ def house(v, rng, cx, hy0, night):
             v.link(ids[0], other)
 
 
+def _potion(v, x, y, z, color, h=12):
+    """a glowing fake potion bottle on a lab bench or rack (2 detail brushes)"""
+    v.box(x - 3, y - 3, z, x + 3, y + 3, z + h, "tbmg/map/potion_" + color, detail=True, lm=8)
+    v.box(x - 2, y - 2, z + h, x + 2, y + 2, z + h + 5, GLASS, detail=True, lm=8)
+
+
+def underground(v, g, night):
+    """Indoor pool + normal home basement directly under the Rich Mansion, plus a random DO NOT ENTER
+    door descending down a deeper staircase into a secret potion laboratory."""
+    # ---- LEVEL 1: Indoor Pool (west) + Normal Basement (east), floor = -224, ceil = -64
+    ux0, uy0, ux1, uy1 = -9800, 4220, -8740, 4920
+    mid_x = -9260
+    px0, py0, px1, py1 = -9700, 4340, -9360, 4800        # sunken indoor pool basin
+    sx0, sy0, sx1, sy1 = BASEMENT_STAIR
+
+    # solid world-brush ceiling slab at BCEIL (-64) except over the ground-floor stair opening
+    v.carve(ux0 - 16, uy0 - 16, BCEIL, ux1 + 16, uy1 + 16, BCEIL + 16, CONCRETE, detail=False, lm=48)
+    # outer perimeter walls (solid world brushes, airtight; leave secret door opening on south wall at x = -9092..-9008)
+    door_x0, door_x1 = -9092, -9008
+    v.box(ux0 - 16, uy0 - 16, POOL_DEPTH - 16, ux0, uy1 + 16, BCEIL, CONCRETE, detail=False, lm=32)
+    v.box(ux1, uy0 - 16, BFLOOR - 16, ux1 + 16, uy1 + 16, BCEIL, CONCRETE, detail=False, lm=32)
+    v.box(ux0, uy1, POOL_DEPTH - 16, ux1, uy1 + 16, BCEIL, CONCRETE, detail=False, lm=32)
+    v.box(ux0, uy0 - 16, POOL_DEPTH - 16, door_x0, uy0, BCEIL, CONCRETE, detail=False, lm=32)
+    v.box(door_x1, uy0 - 16, BFLOOR - 16, ux1, uy0, BCEIL, CONCRETE, detail=False, lm=32)
+    v.box(door_x0, uy0 - 16, BFLOOR + DOOR_H, door_x1, uy0, BCEIL, CONCRETE, detail=False, lm=32)
+
+    # Normal basement floor (east of mid_x)
+    v.box(mid_x, uy0, BFLOOR - 16, ux1, uy1, BFLOOR, {"top": "concrete/concretefloor028a", "sides": CONCRETE}, detail=False, lm=32)
+
+    # Indoor pool deck (4 slabs surrounding the sunken pool basin, west of mid_x)
+    tile_deck = {"top": "tbmg/map/floor_light", "sides": "tbmg/map/floor_light"}
+    v.box(ux0, uy0, POOL_DEPTH - 16, px0, uy1, BFLOOR, tile_deck, detail=False, lm=32)
+    v.box(px1, uy0, POOL_DEPTH - 16, mid_x, uy1, BFLOOR, tile_deck, detail=False, lm=32)
+    v.box(px0, uy0, POOL_DEPTH - 16, px1, py0, BFLOOR, tile_deck, detail=False, lm=32)
+    v.box(px0, py1, POOL_DEPTH - 16, px1, uy1, BFLOOR, tile_deck, detail=False, lm=32)
+    # sunken pool bottom + clear water volume
+    v.box(px0, py0, POOL_DEPTH - 16, px1, py1, POOL_DEPTH, tile_deck, detail=False, lm=32)
+    v.box(px0, py0, POOL_DEPTH, px1, py1, BFLOOR - 10,
+          {"top": ("tbmg/map/creek", "[1 0 0 0] 0.5", "[0 -1 0 0] 0.5")}, lm=48)
+    # white poolside coping trim & climbable pool ladder on east edge of pool
+    for r in ((px0 - 8, py0 - 8, px1 + 8, py0), (px0 - 8, py1, px1 + 8, py1 + 8),
+              (px0 - 8, py0, px0, py1), (px1, py0, px1 + 8, py1)):
+        v.box(r[0], r[1], BFLOOR, r[2], r[3], BFLOOR + 3, TRIM, detail=True, lm=16)
+    ly = (py0 + py1) // 2
+    v.box(px1 - 6, ly - 16, POOL_DEPTH, px1, ly + 16, BFLOOR + 8, "tools/toolsinvisibleladder", detail=False)
+    for dy in (-16, 14):
+        v.box(px1 - 4, ly + dy, POOL_DEPTH + 4, px1 + 2, ly + dy + 2, BFLOOR + 28, IRON, detail=True)
+    for rz in range(POOL_DEPTH + 16, BFLOOR, 16):
+        v.box(px1 - 4, ly - 14, rz, px1 - 1, ly + 14, rz + 2, IRON, detail=True)
+    # two poolside lounge chairs along the east pool deck
+    for cy in (py0 + 110, py1 - 110):
+        v.box(px1 + 26, cy - 18, BFLOOR, px1 + 82, cy + 18, BFLOOR + 14, WOODWALL, detail=True, lm=16)
+        v.box(px1 + 28, cy - 16, BFLOOR + 14, px1 + 80, cy + 16, BFLOOR + 18, "tbmg/map/curtain", detail=True, lm=16)
+    # warm turquoise indoor pool lighting
+    for py in (py0 + 110, py1 - 110):
+        v.ent("light", origin="%d %d %d" % ((px0 + px1) // 2, py, BCEIL - 24), _light="170 236 255 240",
+              _quadratic_attn=1, _fifty_percent_distance=220, _zero_percent_distance=680)
+    v.node(px1 + 52, ly, BFLOOR + 8)
+
+    # dividing wall + swinging door between normal basement and indoor pool room
+    dmats = {"sides": PLASTER, "top": PLASTER, "bottom": PLASTER}
+    wall(v, mid_x - 8, uy0, mid_x + 8, uy1, BFLOOR, BCEIL, dmats, [door_hole(4560, BFLOOR)])
+    door(v, mid_x, 4560, BFLOOR, 90)
+    frame(v, 4536, 4584, mid_x, BFLOOR, along_x=False)
+    through(v, mid_x, 4560, BFLOOR, along_x=False)
+
+    # staircase descending east from the ground floor (g = 10) down into the normal basement (BFLOOR = -224)
+    steps = 18
+    for i in range(steps):
+        a = sx0 + (sx1 - sx0) * i // steps
+        b = sx0 + (sx1 - sx0) * (i + 1) // steps
+        z = g - (g - BFLOOR) * (i + 1) // steps
+        v.box(a, sy0, BFLOOR, b, sy1, z, {"top": WOODFLOOR, "sides": WOODWALL}, detail=True, lm=16)
+    chain = [v.node(sx0 - 44, (sy0 + sy1) // 2, g + 8)]
+    chain += [v.node(sx0 + (sx1 - sx0) * i // 4, (sy0 + sy1) // 2, g - (g - BFLOOR) * i // 4 + 14) for i in (1, 2, 3)]
+    chain += [v.node(sx1 + 48, (sy0 + sy1) // 2, BFLOOR + 8), v.node(-9050, 4560, BFLOOR + 8), v.node(-9050, 4290, BFLOOR + 8)]
+    for a, b in zip(chain, chain[1:]):
+        v.link(a, b)
+
+    # Normal basement furnishings: wooden storage shelves, boxes, water heater/boiler, workbench
+    for sz in (BFLOOR + 20, BFLOOR + 52, BFLOOR + 84):
+        v.box(ux1 - 44, 4400, sz, ux1 - 4, 4640, sz + 4, WOODWALL, detail=True, lm=16)
+    for bx, by, bz in ((ux1 - 36, 4420, BFLOOR + 24), (ux1 - 36, 4520, BFLOOR + 56), (ux1 - 36, 4590, BFLOOR + 24)):
+        v.box(bx, by, bz, bx + 28, by + 32, bz + 24, "tbmg/map/hay", detail=True, lm=16)
+    v.column(ux1 - 42, 4290, 22, BFLOOR, BFLOOR + 82, IRON, sides=10, detail=True)       # boiler / water heater
+    v.box(mid_x + 28, uy1 - 56, BFLOOR, mid_x + 170, uy1 - 8, BFLOOR + 34, WOODWALL, detail=True, lm=16)    # workbench
+    for lx, ly in ((-8920, 4660), (-9060, 4380)):
+        v.ent("light", origin="%d %d %d" % (lx, ly, BCEIL - 24), _light="255 220 165 180",
+              _quadratic_attn=1, _fifty_percent_distance=180, _zero_percent_distance=560)
+
+    # ---- "DO NOT ENTER" door on the south basement wall leading to the deeper Secret Potion Laboratory
+    door_cx = (door_x0 + door_x1) // 2                    # -9050
+    # close door side jambs & lower riser under the doorway so it is airtight
+    v.box(door_x0, uy0 - 16, BFLOOR, door_cx - 24, uy0, BFLOOR + DOOR_H, CONCRETE, detail=False, lm=32)
+    v.box(door_cx + 24, uy0 - 16, BFLOOR, door_x1, uy0, BFLOOR + DOOR_H, CONCRETE, detail=False, lm=32)
+    v.box(door_x0 - 16, uy0 - 16, LFLOOR - 16, door_x1 + 16, uy0, BFLOOR, DARK, detail=False, lm=32)
+    door(v, door_cx, uy0 - 8, BFLOOR)
+    frame(v, door_cx - 24, door_cx + 24, uy0 - 8, BFLOOR)
+    through(v, door_cx, uy0 - 8, BFLOOR)
+    board(v, "tbmg/map/sign_donotenter", door_cx, uy0 + 2, BFLOOR + DOOR_H + 8, 44, 22, "n", pixels=(256, 128))
+    # also a small DO NOT ENTER sign on the wall right beside the door at eye level
+    board(v, "tbmg/map/sign_donotenter", door_cx + 56, uy0 + 2, BFLOOR + 62, 36, 18, "n", pixels=(256, 128))
+
+    # ---- SECRET DEEPER STAIRCASE (y = 4204 south down to 4040, descending from BFLOOR = -224 to LFLOOR = -416)
+    lab_y1 = 4040
+    v.box(door_x0 - 16, lab_y1, LFLOOR - 16, door_x0, uy0 - 16, BCEIL, DARK, detail=False, lm=32)
+    v.box(door_x1, lab_y1, LFLOOR - 16, door_x1 + 16, uy0 - 16, BCEIL, DARK, detail=False, lm=32)
+    v.box(door_x0 - 16, lab_y1, BCEIL, door_x1 + 16, uy0 - 16, BCEIL + 16, DARK, detail=False, lm=32)
+    v.box(door_x0 - 16, lab_y1, LFLOOR - 16, door_x1 + 16, uy0, LFLOOR, DARK, detail=False, lm=32)
+    # vertical header wall sealing the upper stairwell shaft above the lab's ceiling (LCEIL..BCEIL)
+    v.box(door_x0 - 16, lab_y1 - 16, LCEIL, door_x1 + 16, lab_y1, BCEIL + 16, DARK, detail=False, lm=32)
+    dsteps = 14
+    for i in range(dsteps):
+        ya = (uy0 - 16) - (uy0 - 16 - lab_y1) * (i + 1) // dsteps
+        yb = (uy0 - 16) - (uy0 - 16 - lab_y1) * i // dsteps
+        z = BFLOOR - (BFLOOR - LFLOOR) * (i + 1) // dsteps
+        v.box(door_x0, ya, LFLOOR, door_x1, yb, z, {"top": CONCRETE, "sides": DARK}, detail=True, lm=16)
+    v.ent("light", origin="%d %d %d" % (door_cx, 4120, BFLOOR + 80), _light="120 255 150 90",
+          _quadratic_attn=1, _fifty_percent_distance=120, _zero_percent_distance=360)
+
+    # ---- LEVEL 2: SECRET POTION LABORATORY (x = -9340..-8760, y = 3580..4040, floor = -416, ceil = -256)
+    lx0, ly0, lx1, ly1 = -9340, 3580, -8760, lab_y1
+    # airtight outer shell (solid world brushes)
+    v.box(lx0 - 16, ly0 - 16, LFLOOR - 16, lx1 + 16, ly1 + 16, LFLOOR, {"top": "concrete/concretefloor028a", "sides": DARK}, detail=False, lm=32)
+    v.box(lx0 - 16, ly0 - 16, LCEIL, lx1 + 16, ly1 + 16, LCEIL + 16, DARK, detail=False, lm=32)
+    v.box(lx0 - 16, ly0 - 16, LFLOOR, lx0, ly1 + 16, LCEIL, DARK, detail=False, lm=32)
+    v.box(lx1, ly0 - 16, LFLOOR, lx1 + 16, ly1 + 16, LCEIL, DARK, detail=False, lm=32)
+    v.box(lx0, ly0 - 16, LFLOOR, lx1, ly0, LCEIL, DARK, detail=False, lm=32)
+    v.box(lx0, ly1, LFLOOR, door_x0, ly1 + 16, LCEIL, DARK, detail=False, lm=32)
+    v.box(door_x1, ly1, LFLOOR, lx1, ly1 + 16, LCEIL, DARK, detail=False, lm=32)
+
+    # Lab benches: center alchemical workbench, west counter, and south potion shelf rack
+    v.box(-9150, 3760, LFLOOR, -8950, 3840, LFLOOR + 34, IRON, detail=True, lm=16)          # center island bench
+    v.box(lx0 + 8, ly0 + 80, LFLOOR, lx0 + 52, ly1 - 80, LFLOOR + 34, IRON, detail=True, lm=16)
+    v.box(lx0 + 140, ly0 + 8, LFLOOR, lx1 - 120, ly0 + 52, LFLOOR + 34, IRON, detail=True, lm=16)
+    # wall potion shelf above the south counter
+    v.box(lx0 + 160, ly0 + 6, LFLOOR + 64, lx1 - 140, ly0 + 24, LFLOOR + 68, WOODWALL, detail=True, lm=16)
+    # glowing bubbling green containment vat in the SW corner
+    v.column(lx0 + 70, ly0 + 68, 28, LFLOOR, LFLOOR + 24, IRON, sides=10, detail=True)
+    v.column(lx0 + 70, ly0 + 68, 22, LFLOOR + 24, LFLOOR + 92, "tbmg/map/potion_green", sides=10, detail=True)
+    v.column(lx0 + 70, ly0 + 68, 26, LFLOOR + 92, LFLOOR + 104, IRON, sides=10, detail=True)
+    # research computer terminal on the east wall
+    v.box(lx1 - 54, 3740, LFLOOR, lx1 - 8, 3860, LFLOOR + 34, IRON, detail=True, lm=16)
+    v.box(lx1 - 24, 3780, LFLOOR + 34, lx1 - 16, 3820, LFLOOR + 58, "tbmg/map/screen", detail=True, lm=8)
+    # fake glowing potions arranged across the center bench, west bench, south counter, and wall shelf
+    for px, py, pz, col, h in (
+        (-9120, 3790, LFLOOR + 34, "red", 12), (-9090, 3810, LFLOOR + 34, "green", 14),
+        (-9050, 3785, LFLOOR + 34, "purple", 11), (-9010, 3815, LFLOOR + 34, "cyan", 13),
+        (-8980, 3792, LFLOOR + 34, "red", 10),
+        (lx0 + 30, 3720, LFLOOR + 34, "purple", 13), (lx0 + 30, 3800, LFLOOR + 34, "cyan", 12),
+        (lx0 + 30, 3880, LFLOOR + 34, "green", 14),
+        (-9140, ly0 + 28, LFLOOR + 34, "red", 12), (-9060, ly0 + 28, LFLOOR + 34, "cyan", 14),
+        (-8980, ly0 + 28, LFLOOR + 34, "purple", 12), (-9110, ly0 + 15, LFLOOR + 68, "green", 11),
+        (-9030, ly0 + 15, LFLOOR + 68, "red", 11), (-8950, ly0 + 15, LFLOOR + 68, "purple", 11),
+    ):
+        _potion(v, px, py, pz, col, h)
+    # atmospheric laboratory lights
+    v.ent("light", origin="%d %d %d" % (lx0 + 80, ly0 + 80, LFLOOR + 110), _light="80 255 120 180",
+          _quadratic_attn=1, _fifty_percent_distance=160, _zero_percent_distance=480)
+    v.ent("light", origin="%d %d %d" % (-9050, 3800, LCEIL - 22), _light="160 120 255 170",
+          _quadratic_attn=1, _fifty_percent_distance=200, _zero_percent_distance=560)
+    v.ent("light", origin="%d %d %d" % (lx1 - 120, 3800, LCEIL - 22), _light="120 220 255 160",
+          _quadratic_attn=1, _fifty_percent_distance=180, _zero_percent_distance=520)
+    # nav nodes into the secret lab
+    lchain = [v.node(door_cx, uy0 - 40, BFLOOR + 8), v.node(door_cx, 4120, (BFLOOR + LFLOOR) // 2 + 12),
+              v.node(door_cx, lab_y1 - 48, LFLOOR + 8), v.node(-9050, 3900, LFLOOR + 8)]
+    for a, b in zip(lchain, lchain[1:]):
+        v.link(a, b)
+
+
 def build(v, rng, x0, y0, x1, y1, night, drive_from_y=None):
     cx = (x0 + x1) // 2
     fx0, fy0, fx1, fy1 = x0 + 8, y0 + 8, x1 - 8, y1 - 8
-    # solid lawn slab sealing the estate plot down to -64
-    v.box(x0, y0, -64, x1, y1, CURB, {"top": "tbmg/map/grass", "sides": "tbmg/map/curb"}, detail=False, lm=64)
+    # solid lawn slab sealing the estate plot down to -64 (carved around the basement stairwell)
+    v.carve(x0, y0, -64, x1, y1, CURB, {"top": "tbmg/map/grass", "sides": "tbmg/map/curb"}, detail=False, lm=64)
     # reused security office right beside the front gate (bulletproof front window, working back door, fake computer)
     gx = cx + 224                                                      # spans cx + 136 .. cx + 312, flush with gate pillar
     town.guard_house(v, gx, fy0, night, show_seal=False, add_door=True)

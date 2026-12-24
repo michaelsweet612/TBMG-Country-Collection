@@ -354,6 +354,17 @@ def auth_gate_sign(consequence):
     return Image.fromarray(grime.clip(0, 255).astype(np.uint8), "RGB")
 
 
+def donotenter_sign():
+    """small ominous door warning sign for the secret basement lab door"""
+    im = Image.new("RGB", (256, 128), (190, 22, 24))
+    d = ImageDraw.Draw(im)
+    d.rectangle((5, 5, 250, 122), outline=(244, 242, 234), width=5)
+    d.text((128, 42), "DO NOT", font=font(44), fill=(248, 246, 240), anchor="mm")
+    d.text((128, 92), "ENTER", font=font(44), fill=(248, 246, 240), anchor="mm")
+    grime = np.asarray(im, float) * (0.86 + rng.random((128, 256))[..., None] * 0.14)
+    return Image.fromarray(grime.clip(0, 255).astype(np.uint8), "RGB")
+
+
 def lever_plate():
     """wall switch plate behind the manual gate lever: UP = OPEN (green), DOWN = CLOSED (red)"""
     im = Image.new("RGB", (128, 256), (48, 52, 58))
@@ -399,6 +410,9 @@ def main():
     put("sign_auth_sheriff", auth_gate_sign("ARRESTED"), "metal")
     put("sign_auth_sheriff_lit", auth_gate_sign("ARRESTED"), "metal", glow=True)
     put("lever_plate", lever_plate(), "metal", glow=True)
+    put("sign_donotenter", donotenter_sign(), "metal")
+    for pname, rgb in (("red", (235, 36, 54)), ("green", (54, 240, 88)), ("purple", (176, 56, 245)), ("cyan", (44, 224, 245))):
+        put("potion_" + pname, noise(16, 16, rgb, 4), "glass", glow=True)
     put("seal", seal(), "metal", glow=True)
     put("screen", screen(), "glass", glow=True)
     put("deadmirror", dead_mirror(), "glass")
