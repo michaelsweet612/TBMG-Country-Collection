@@ -71,7 +71,7 @@ SIGNS = {"authorized": ("AUTHORIZED PEOPLE ONLY", (150, 30, 30)), "square": ("TO
          "hood": ("THE WRONG HOOD", (34, 30, 32)), "parking": ("P   PARKING", (24, 60, 140)), "hospital": ("+ TBMG HOSPITAL", (140, 30, 34)), "bank": ("TBMG BANK", (30, 76, 52)),
          "hotdog": ("TBMG HOT DOGS", (160, 86, 24)), "market": ("TBMG MARKET", (80, 40, 100)), "hotel": ("TBMG HOTEL", (40, 40, 48)),
          "gas": ("TBMG GAS", (150, 40, 28)), "corrupted": ("CORRUPTED", (44, 16, 58)), "keepout": ("PRIVATE - KEEP OUT", (40, 44, 40)),
-         "sheriff": ("TBMG SHERIFF", (96, 66, 30)), "supermarket": ("TBMG SUPERMARKET", (30, 76, 52)),
+         "sheriff": ("TBMG SHERIFF", (96, 66, 30)), "supermarket": ("SEAFOOD SUPERSTORE", (18, 72, 114)),
          "median": ("AUTHORIZED VEHICLES ONLY", (150, 30, 30))}
 
 

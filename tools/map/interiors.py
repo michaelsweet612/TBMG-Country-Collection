@@ -55,7 +55,7 @@ def node(v, x, y, z):
     v.ent("info_node", origin="%d %d %d" % (x, y, z + 8))
 
 
-def wall(v, x0, y0, x1, y1, z0, z1, mats, holes=()):
+def wall(v, x0, y0, x1, y1, z0, z1, mats, holes=(), detail=True):
     """a thin wall (long along x or y) with openings [(from, to, bottom, top)] measured along it and in height"""
     along_x = (x1 - x0) >= (y1 - y0)
     a, b = (x0, x1) if along_x else (y0, y1)
@@ -64,7 +64,7 @@ def wall(v, x0, y0, x1, y1, z0, z1, mats, holes=()):
         if q - p < 1 or hi - lo < 1:
             return
         r = (p, y0, lo, q, y1, hi) if along_x else (x0, p, lo, x1, q, hi)
-        v.box(*r, mats, detail=True, lm=16)
+        v.box(*r, mats, detail=detail, lm=16)
     at = a
     for h0, h1, lo, hi in sorted(holes):
         piece(at, h0, z0, z1)
@@ -211,12 +211,12 @@ def shell(v, x0, y0, x1, y1, floors, style, night, inner=PLASTER, floor_mat=TILE
              front_doors + windows)
         if glass:
             glaze(v, windows, y0)
-        wall(v, x0, y1 - WALL, x1, y1, base, top, {"back": ext, "front": inner, "left": ext, "right": ext, "top": inner, "bottom": inner})
+        wall(v, x0, y1 - WALL, x1, y1, -40 if i == 0 else base, top, {"back": ext, "front": inner, "left": ext, "right": ext, "top": inner, "bottom": inner}, detail=False)
         west, east = [], []
         if i == 0 and vent:
             (west if vent[0] == "w" else east).append((vent[1] - 20, vent[1] + 20, floor, floor + 40))
-        wall(v, x0, y0 + WALL, x0 + WALL, y1 - WALL, base, top, {"left": ext, "right": inner, "front": inner, "back": inner, "top": inner, "bottom": inner}, west)
-        wall(v, x1 - WALL, y0 + WALL, x1, y1 - WALL, base, top, {"right": ext, "left": inner, "front": inner, "back": inner, "top": inner, "bottom": inner}, east)
+        wall(v, x0, y0 + WALL, x0 + WALL, y1 - WALL, (-40 if (i == 0 and not west) else base), top, {"left": ext, "right": inner, "front": inner, "back": inner, "top": inner, "bottom": inner}, west, detail=bool(west))
+        wall(v, x1 - WALL, y0 + WALL, x1, y1 - WALL, (-40 if (i == 0 and not east) else base), top, {"right": ext, "left": inner, "front": inner, "back": inner, "top": inner, "bottom": inner}, east, detail=bool(east))
         if i == 0 and vent:
             duct(v, x0 if vent[0] == "w" else x1, 1 if vent[0] == "w" else -1, vent[1], floor)
         if front_doors:
@@ -237,6 +237,13 @@ def shell(v, x0, y0, x1, y1, floors, style, night, inner=PLASTER, floor_mat=TILE
                     v.box(p0, q0, floor - 16, p1, q1, floor, slab, detail=True, lm=16)
     roof = levels[-1] + STOREY - 16
     v.box(x0, y0, roof, x1, y1, roof + 16, {"top": "tbmg/map/roof_top", "bottom": inner, "sides": ext}, lm=32)
+    # dynamic occluders inside solid outer walls (back wall + any side wall without a vent)
+    with v.group("func_occluder", StartActive=1):
+        v.box(x0 + 4, y1 - WALL + 2, CURB + 2, x1 - 4, y1 - 2, roof - 4, "tools/toolsoccluder")
+        if not vent or vent[0] != "w":
+            v.box(x0 + 2, y0 + WALL + 4, CURB + 2, x0 + WALL - 2, y1 - WALL - 4, roof - 4, "tools/toolsoccluder")
+        if not vent or vent[0] != "e":
+            v.box(x1 - WALL + 2, y0 + WALL + 4, CURB + 2, x1 - 2, y1 - WALL - 4, roof - 4, "tools/toolsoccluder")
     if awning:
         v.box(x0 - 12, y0 - 40, levels[0] + 124, x1 + 12, y0, levels[0] + 136, "tbmg/map/curb", detail=True)        # an awning over the front
     return levels

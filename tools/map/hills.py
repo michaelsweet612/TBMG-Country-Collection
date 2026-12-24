@@ -66,3 +66,19 @@ def build(v):
         pad = int((hi - lo) * 0.10)
         profile = [(lo + pad, -64), (lo + pad, 0), (mid, int(top * 0.68)), (hi - pad, 0), (hi - pad, -64)]
         v.extrude(profile, start, end, "tools/toolsnodraw", along="x" if wide else "y", detail=False)
+        # dynamic occluder slab inside the hill core so props/cars/NPCs behind the hill are never rendered
+        occ_h = int(top * 0.62)
+        with v.group("func_occluder", StartActive=1):
+            if wide:
+                v.box(start + 64, mid - 16, -16, end - 64, mid + 16, occ_h, "tools/toolsoccluder")
+            else:
+                v.box(mid - 16, start + 64, -16, mid + 16, end - 64, occ_h, "tools/toolsoccluder")
+        # vertical hint curtain above the ridge splits highway-side and city-side mid-air visleaves cleanly
+        if wide:
+            hint_m = {"front": "tools/toolshint", "back": "tools/toolsskip", "left": "tools/toolsskip",
+                      "right": "tools/toolsskip", "top": "tools/toolsskip", "bottom": "tools/toolsskip"}
+            v.box(start, mid - 4, 384, end, mid + 4, 1536, hint_m, detail=False)
+        else:
+            hint_m = {"left": "tools/toolshint", "right": "tools/toolsskip", "front": "tools/toolsskip",
+                      "back": "tools/toolsskip", "top": "tools/toolsskip", "bottom": "tools/toolsskip"}
+            v.box(mid - 4, start, 384, mid + 4, end, 1536, hint_m, detail=False)

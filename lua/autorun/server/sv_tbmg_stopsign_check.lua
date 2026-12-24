@@ -3,7 +3,11 @@
 --          tbmg_stopsigns_goto     (teleports you next to the nearest sign; superadmin or singleplayer host)
 if not SERVER then return end
 
-local MODEL = "models/tbmg/props/stopsign.mdl"
+local MODELS = {
+    "models/tbmg/props/stopsign.mdl",
+    "models/tbmg/props/stopsign_4way.mdl",
+    "models/tbmg/props/yieldsign.mdl",
+}
 
 local function Say(ply, msg)
     if IsValid(ply) then ply:ChatPrint(msg) else print(msg) end
@@ -25,7 +29,12 @@ concommand.Add("tbmg_stopsigns", function(ply)
         Say(ply, "[TBMG] You are on '" .. map .. "'. The STOP signs are only built into the map 'tbmg_main_city' (the optimized map is the older city and has none).")
         return
     end
-    Say(ply, "[TBMG] Map tbmg_main_city. Stop sign model " .. (util.IsValidModel(MODEL) and "found" or "MISSING - update the addon's models folder") .. ". The map should have 47 STOP signs; " .. #stops .. " of them are used by the traffic.")
+    local missing = {}
+    for _, mdl in ipairs(MODELS) do
+        if not util.IsValidModel(mdl) then missing[#missing + 1] = mdl end
+    end
+    local modelStatus = (#missing == 0) and "all 3 sign models found (2-way STOP, 4-way STOP, YIELD)" or ("MISSING: " .. table.concat(missing, ", "))
+    Say(ply, "[TBMG] Map tbmg_main_city. " .. modelStatus .. ". " .. #stops .. " traffic-controlled STOP approaches registered.")
     if IsValid(ply) then
         local s, d = Nearest(ply:GetPos())
         if s then Say(ply, string.format("[TBMG] Nearest sign: x=%d y=%d, %d units away. Run tbmg_stopsigns_goto to go there. If nothing is standing there, your maps/tbmg_main_city.bsp is an old copy: replace it with the new one.", s.x, s.y, d)) end
