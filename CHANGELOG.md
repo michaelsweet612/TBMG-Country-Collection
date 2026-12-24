@@ -2,6 +2,13 @@
 
 What changed in each release.
 
+## v1.3.6 Emergency update
+
+- Added `npc_grigori_brother.zip` back to the release. Releases v1.3.1 to v1.3.5 shipped without it, so the only download was GitHub's "Source code" zip, a folder called `TBMG-Country-Collection-main` with the wrong name and layout. The game ignores it, so nothing showed up: no NPCs, no maps. This zip holds everything new since v1.3.0 (baked officer uniforms, net sync, stop signs, the stop sign fixes and the check command) in the folder the game wants.
+- Added `tools/package_release.py`, which builds that zip the same way every time.
+- Added a README warning about which download to use.
+- Nothing removed.
+
 ## v1.3.5
 
 - Fixed the STOP sign posts and plate backs appearing red instead of grey metal: after flipping the sign texture in v1.3.4, the steel UV `(0.5, 0.9)` landed inside the red octagon. Moved the post and back-plate UVs in `stopsign.vvd` (and `signs.py`) to `(0.5, 0.1)` so they sample the grey steel band while keeping the STOP and yellow faces intact.

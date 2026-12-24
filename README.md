@@ -13,6 +13,8 @@ You need Garry's Mod with Half-Life 2 mounted. Nothing else.
 3. Unzip it into `garrysmod/addons/`.
 4. Start the game and open the spawn menu.
 
+Do **not** use GitHub's green "Code → Download ZIP" button or the "Source code" files at the bottom of a release. They are named after the repository (`TBMG-Country-Collection-main`), include the tools and docs, and the game will not load them: no NPCs, no maps. Only the `npc_grigori_brother.zip` file listed under **Assets** works. After unzipping, the path must be `garrysmod/addons/npc_grigori_brother/lua`, `.../maps`, and so on (not one folder deeper).
+
 Keep the folder named exactly `npc_grigori_brother`, or the addon won't find itself. If you have an old standalone `mcpd_police` addon, delete it first, they fight each other.
 
 To update, delete the old folder and put the new one in.
