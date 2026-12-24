@@ -318,7 +318,7 @@ def underground(v, g, night):
 
     # staircase descending east from the ground floor (g = 10) down into the normal basement (BFLOOR = -224)
     steps = 18
-    for i in range(steps):
+    for i in range(steps - 1):
         a = sx0 + (sx1 - sx0) * i // steps
         b = sx0 + (sx1 - sx0) * (i + 1) // steps
         z = g - (g - BFLOOR) * (i + 1) // steps
@@ -362,7 +362,7 @@ def underground(v, g, night):
     # vertical header wall sealing the upper stairwell shaft above the lab's ceiling (LCEIL..BCEIL)
     v.box(door_x0 - 16, lab_y1 - 16, LCEIL, door_x1 + 16, lab_y1, BCEIL + 16, DARK, detail=False, lm=32)
     dsteps = 14
-    for i in range(dsteps):
+    for i in range(dsteps - 1):
         ya = (uy0 - 16) - (uy0 - 16 - lab_y1) * (i + 1) // dsteps
         yb = (uy0 - 16) - (uy0 - 16 - lab_y1) * i // dsteps
         z = BFLOOR - (BFLOOR - LFLOOR) * (i + 1) // dsteps
