@@ -147,7 +147,7 @@ def building(v, rng, x0, y0, x1, y1, night, floors=None, style=None):
     floors = floors or rng.randint(2, 8)
     top = CURB + 128 + floors * 128
     v.walls.append((x0, y0, x1, y1))
-    v.box(x0, y0, CURB, x1, y1, CURB + 128, facade(street, x0, y0, CURB), lm=64)
+    v.box(x0, y0, -64, x1, y1, CURB + 128, facade(street, x0, y0, CURB), lm=64)
     upper = facade("building_template/building_template" + front, x0, y0, CURB + 128)
     upper["top"] = "tbmg/map/roof_top"
     v.box(x0, y0, CURB + 128, x1, y1, top, upper, lm=64)
@@ -237,11 +237,11 @@ def outskirts(v, rng, night):
                 at = g + 256
         yield at, b
     for a, b in pieces(x0 - SIDE, x1 + SIDE, gaps_x):
-        v.box(a, y1, 0, b, y1 + SIDE, CURB, walk, lm=32)
-        v.box(a, y0 - SIDE, 0, b, y0, CURB, walk, lm=32)
+        v.box(a, y1, 0, b, y1 + SIDE, CURB, walk, detail=FLOOR_DETAIL, lm=32)
+        v.box(a, y0 - SIDE, 0, b, y0, CURB, walk, detail=FLOOR_DETAIL, lm=32)
     for a, b in pieces(y0, y1, gaps_y):
-        v.box(x0 - SIDE, a, 0, x0, b, CURB, walk, lm=32)
-        v.box(x1, a, 0, x1 + SIDE, b, CURB, walk, lm=32)
+        v.box(x0 - SIDE, a, 0, x0, b, CURB, walk, detail=FLOOR_DETAIL, lm=32)
+        v.box(x1, a, 0, x1 + SIDE, b, CURB, walk, detail=FLOOR_DETAIL, lm=32)
     deep = 640
     for a, b in pieces(x0 - SIDE - deep, x1 + SIDE + deep, gaps_x):              # north
         for c, d in split(a, b, 900):
@@ -329,7 +329,7 @@ def link_roads(v):
         for c, d in spans:
             r = (mid - 256, c, mid + 256, d) if north else (c, mid - 256, d, mid + 256)
             tex = strip("tbmg/map/road_lane", north, mid - 256, 512)
-            v.box(r[0], r[1], 0, r[2], r[3], 2, {"top": tex, "sides": "tbmg/map/curb", "bottom": "tbmg/map/curb"}, lm=32)
+            v.box(r[0], r[1], 0, r[2], r[3], 2, {"top": tex, "sides": "tbmg/map/curb", "bottom": "tbmg/map/curb"}, detail=FLOOR_DETAIL, lm=32)
 
 
 def speed_sign(v, limit, x, y, north, z=0):
@@ -450,6 +450,56 @@ def shell(v):
     v.box(west, HALF, low, HALF, HALF + t, SKY, sky)
 
 
+def underground_seal(v):
+    """Fill the empty underground void (z = -960..-64) with solid nodraw world brushes so VVIS
+    cannot peek beneath hills/buildings or waste thousands of vis portals underground."""
+    low = -canals.DEPTH - 640
+    keep = [
+        (-5700, -3100, -264, 5800, 6700, -64),                                         # sewers, bank vault, haunted cellar, breaking road
+        (countryside.DITCH[0] - 30, countryside.DITCH_Y[0] - 20, -80,
+         countryside.DITCH[1] + 30, countryside.DITCH_Y[1] + 20, -64),                 # countryside ditch
+        (secret.X0 - secret.WALL, secret.Y0 - secret.WALL, secret.Z0 - secret.WALL,
+         secret.X1 + secret.WALL, secret.Y1 + secret.WALL, secret.Z1 + secret.WALL),   # secret room
+    ]
+    for cx0, cy0, cx1, cy1 in canals.CANALS:
+        keep.append((cx0 - canals.WALL, cy0 - canals.WALL, -canals.DEPTH - 128, cx1 + canals.WALL, cy1 + canals.WALL, -64))
+    pieces = [(tunnel.WEST, -HALF, low, HALF, HALF, -64)]
+    for h in keep:
+        out = []
+        for p in pieces:
+            if not all(h[i] < p[i + 3] and h[i + 3] > p[i] for i in range(3)):
+                out.append(p)
+                continue
+            p = list(p)
+            for i in range(3):
+                if p[i] < h[i]:
+                    q = list(p)
+                    q[i + 3] = h[i]
+                    out.append(tuple(q))
+                    p[i] = h[i]
+                if p[i + 3] > h[i + 3]:
+                    q = list(p)
+                    q[i] = h[i + 3]
+                    out.append(tuple(q))
+                    p[i + 3] = h[i + 3]
+        pieces = out
+    for p in pieces:
+        if p[3] - p[0] >= 1 and p[4] - p[1] >= 1 and p[5] - p[2] >= 1:
+            v.box(*p, "tools/toolsnodraw", detail=False, lm=128)
+    # Thin nodraw seal inside the city street/sidewalk thickness (-64..-40), carved around every manhole/stair hole
+    v.carve(-5700, -3100, -64, 5800, 6700, -40, "tools/toolsnodraw", detail=False, lm=128)
+
+
+def vis_hints(v):
+    """Horizontal hint planes cap ground-level visleaves below hill/building height so VVIS cannot peek
+    over perimeter hills, and a high-sky func_viscluster collapses empty upper-sky leaves into one cluster."""
+    hint = {"top": "tools/toolshint", "sides": "tools/toolsskip", "bottom": "tools/toolsskip"}
+    v.box(tunnel.WEST, -HALF, 376, HALF, HALF, 384, hint, detail=False)
+    v.box(tunnel.WEST, -HALF, 1528, HALF, HALF, 1536, hint, detail=False)
+    with v.group("func_viscluster"):
+        v.box(-11000, -HALF + 64, 1544, HALF - 64, HALF - 64, SKY - 8, "tools/toolstrigger")
+
+
 def make(night):
     import interiors
     v, rng = Vmf(), random.Random(20261215)
@@ -458,6 +508,8 @@ def make(night):
     wx0, wy0, wx1, wy1 = interiors.bank_well(332, iy_bank)
     v.holes = under.holes() + haunted.holes() + [(wx0, wy0, under.CEIL, wx1, wy1, CURB + 3)]
     shell(v)
+    underground_seal(v)
+    vis_hints(v)
     blocks = streets(v)
     lights = signals.build(v, signals.junctions(NS, EW, -1100, 2200))
     signs.junction_stops(v, NS, EW, -1100, 2200, CURB)
@@ -480,7 +532,7 @@ def make(night):
     extras.corrupted_forest(v, rng, night)
     extras.skyline(v, rng, night, HALF)
     v.ent("env_fog_controller", origin="0 0 1000", fogenable=1, fogcolor="26 32 48" if night else "164 172 180",
-          fogcolor2="0 0 0", fogdir="1 0 0", fogstart=2500, fogend=19000, fogmaxdensity="0.85", farz=20000)
+          fogcolor2="0 0 0", fogdir="1 0 0", fogstart=3000, fogend=13000, fogmaxdensity="0.90", farz=14000)
     v.ent("water_lod_control", origin="0 0 500", cheapwaterstartdistance=2000, cheapwaterenddistance=3000)
     speed_signs(v)
     heads = lamps(v, night, ring)
@@ -544,7 +596,7 @@ def compile_map(name, night):
     # the full visibility pass is what keeps the game from drawing the whole city at once; only the rough lighting builds skip it
     # (the full pass can take many hours on one thread; TBMG_FAST_VIS=1 gives the quick one with full lighting)
     vis = ["-low", "-fast", *threads] if os.environ.get("TBMG_MAP_FAST") or os.environ.get("TBMG_FAST_VIS") else ["-low", *threads]
-    for exe, args in (("vbsp.exe", ["-low"]), ("vvis.exe", vis),
+    for exe, args in (("vbsp.exe", ["-low", "-blocksize", "2048"]), ("vvis.exe", vis),
                       ("vrad.exe", ["-low", *threads, *light])):
         r = subprocess.run([os.path.join(TOOLS, exe), *args, "-game", GAME, base], capture_output=True, text=True, errors="replace", cwd=WORK)
         out = r.stdout + r.stderr
