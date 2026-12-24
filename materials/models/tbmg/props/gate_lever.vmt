@@ -1,0 +1,5 @@
+"VertexLitGeneric"
+{
+	"$basetexture" "models/tbmg/props/gate_lever"
+	"$halflambert" "1"
+}

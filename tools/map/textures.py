@@ -338,6 +338,19 @@ def put(name, im, surface="concrete", glow=False):
     vmt(os.path.join(OUT, name + ".vmt"), "LightmappedGeneric", params)
 
 
+def lever_plate():
+    """wall switch plate behind the manual gate lever: UP = OPEN (green), DOWN = CLOSED (red)"""
+    im = Image.new("RGB", (128, 256), (48, 52, 58))
+    d = ImageDraw.Draw(im)
+    d.rectangle((4, 4, 123, 251), outline=(170, 174, 180), width=4)
+    d.rectangle((14, 16, 114, 72), fill=(26, 128, 48))
+    d.text((64, 44), "OPEN", font=font(24), fill=(244, 246, 240), anchor="mm")
+    d.text((64, 128), "GATE", font=font(22), fill=(224, 226, 228), anchor="mm")
+    d.rectangle((14, 184, 114, 240), fill=(178, 26, 26))
+    d.text((64, 212), "CLOSED", font=font(20), fill=(244, 246, 240), anchor="mm")
+    return im
+
+
 def main():
     os.makedirs(OUT, exist_ok=True)
     for name in os.listdir(OUT):                      # everything here is made by this script: start clean
@@ -365,6 +378,7 @@ def main():
     put("sign_police_lit", police_sign(), "metal", glow=True)
     put("sign_sheriff", sheriff_sign(), "metal")
     put("sign_sheriff_lit", sheriff_sign(), "metal", glow=True)
+    put("lever_plate", lever_plate(), "metal", glow=True)
     put("seal", seal(), "metal", glow=True)
     put("screen", screen(), "glass", glow=True)
     put("deadmirror", dead_mirror(), "glass")

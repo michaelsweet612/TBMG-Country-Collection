@@ -179,7 +179,7 @@ def column_row(block):
 
 # which block (column from the west, row from the south) holds what
 SPECIAL = {(1, 1): "hotel", (2, 1): "square", (3, 1): "market", (1, 2): "hospital", (2, 2): "bank",
-           (1, 0): "plaza", (2, 0): "park", (3, 0): "lot", (4, 3): "mansion", (0, 3): "haunted", (2, 3): "president",
+           (1, 0): "plaza", (2, 0): "park", (3, 0): "lot", (0, 3): "haunted",
            (4, 1): "parking"}
 
 
@@ -271,7 +271,7 @@ def country(v, rng, land):
                 start = x0
         if start is not None:
             v.box(start, y0, -64, xs[-1], y1, 0, {"top": "tbmg/map/yard"}, detail=FLOOR_DETAIL, lm=96)
-    keep_off = [(CITY[0] - 900, CITY[1] - 500, CITY[2] + 900, CITY[3] + 900), extras.ROT, mountain.FOOT] + town.KEEP_OFF \
+    keep_off = [(CITY[0] - 900, CITY[1] - 500, CITY[2] + 900, CITY[3] + 900), extras.ROT, (-9500, 2400, -9000, 3420), mountain.FOOT] + town.KEEP_OFF \
         + [canals.outside(c) for c in canals.CANALS] + hills.RECTS
     placed = 0
     while placed < 220:                                                # woods between the city and the highway
@@ -532,7 +532,8 @@ def make(night):
     tunnel.build(v, night)
     turnarounds(v, night)
     canals.build(v, rng, night, strip("tbmg/map/road_lane", True, canals.ROAD_X - 256, 512))
-    extras.corrupted_forest(v, rng, night)
+    # Rich Mansion now occupies the old corrupted woods plot (President's House & Corrupted Woods removed)
+    mansion.build(v, rng, *extras.ROT, night, drive_from_y=2456)
     extras.skyline(v, rng, night, HALF)
     v.ent("env_fog_controller", origin="0 0 1000", fogenable=1, fogcolor="26 32 48" if night else "164 172 180",
           fogcolor2="0 0 0", fogdir="1 0 0", fogstart=3000, fogend=13000, fogmaxdensity="0.90", farz=14000)

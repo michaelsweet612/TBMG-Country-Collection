@@ -190,8 +190,9 @@ def computer_desk(v, x, y, z):
     v.box(x + 20, y - 10, z + 32, x + 30, y + 8, z + 54, IRON, detail=True, lm=8)          # the tower
 
 
-def guard_house(v, gx, y0, night):
-    """a little house in the fence line: bulletproof window with a slot under it, a desk behind, its door at the back"""
+def guard_house(v, gx, y0, night, show_seal=True, add_door=False):
+    """a little security office in the fence line: bulletproof window with a slot under it, a desk with a fake
+    computer behind, and its door at the back"""
     x0, x1, y1, z1 = gx - 88, gx + 88, y0 + 176, CURB + 136
 
     def wall(a, b, c, d, lo=CURB, hi=z1, mat=WHITE):
@@ -206,14 +207,20 @@ def guard_house(v, gx, y0, night):
     v.box(gx - 24, y0 - 8, CURB + 36, gx + 24, y0 + 16, CURB + 40, STEEL, detail=True)     # the ledge at the slot
     wall(x0, y0 + 10, x0 + 10, y1)
     wall(x1 - 10, y0 + 10, x1, y1)
-    wall(x0 + 10, y1 - 10, gx - 26, y1)
-    wall(gx + 26, y1 - 10, x1 - 10, y1)
-    wall(gx - 26, y1 - 10, gx + 26, y1, CURB + 110, z1)
+    wall(x0 + 10, y1 - 10, gx - 24, y1)
+    wall(gx + 24, y1 - 10, x1 - 10, y1)
+    wall(gx - 24, y1 - 10, gx + 24, y1, CURB + 108, z1)
     v.box(x0 - 10, y0 - 10, z1, x1 + 10, y1 + 10, z1 + 14, {"top": ROOF, "sides": IRON, "bottom": PLASTER}, detail=True)
-    board(v, "tbmg/map/seal", gx, y0 - 3, CURB + 108, 26, 26, "s", pixels=(256, 256))
+    if show_seal:
+        board(v, "tbmg/map/seal", gx, y0 - 3, CURB + 108, 26, 26, "s", pixels=(256, 256))
     computer_desk(v, gx, y0 + 38, CURB)
+    if add_door:
+        import interiors
+        interiors.door(v, gx, y1 - 5, CURB)
+        interiors.through(v, gx, y1 - 5, CURB)
     v.ent("light", origin="%d %d %d" % (gx, y0 + 90, z1 - 20), _light="255 240 214 %d" % (170 if night else 90), _quadratic_attn=1,
           _fifty_percent_distance=120, _zero_percent_distance=420)
+    return (x0, y0, x1, y1)
 
 
 def president(v, rng, x0, y0, x1, y1, night, tree, lamp):
