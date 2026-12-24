@@ -1093,6 +1093,7 @@ net.Receive("TBMG_ATM_Action", function(_, ply)
     local atmEnt    = net.ReadEntity()
     local action    = net.ReadString()
     local rawAmount = tonumber(net.ReadDouble()) or 0
+    if rawAmount ~= rawAmount or rawAmount == math.huge or rawAmount == -math.huge then return end
     local amount    = math.max(0, math.floor(rawAmount))
     local targetIdx = net.ReadUInt(16)
 
@@ -1341,7 +1342,9 @@ net.Receive("TBMG_OwnerGiveMoney", function(_, ply)
     if not (TBMG_IsServerOwner and TBMG_IsServerOwner(ply)) then return end
     local targetIdx    = net.ReadUInt(16)
     local deliveryMode = net.ReadString() -- "pocket", "bank", or "paywatch"
-    local amount       = math.Clamp(math.floor(tonumber(net.ReadDouble()) or 0), 1, MAX_BANK_CAP)
+    local rawAmount    = tonumber(net.ReadDouble()) or 0
+    if rawAmount ~= rawAmount or rawAmount == math.huge or rawAmount == -math.huge then return end
+    local amount       = math.Clamp(math.floor(rawAmount), 1, MAX_BANK_CAP)
 
     local target = Entity(targetIdx)
     if not IsValid(target) or not target:IsPlayer() then

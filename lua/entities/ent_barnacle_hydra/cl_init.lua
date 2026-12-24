@@ -480,10 +480,16 @@ surface.CreateFont("TBMG_BossBarHP",    { font = "Roboto", size = 17, weight = 9
 
 local smoothBarFrac = 1.0
 local lastBossEnt   = NULL
+local cachedHydras  = {}
+local nextHydraScan = 0
 
 hook.Add("HUDPaint", "HydraBarnacle_BossHealthBar", function()
-    local hydras = ents.FindByClass("ent_barnacle_hydra")
-    if #hydras == 0 then
+    local now = CurTime()
+    if now >= nextHydraScan then
+        nextHydraScan = now + 0.25
+        cachedHydras = ents.FindByClass("ent_barnacle_hydra")
+    end
+    if #cachedHydras == 0 then
         lastBossEnt = NULL
         return
     end
@@ -493,7 +499,7 @@ hook.Add("HUDPaint", "HydraBarnacle_BossHealthBar", function()
     local lpPos = IsValid(lp) and lp:GetPos() or Vector(0, 0, 0)
     local activeBoss, bestD2 = nil, math.huge
 
-    for _, boss in ipairs(hydras) do
+    for _, boss in ipairs(cachedHydras) do
         if IsValid(boss) and not boss:GetBossDead() and boss:GetBossHP() > 0 then
             local d2 = boss:GetPos():DistToSqr(lpPos)
             if d2 < bestD2 then

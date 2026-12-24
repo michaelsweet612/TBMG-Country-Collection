@@ -160,11 +160,24 @@ hook.Add("PostDrawOpaqueRenderables", "TBMG_EmergencyNPCGear", function(bDepth, 
     end
 end)
 
+local cachedFirefighters = {}
+local nextFirefighterScan = 0
+
 hook.Add("PostDrawTranslucentRenderables", "TBMG_FirefighterWaterStreams", function(bDepth, bSkybox)
     if bSkybox then return end
     local S = TBMG_SYNC
     if not S then return end
-    for _, ent in ipairs(ents.FindByClass("npc_citizen")) do
+    local now = CurTime()
+    if now >= nextFirefighterScan then
+        nextFirefighterScan = now + 0.25
+        cachedFirefighters = {}
+        for _, ent in ipairs(ents.FindByClass("npc_citizen")) do
+            if IsValid(ent) and not ent:IsDormant() and S.HasFlag(ent, S.F_FIREFIGHTER) then
+                cachedFirefighters[#cachedFirefighters + 1] = ent
+            end
+        end
+    end
+    for _, ent in ipairs(cachedFirefighters) do
         if IsValid(ent) and not ent:IsDormant() and S.HasFlag(ent, S.F_FIREFIGHTER) then
             DrawFirefighterWaterStream(ent)
         end

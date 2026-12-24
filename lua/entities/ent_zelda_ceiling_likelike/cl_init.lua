@@ -413,14 +413,23 @@ function ENT:DrawTranslucent()
 end
 
 -- Crisp 3D Weak-Point Indicator right next to the glowing Tongue Orb ONLY while exposed!
+local cachedCeilingLikeLikes = {}
+local nextCeilingLikeLikeScan = 0
+
 hook.Add("PostDrawTranslucentRenderables", "CeilingLikeLike_WeakPointMarker", function(bDepth, bSkybox)
     if bSkybox then return end
     if BARNACLE_GIANT and BARNACLE_GIANT.ShowEscapeHints and not BARNACLE_GIANT.ShowEscapeHints() then return end
     local lp = LocalPlayer()
     if not IsValid(lp) then return end
+    local now = CurTime()
+    if now >= nextCeilingLikeLikeScan then
+        nextCeilingLikeLikeScan = now + 0.25
+        cachedCeilingLikeLikes = ents.FindByClass("ent_zelda_ceiling_likelike")
+    end
+    if #cachedCeilingLikeLikes == 0 then return end
     local eyeAng = EyeAngles()
 
-    for _, ent in ipairs(ents.FindByClass("ent_zelda_ceiling_likelike")) do
+    for _, ent in ipairs(cachedCeilingLikeLikes) do
         if IsValid(ent) and not ent:IsDormant() and ent:GetTongueExposed() then
             local tPos = ent:GetExposedTonguePos()
             if tPos:DistToSqr(lp:GetPos()) <= (950 * 950) then

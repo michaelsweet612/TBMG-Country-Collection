@@ -1133,7 +1133,7 @@ net.Receive("MCPD_SurrenderChoice", function(_, ply)
     local payMethod = net.ReadString()
     if payMethod ~= "tbmg_transfer" then payMethod = "cash" end
     local w = GetWantedState(ply)
-    if not w then return end
+    if not w or not w.surrenderOpen then return end
 
     w.surrenderOpen = false
     local officer = w.surrenderOfficer
@@ -1677,7 +1677,9 @@ net.Receive("MCPD_OfficerAction", function(_, ply)
         local isRandomNPC  = net.ReadBool()
         local targetIdx    = net.ReadUInt(16)
         local desiredStars = math.Clamp(net.ReadUInt(4), 1, 8)
-        local payAmount    = math.max(0, math.floor(tonumber(net.ReadDouble()) or 0))
+        local rawPay       = tonumber(net.ReadDouble()) or 0
+        if rawPay ~= rawPay or rawPay == math.huge or rawPay == -math.huge then return end
+        local payAmount    = math.max(0, math.floor(rawPay))
         local payMethod    = net.ReadString()
         if payMethod ~= "tbmg_transfer" then payMethod = "cash" end
 

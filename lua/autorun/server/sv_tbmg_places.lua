@@ -317,14 +317,20 @@ end)
 
 net.Receive("tbmg_ghost_stare", function(_, ply)
     if not ourMap() or not IsValid(ply) or not ply:Alive() then return end
-    if IsValid(P.Ghost) or CurTime() < (P.GhostRest or 0) then return end
+    if ply:GetMoveType() == MOVETYPE_NOCLIP then return end
+    local now = CurTime()
+    if now < (ply.TBMG_NextGhostStare or 0) then return end
+    if IsValid(P.Ghost) or now < (P.GhostRest or 0) then return end
     local a, b, spot = markPos("tbmg_ritual_a"), markPos("tbmg_ritual_b"), markPos("tbmg_ritual_spot")
-    if not (a and b and spot) or not within(ply:GetPos(), a, b) then return end
+    if not (a and b and spot) then return end
+    local plyPos = ply:GetPos()
+    if not within(plyPos, a, b) or plyPos:DistToSqr(spot) > (450 * 450) then return end
+    ply.TBMG_NextGhostStare = now + 20
     local ghost = ents.Create("ent_tbmg_ghost")
     if not IsValid(ghost) then return end
     ghost:SetPos(spot - Vector(0, 0, 24))
     ghost.Target = ply
     ghost:Spawn()
     P.Ghost = ghost
-    P.GhostRest = CurTime() + 90
+    P.GhostRest = now + 90
 end)

@@ -56,6 +56,7 @@ def pipe(v, a, b, along_x, at, night):
     r = (a, at - 48, b, at + 48) if along_x else (at - 48, a, at + 48, b)
     v.box(r[0], r[1], FLOOR - 16, r[2], r[3], FLOOR, {"top": "tbmg/map/sludge", "sides": WET}, detail=True, lm=32)
     n = max(1, int((b - a) // 380))
+    first = None
     last = None
     for i in range(n + 1):
         t = int(a + 40 + (b - a - 80) * i / n)

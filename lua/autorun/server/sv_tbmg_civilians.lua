@@ -1159,6 +1159,8 @@ hook.Add("PlayerUse", "TBMGCiv_PlayerUse", function(ply, ent)
         TriggerSnitch(ent, state, ply, false)
     elseif state.typeId == "sketchy_money" then
         PlayCivVoice(ent, state, "greet")
+        state.goodBoyPending = state.goodBoyPending or {}
+        state.goodBoyPending[ply] = now + 30
         net.Start("TBMG_OpenGoodBoyGame")
             net.WriteEntity(ent)
         net.Send(ply)
@@ -1500,6 +1502,13 @@ net.Receive("TBMG_GoodBoyResult", function(_, ply)
     local state = ActiveCivilians[npc]
     if state.typeId ~= "sketchy_money" then return end
     if npc:GetPos():DistToSqr(ply:GetPos()) > (320 * 320) then return end
+
+    local now = CurTime()
+    local expires = state.goodBoyPending and state.goodBoyPending[ply]
+    if not expires or now > expires then return end
+    state.goodBoyPending[ply] = nil
+    if now < (ply.TBMG_NextGoodBoyAt or 0) then return end
+    ply.TBMG_NextGoodBoyAt = now + 1.5
 
     if won then
         local reward = CONFIG.GoodBoyReward or 5
