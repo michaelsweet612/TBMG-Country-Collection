@@ -393,6 +393,47 @@ def note_mansion_pass():
     return im
 
 
+def scp_hazard():
+    """yellow-black industrial diagonal hazard stripe for the SCP Foundation facility"""
+    im = Image.new("RGB", (128, 128), (222, 178, 22))
+    d = ImageDraw.Draw(im)
+    for k in range(-128, 256, 32):
+        d.polygon([(k, 0), (k + 16, 0), (k + 144, 128), (k + 128, 128)], fill=(24, 24, 26))
+    grime = np.asarray(im, float) * (0.88 + rng.random((128, 128))[..., None] * 0.12)
+    return Image.fromarray(grime.clip(0, 255).astype(np.uint8), "RGB")
+
+
+def scp_banner():
+    """SCP Foundation Site-TBMG main containment corridor banner"""
+    im = Image.new("RGB", (512, 128), (26, 28, 32))
+    d = ImageDraw.Draw(im)
+    d.rectangle((4, 4, 507, 123), outline=(212, 174, 34), width=5)
+    d.ellipse((18, 20, 106, 108), outline=(232, 234, 238), width=6)
+    d.ellipse((38, 40, 86, 88), outline=(212, 174, 34), width=4)
+    d.text((62, 64), "SCP", font=font(20), fill=(242, 244, 246), anchor="mm")
+    d.text((310, 44), "SCP FOUNDATION", font=font(38), fill=(244, 246, 248), anchor="mm")
+    d.text((310, 90), "SITE-TBMG  |  CONTAINMENT WING", font=font(21), fill=(224, 184, 44), anchor="mm")
+    return im
+
+
+def scp_placard(code, obj_class, name, habitat):
+    """crisp SCP Foundation containment chamber door & observation window label"""
+    im = Image.new("RGB", (512, 128), (236, 238, 240))
+    d = ImageDraw.Draw(im)
+    class_col = {"KETER": (182, 24, 26), "EUCLID": (196, 126, 18), "SAFE": (28, 126, 54)}.get(obj_class, (60, 64, 70))
+    d.rectangle((4, 4, 507, 123), outline=(28, 30, 34), width=5)
+    d.rectangle((8, 8, 503, 44), fill=(26, 30, 36))
+    d.text((18, 26), code, font=font(22), fill=(244, 246, 248), anchor="lm")
+    d.rectangle((370, 12, 496, 40), fill=class_col)
+    d.text((433, 26), "CLASS: " + obj_class, font=font(16), fill=(248, 248, 246), anchor="mm")
+    size = 30
+    while d.textlength(name, font=font(size)) > 480 and size > 14:
+        size -= 2
+    d.text((256, 70), name, font=font(size), fill=(18, 20, 24), anchor="mm")
+    d.text((256, 104), "HABITAT: " + habitat, font=font(18), fill=(72, 76, 84), anchor="mm")
+    return im
+
+
 def lever_plate():
     """wall switch plate behind the manual gate lever: UP = OPEN (green), DOWN = CLOSED (red)"""
     im = Image.new("RGB", (128, 256), (48, 52, 58))
@@ -441,6 +482,17 @@ def main():
     put("keypad_face", keypad_face(), "metal", glow=True)
     put("note_mansion_pass", note_mansion_pass(), "paper")
     put("sign_donotenter", donotenter_sign(), "metal")
+    put("scp_hazard", scp_hazard(), "metal")
+    put("scp_banner", scp_banner(), "metal", glow=True)
+    for key, code, cls, name, hab in (
+        ("scp_01", "SCP-TBMG-01", "KETER", "JUNIPER THE DRAGON", "VOLCANIC BASALT LAIR"),
+        ("scp_02", "SCP-TBMG-02", "EUCLID", "HYDRA & PLANT BARNACLES", "HUMID OVERGROWN SWAMP"),
+        ("scp_03", "SCP-TBMG-03", "EUCLID", "SAND BARNACLE", "ARID DESERT SAND PIT"),
+        ("scp_04", "SCP-TBMG-04", "EUCLID", "VENUS FLYTRAP & CARNIVOROUS FLORA", "BOTANICAL BIO-DOME"),
+        ("scp_05", "SCP-TBMG-05", "KETER", "THE BLACK & MISSING FIGURES", "DARK VOID ANOMALY CELL"),
+        ("scp_06", "SCP-TBMG-06", "EUCLID", "ANGEL, HEADCRABS & LIKE-LIKE", "STERILE BIO-CONTAINMENT"),
+    ):
+        put(key, scp_placard(code, cls, name, hab), "metal", glow=True)
     for pname, rgb in (("red", (235, 36, 54)), ("green", (54, 240, 88)), ("purple", (176, 56, 245)), ("cyan", (44, 224, 245))):
         put("potion_" + pname, noise(16, 16, rgb, 4), "glass", glow=True)
     put("seal", seal(), "metal", glow=True)

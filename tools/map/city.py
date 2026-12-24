@@ -23,6 +23,7 @@ import highway
 import mansion
 import mountain
 import nodes
+import scp
 import secret
 import signals
 import signs
@@ -179,7 +180,7 @@ def column_row(block):
 
 # which block (column from the west, row from the south) holds what
 SPECIAL = {(1, 1): "hotel", (2, 1): "square", (3, 1): "market", (3, 2): "hospital", (2, 2): "bank",
-           (1, 0): "plaza", (2, 0): "park", (3, 0): "lot", (0, 3): "haunted",
+           (1, 2): "scp_woods", (1, 0): "plaza", (2, 0): "park", (3, 0): "lot", (0, 3): "haunted",
            (4, 1): "parking"}
 
 
@@ -187,12 +188,15 @@ def city_blocks(v, rng, blocks, night, interiors):
     for block in blocks:
         kind = SPECIAL.get(column_row(block), "houses")
         ground = {"park": "tbmg/map/grass", "lot": "tbmg/map/lot", "mansion": "tbmg/map/grass", "haunted": "tbmg/map/rot",
-                  "president": "tbmg/map/grass", "parking": "tbmg/map/lot", "square": "tbmg/map/stone"}.get(kind, "tbmg/map/sidewalk")
+                  "president": "tbmg/map/grass", "parking": "tbmg/map/lot", "square": "tbmg/map/stone",
+                  "scp_woods": "tbmg/map/grass"}.get(kind, "tbmg/map/sidewalk")
         ix0, iy0, ix1, iy1 = pave(v, block, ground)
         cx, cy = (ix0 + ix1) // 2, (iy0 + iy1) // 2
         if kind == "park":
             for _ in range(24):
                 tree(v, rng, rng.randint(ix0 + 160, ix1 - 160), rng.randint(iy0 + 160, iy1 - 160), CURB)
+        elif kind == "scp_woods":
+            scp.build(v, rng, ix0, iy0, ix1, iy1, night, tree)
         elif kind == "plaza":
             for dx in (-520, 520):
                 for dy in (-520, 520):
@@ -470,6 +474,7 @@ def underground_seal(v):
     for cx0, cy0, cx1, cy1 in canals.CANALS:
         keep.append((cx0 - canals.WALL, cy0 - canals.WALL, -canals.DEPTH - 128, cx1 + canals.WALL, cy1 + canals.WALL, -64))
     keep.extend(mansion.underground_keep())
+    keep.extend(scp.underground_keep())
     pieces = [(tunnel.WEST, -HALF, low, HALF, HALF, -64)]
     for h in keep:
         out = []
@@ -513,7 +518,7 @@ def make(night):
     v.lamps = 0
     iy_bank = EW[2][0] + EW[2][1] // 2 + SIDE
     wx0, wy0, wx1, wy1 = interiors.bank_well(332, iy_bank)
-    v.holes = under.holes() + haunted.holes() + mansion.holes() + [(wx0, wy0, under.CEIL, wx1, wy1, CURB + 3)]
+    v.holes = under.holes() + haunted.holes() + mansion.holes() + scp.holes() + [(wx0, wy0, under.CEIL, wx1, wy1, CURB + 3)]
     shell(v)
     underground_seal(v)
     vis_hints(v)

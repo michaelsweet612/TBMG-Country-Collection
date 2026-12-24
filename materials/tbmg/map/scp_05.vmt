@@ -1,0 +1,6 @@
+"LightmappedGeneric"
+{
+	"$basetexture" "tbmg/map/scp_05"
+	"$surfaceprop" "metal"
+	"$selfillum" "1"
+}
