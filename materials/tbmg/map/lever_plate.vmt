@@ -1,0 +1,6 @@
+"LightmappedGeneric"
+{
+	"$basetexture" "tbmg/map/lever_plate"
+	"$surfaceprop" "metal"
+	"$selfillum" "1"
+}

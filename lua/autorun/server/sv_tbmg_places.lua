@@ -46,6 +46,8 @@ local function setup()
     P.Scared, P.VaultOpen, P.Ghost, P.GhostRest = false, false, nil, 0
     if timer.Exists("TBMG_Haunt") then timer.UnPause("TBMG_Haunt") end        -- the scare can happen once more
     P.Manholes = {}
+    P.GateState = {}                                                          -- manual lever gates start CLOSED (down)
+    P.LeverAnim = {}
     SetGlobalBool("tbmg_fountain", false)
     SetGlobalFloat("tbmg_alarm_until", 0)
     SetGlobalInt("tbmg_haunt_round", GetGlobalInt("tbmg_haunt_round", 0) + 1)
@@ -123,20 +125,65 @@ local function serveHotdog(button)
     button:EmitSound("buttons/button14.wav", 70)
 end
 
+-- ============================================================================
+-- MANUAL LEVER-OPERATED GATES (DOWN = CLOSED, UP = OPEN)
+-- ============================================================================
+local function toggleLeverGate(gateName, srcEnt)
+    P.GateState = P.GateState or {}
+    P.LeverAnim = P.LeverAnim or {}
+    local isOpen = not (P.GateState[gateName] == true)
+    P.GateState[gateName] = isOpen
+    local cmd = isOpen and "Open" or "Close"
+    for _, leaf in ipairs(ents.FindByName(gateName)) do
+        if IsValid(leaf) then leaf:Fire(cmd) end
+    end
+    if IsValid(srcEnt) then
+        srcEnt:EmitSound(isOpen and "buttons/lever1.wav" or "buttons/lever7.wav", 75, 95)
+    end
+    -- Animate every lever prop linked to this gate: UP (-45 pitch) = OPEN, DOWN (+45 pitch) = CLOSED
+    local prefix = "tbmg_lever_prop_" .. gateName .. "_"
+    for i = 1, 4 do
+        for _, prop in ipairs(ents.FindByName(prefix .. i)) do
+            if IsValid(prop) then
+                local ang = prop:GetAngles()
+                P.LeverAnim[prop] = { targetPitch = isOpen and -45 or 45, yaw = ang.y, roll = ang.r }
+            end
+        end
+    end
+end
+
+hook.Add("Think", "TBMG_GateLevers", function()
+    if not P.LeverAnim then return end
+    for prop, st in pairs(P.LeverAnim) do
+        if not IsValid(prop) then
+            P.LeverAnim[prop] = nil
+        else
+            local ang = prop:GetAngles()
+            local nextPitch = math.Approach(ang.p, st.targetPitch, FrameTime() * 260)
+            prop:SetAngles(Angle(nextPitch, st.yaw, st.roll))
+            if nextPitch == st.targetPitch then P.LeverAnim[prop] = nil end
+        end
+    end
+end)
+
 hook.Add("PlayerUse", "TBMG_Places", function(ply, ent)
     if not ourMap() or not IsValid(ent) then return end
     local name = ent:GetName() or ""
+    local leverGate = string.match(name, "^tbmg_lever_btn_(.+)_%d+$")
+        or string.match(name, "^tbmg_lever_prop_(.+)_%d+$")
     local manhole = string.StartWith(name, "tbmg_manhole_")
-    if not manhole and name ~= "tbmg_fountain_button" and name ~= "tbmg_vault_button" and name ~= "tbmg_hotdog_button" then return end
+    if not manhole and not leverGate and name ~= "tbmg_fountain_button" and name ~= "tbmg_vault_button" and name ~= "tbmg_hotdog_button" then return end
     local now = CurTime()
     if (ent.TBMG_NextUse or 0) > now then
         ent.TBMG_NextUse = now + (manhole and 0.5 or 0.3)            -- holding E does it once
         if name == "tbmg_vault_button" then return false end
         return
     end
-    ent.TBMG_NextUse = now + (manhole and 1.7 or name == "tbmg_vault_button" and 3 or name == "tbmg_hotdog_button" and 1.5 or 0.6)
+    ent.TBMG_NextUse = now + (manhole and 1.7 or leverGate and 0.8 or name == "tbmg_vault_button" and 3 or name == "tbmg_hotdog_button" and 1.5 or 0.6)
 
-    if manhole then
+    if leverGate then
+        toggleLeverGate(leverGate, ent)
+    elseif manhole then
         moveManhole(ent)
     elseif name == "tbmg_hotdog_button" then
         serveHotdog(ent)
@@ -153,20 +200,26 @@ hook.Add("PlayerUse", "TBMG_Places", function(ply, ent)
 end)
 
 -- ============================================================================
--- THE OFFICERS' GATE AT THE POLICE DEPARTMENT
+-- THE OFFICERS' GATES (MCPD + MAIN COUNTRY SHERIFF DEPARTMENT)
 -- ============================================================================
 timer.Create("TBMG_PoliceGate", 0.6, 0, function()
     if not ourMap() then return end
-    local at = markPos("tbmg_police_gate_at")
-    local gate = mark("tbmg_police_gate")
-    if not at or not gate then return end
-    local near = false
-    for _, e in ipairs(ents.FindInSphere(at, 330)) do
-        if officer(e) then near = true break end
-    end
-    if near ~= (gate.TBMG_Open == true) then
-        gate.TBMG_Open = near
-        gate:Fire(near and "Open" or "Close")
+    for _, pair in ipairs({
+        { "tbmg_police_gate_at", "tbmg_police_gate" },
+        { "tbmg_sheriff_gate_at", "tbmg_sheriff_gate" },
+    }) do
+        local at = markPos(pair[1])
+        local gate = mark(pair[2])
+        if at and gate then
+            local near = false
+            for _, e in ipairs(ents.FindInSphere(at, 330)) do
+                if officer(e) then near = true break end
+            end
+            if near ~= (gate.TBMG_Open == true) then
+                gate.TBMG_Open = near
+                gate:Fire(near and "Open" or "Close")
+            end
+        end
     end
 end)
 

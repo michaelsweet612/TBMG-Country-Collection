@@ -1,6 +1,7 @@
 """The rich family's house: three storeys of red brick with white trim and green shutters, a porch with
 columns, two chimneys, a tall concrete wall topped with spikes all round, and two iron gates."""
 import interiors
+import town
 from interiors import PLASTER, STOREY, WOODFLOOR, WOODWALL, bed, light, shell, stair_box, switchback
 from vmf import board
 
@@ -9,12 +10,24 @@ FENCE, THICK = 240, 16                 # how tall the wall stands, and how thick
 CONCRETE, IRON = "concrete/concretewall064a", "metal/metalwall048a"
 BRICK = "brick/brickwall001a"
 TRIM, SHUTTER = "tbmg/map/trim", "tbmg/map/shutter"
+LEVER_MODEL = "models/tbmg/props/gate_lever.mdl"
 
 
-def fence_run(v, along_x, at, a, b, gap=None):
-    """one side of the wall, with an opening `gap` = (from, to) for a gate: concrete below, iron on top"""
+def fence_run(v, along_x, at, a, b, gap=None, gaps=None):
+    """one side of the wall, with openings (`gap` = (from, to) gets gate pillars; `gaps` = list of openings)"""
     low = 128
-    for p, q in ([(a, b)] if not gap else [(a, gap[0]), (gap[1], b)]):
+    cuts = list(gaps or [])
+    if gap:
+        cuts.append(gap)
+    cuts.sort()
+    spans, cur = [], a
+    for p, q in cuts:
+        if p > cur:
+            spans.append((cur, p))
+        cur = max(cur, q)
+    if cur < b:
+        spans.append((cur, b))
+    for p, q in spans:
         r = (p, at, q, at + THICK) if along_x else (at, p, at + THICK, q)
         v.box(r[0], r[1], CURB, r[2], r[3], CURB + low, CONCRETE, detail=True, lm=48)
         mid = at + THICK // 2
@@ -39,18 +52,56 @@ def leaf(v, name, hinge_x, y, width, way, reverse):
             v.box(x, y - 2, CURB + 6, x + 4, y + 2, CURB + 214, IRON)
 
 
-def gate(v, name, cx, y, width, double, inward):
-    """a gate in the wall centred on y, opening towards the house (`inward` +1: northwards)"""
+def gate_lever(v, gate_name, idx, x, y, z, yaw, post=False):
+    """manual gate control lever: DOWN (+45 pitch) = CLOSED, UP (-45 pitch) = OPEN.
+    `yaw` is the outward normal direction the lever handle protrudes toward (0=+X, 90=+Y, 180=-X, 270=-Y)."""
+    face = {0: "e", 90: "n", 180: "w", 270: "s"}[yaw % 360]
+    dx, dy = {0: (1, 0), 90: (0, 1), 180: (-1, 0), 270: (0, -1)}[yaw % 360]
+    if post:
+        # steel control pedestal bolted to the ground, backing the lever box
+        bx, by = x - dx * 6, y - dy * 6
+        v.box(bx - 5, by - 5, CURB, bx + 5, by + 5, z + 14, IRON, detail=True, lm=16)
+    # control box housing behind the lever axle
+    if dx != 0:
+        a, b = sorted((x - dx * 6, x))
+        v.box(a, y - 9, z - 14, b, y + 9, z + 14, IRON, detail=True, lm=16)
+    else:
+        a, b = sorted((y - dy * 6, y))
+        v.box(x - 9, a, z - 14, x + 9, b, z + 14, IRON, detail=True, lm=16)
+    # indicator plate (OPEN green top / CLOSED red bottom) right above the lever housing
+    board(v, "tbmg/map/lever_plate", x + dx * 1, y + dy * 1, z + 16, 18, 22, face, pixels=(128, 256))
+    # dynamic custom lever model starting in DOWN (+45 deg = CLOSED) position
+    v.ent("prop_dynamic", targetname="tbmg_lever_prop_%s_%d" % (gate_name, idx),
+          origin="%d %d %d" % (x + dx * 2, y + dy * 2, z), angles="45 %d 0" % (yaw % 360),
+          model=LEVER_MODEL, solid=6, disableshadows=1)
+    # generous invisible button volume covering the housing & lever throw so +use always fires cleanly
+    hx0, hx1 = sorted((x - dx * 6, x + dx * 20))
+    hy0, hy1 = sorted((y - dy * 6, y + dy * 20))
+    if dx != 0:
+        hy0, hy1 = y - 12, y + 12
+    else:
+        hx0, hx1 = x - 12, x + 12
+    with v.group("func_button", targetname="tbmg_lever_btn_%s_%d" % (gate_name, idx),
+                 spawnflags=1025, wait=0.5, movedir="0 0 0", health=0, sounds=0):
+        v.box(hx0, hy0, z - 18, hx1, hy1, z + 20, "tools/toolsinvisible")
+
+
+def gate(v, name, cx, y, width, double, inward, manual=False):
+    """a gate in the wall centred on y, opening towards the house (`inward` +1: northwards).
+    When `manual=True`, there is no automatic trigger: it opens only via an interior manual lever."""
     half = width // 2
     leaf(v, name, cx - half, y, half if double else width, 1, inward < 0)
     if double:
         leaf(v, name, cx + half, y, half, -1, inward > 0)
-    with v.group("trigger_multiple", spawnflags=3, wait=1, StartDisabled=0,
-                 outputs=(("OnStartTouch", "%s,Open,,0,-1" % name), ("OnEndTouchAll", "%s,Close,,1.5,-1" % name))):
-        v.box(cx - half, y - 170, CURB, cx + half, y + 170, CURB + 120, "tools/toolstrigger")
-    a = v.node(cx, y - 96, CURB + 8)
-    b = v.node(cx, y + 96, CURB + 8)
-    v.link(a, b)
+    if not manual:
+        with v.group("trigger_multiple", spawnflags=3, wait=1, StartDisabled=0,
+                     outputs=(("OnStartTouch", "%s,Open,,0,-1" % name), ("OnEndTouchAll", "%s,Close,,1.5,-1" % name))):
+            v.box(cx - half, y - 170, CURB, cx + half, y + 170, CURB + 120, "tools/toolstrigger")
+        a = v.node(cx, y - 96, CURB + 8)
+        b = v.node(cx, y + 96, CURB + 8)
+        v.link(a, b)
+    else:
+        v.barred.append(((cx - half - 16, y), (cx + half + 16, y)))
 
 
 def window(v, x, y, z, face, lit):
@@ -140,26 +191,55 @@ def house(v, rng, cx, hy0, night):
             v.link(ids[0], other)
 
 
-def build(v, rng, x0, y0, x1, y1, night):
+def build(v, rng, x0, y0, x1, y1, night, drive_from_y=None):
     cx = (x0 + x1) // 2
     fx0, fy0, fx1, fy1 = x0 + 8, y0 + 8, x1 - 8, y1 - 8
-    fence_run(v, True, fy0, fx0, fx1, gap=(cx - 96, cx + 96))                       # front, with the double gate
-    fence_run(v, True, fy1 - THICK, fx0, fx1, gap=(cx + 300, cx + 396))             # back, with the small gate
+    # solid lawn slab sealing the estate plot down to -64
+    v.box(x0, y0, -64, x1, y1, CURB, {"top": "tbmg/map/grass", "sides": "tbmg/map/curb"}, detail=False, lm=64)
+    # reused security office right beside the front gate (bulletproof front window, working back door, fake computer)
+    gx = cx + 224                                                      # spans cx + 136 .. cx + 312, flush with gate pillar
+    town.guard_house(v, gx, fy0, night, show_seal=False, add_door=True)
+    # perimeter walls with openings for the front gate, security office, and back gate
+    fence_run(v, True, fy0, fx0, fx1, gap=(cx - 96, cx + 96), gaps=[(gx - 88, gx + 88)])
+    fence_run(v, True, fy1 - THICK, fx0, fx1, gap=(cx + 300, cx + 396))
     fence_run(v, False, fx0, fy0 + THICK, fy1 - THICK)
     fence_run(v, False, fx1 - THICK, fy0 + THICK, fy1 - THICK)
     v.walls.append((fx0, fy0, fx1, fy1))
-    gate(v, "tbmg_gate_front", cx, fy0 + THICK // 2, 192, True, 1)
-    gate(v, "tbmg_gate_back", cx + 348, fy1 - THICK // 2, 96, False, -1)
-    hy0 = y0 + 640
+    # manual-only gates: NO automatic trigger; operated strictly from inside via gate levers
+    gate(v, "tbmg_gate_front", cx, fy0 + THICK // 2, 192, True, 1, manual=True)
+    gate(v, "tbmg_gate_back", cx + 348, fy1 - THICK // 2, 96, False, -1, manual=True)
+    # manual gate levers (DOWN = CLOSED, UP = OPEN):
+    # 1. inside the security office on its west wall (operating the front gate)
+    gate_lever(v, "tbmg_gate_front", 1, gx - 78, fy0 + 108, CURB + 50, 0, post=False)
+    # 2. on a steel pedestal just inside the front gate (west side of driveway)
+    gate_lever(v, "tbmg_gate_front", 2, cx - 122, fy0 + 76, CURB + 46, 90, post=True)
+    # 3. on a steel pedestal just inside the back gate
+    gate_lever(v, "tbmg_gate_back", 1, cx + 276, fy1 - 72, CURB + 46, 270, post=True)
+
+    # approach driveway connecting from the west link road (y = 2456) up to the front gate
+    if drive_from_y is not None and drive_from_y < fy0:
+        v.box(cx - 110, drive_from_y, 0, cx + 110, y0 - 24, 2, {"top": "tbmg/map/lot", "sides": "tbmg/map/curb"}, detail=True, lm=64)
+        v.wedge(cx - 110, cx + 110, y0, y0 - 24, 0, CURB + 1, "tbmg/map/lot")
+        v.box(cx - 110, y0, CURB, cx + 110, fy0 + THICK, CURB + 1, "tbmg/map/lot", detail=True, lm=64)
+
+    hy0 = y0 + min(960, max(640, (y1 - y0) // 4))
     house(v, rng, cx, hy0, night)
-    # the drive and the garden
+    # the drive, rear walkway, and estate grounds
     v.box(cx - 96, fy0 + THICK, CURB, cx + 96, hy0 - 96, CURB + 1, "tbmg/map/lot", detail=True)
+    v.box(cx + 300, hy0 + 500, CURB, cx + 396, fy1 - THICK, CURB + 1, "tbmg/map/lot", detail=True)
     for side in (-1, 1):
-        for y in range(fy0 + 120, hy0 - 180, 170):
+        for y in range(fy0 + 210, hy0 - 140, 170):
             v.static("models/props_foliage/hedge_128.mdl", cx + side * 150, y, CURB, 90)
-        for y in (fy0 + 140, hy0 - 40):
-            v.static("models/props_foliage/tree_pine05.mdl", cx + side * 560, y, CURB, rng.randint(0, 359))
+        for y in range(fy0 + 280, fy1 - 240, 620):
+            v.static("models/props_foliage/tree_pine05.mdl", cx + side * 660, y, CURB, rng.randint(0, 359))
+        if x1 - x0 > 2200:
+            for y in range(fy0 + 420, fy1 - 360, 760):
+                v.static("models/props_foliage/tree_pine06.mdl", cx + side * 1060, y, CURB, rng.randint(0, 359))
         px = cx + side * 116
         v.ent("light", origin="%d %d %d" % (px, fy0 - 28, CURB + FENCE + 50), _light="255 214 150 %d" % (220 if night else 40),
               _quadratic_attn=1, _fifty_percent_distance=200, _zero_percent_distance=700)
     board(v, "tbmg/map/sign_keepout%s" % ("_lit" if night else ""), cx - 290, fy0 - 2, CURB + 90, 96, 24, "s")
+    # ground navigation nodes around the estate courtyard and security office
+    v.node(gx, fy0 + 210, CURB + 8)
+    v.node(cx, fy0 + 220, CURB + 8)
+    v.node(cx, hy0 - 160, CURB + 8)

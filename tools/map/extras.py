@@ -68,8 +68,14 @@ BLOCKS = [  # skybox apartment block: model, how long and how deep it is
 ]
 
 
-def skyline(v, rng, night, world_half):
-    """apartment blocks standing shoulder to shoulder all round, and the Citadel a long way off"""
+def _smooth(t):
+    t = max(0.0, min(1.0, t))
+    return t * t * (3 - 2 * t)
+
+
+def skyline(v, rng, night, world_half, west_half=None):
+    """apartment blocks standing shoulder to shoulder round the city sides, a continuous mountain range wrapping
+    the southwest Seafood Superstore corner, and the Citadel a long way off"""
     cz, half, top = -13000, 3600, 2400
     sky = {"top": "tools/toolsskybox", "sides": "tools/toolsskybox", "bottom": "tools/toolsskybox"}
     t = 32
@@ -77,16 +83,53 @@ def skyline(v, rng, night, world_half):
                              (-half - t, -half - t, cz - 400, -half, half + t, cz + top), (half, -half - t, cz - 400, half + t, half + t, cz + top),
                              (-half, -half - t, cz - 400, half, -half, cz + top), (-half, half, cz - 400, half, half + t, cz + top)):
         v.box(a, b, c, d, e, f, sky)
+    # Match env_fog_controller color & max density so the Seafood Superstore valley blends smoothly into the skybox
     v.ent("sky_camera", origin="0 0 %d" % cz, angles="0 0 0", scale=16, fogenable=1, fogcolor="26 32 48" if night else "164 172 180",
-          fogstart=4000, fogend=60000, fogmaxdensity="0.55")
+          fogstart=3000, fogend=18000, fogmaxdensity="0.90")
     edge = world_half // 16 + 2
+    west_edge = (west_half or world_half) // 16 + 2
     ground = ("tbmg/map/yard", "[1 0 0 0] 0.05", "[0 -1 0 0] 0.05")
-    for a, b, c, d in ((-half, -half, half, -edge), (-half, edge, half, half), (-half, -edge, -edge, edge), (edge, -edge, half, edge)):
+    for a, b, c, d in ((-half, -half, half, -edge), (-half, edge, half, half), (-half, -edge, -west_edge, edge), (edge, -edge, half, edge)):
         v.box(a, b, cz - 8, c, d, cz - 2, {"top": ground}, detail=True, lm=64)
-    for far, skip in ((edge + 110, 0.08), (edge + 300, 0.2), (edge + 560, 0.3)):          # three rows deep
+    # Distant 3D skybox mountain range wrapping the southwest corner behind the Seafood Superstore & SW highway
+    mtn_out, mtn_end = -2500, -280
+
+    def sw_sky_mtn(x, y):
+        # Taper cleanly to 0 at the outer skybox perimeter (-2500) and where the range meets the city horizon (-280)
+        fx = _smooth((x - mtn_out) / 480.0) * _smooth((mtn_end - x) / 380.0)
+        fy = _smooth((y - mtn_out) / 480.0) * _smooth((mtn_end - y) / 380.0)
+        # Keep the mountain range tall behind the SW corner (x < -west_edge or y < -edge), rising gently off the playable valley border
+        d_west = max(0.0, -west_edge - x)
+        d_south = max(0.0, -edge - y)
+        border = _smooth(max(d_west, d_south) / 160.0)
+        # Keep higher crest right behind the south Superstore ridge (y ~ -edge, x in [-west_edge..-712]) so it continues seamlessly
+        south_join = _smooth((-660 - x) / 220.0) * _smooth((-edge + 60 - y) / 140.0) * _smooth((y - (-1500)) / 320.0)
+        ridge = 225.0 * border + 70.0 * south_join
+        peaks = (75.0 * math.sin(x / 230.0 + y / 290.0) + 52.0 * math.cos(y / 170.0 - x / 210.0)
+                 + 28.0 * math.sin((x - y) / 120.0)) * border
+        return max(0.0, (ridge + peaks) * fx * fy)
+
+    def mtn_alpha(x, y):
+        return int(max(0, min(230, (sw_sky_mtn(x, y) - 70.0) * 1.4 + 45.0 * math.sin(x / 110.0 + y / 130.0))))
+
+    for rx0, ry0, rx1, ry1 in ((mtn_out, mtn_out, -west_edge, mtn_end), (-west_edge, mtn_out, mtn_end, -edge)):
+        cols = max(1, int(math.ceil((rx1 - rx0) / 560.0)))
+        rows = max(1, int(math.ceil((ry1 - ry0) / 560.0)))
+        xs = [rx0 + (rx1 - rx0) * i // cols for i in range(cols + 1)]
+        ys = [ry0 + (ry1 - ry0) * j // rows for j in range(rows + 1)]
+        for j in range(rows):
+            for i in range(cols):
+                a, b, c, d = xs[i], xs[i + 1], ys[j], ys[j + 1]
+                v.terrain([(a, c), (a, d), (b, d), (b, c)], cz - 2, sw_sky_mtn, "tbmg/map/land", power=3, lm=64, alpha=mtn_alpha)
+
+    for step_out, skip in ((110, 0.08), (300, 0.2), (560, 0.3)):          # three rows deep
         for side in range(4):
-            at = -far
-            while at < far:
+            base_edge = west_edge if side == 1 else edge
+            far = base_edge + step_out
+            lo = -(west_edge + step_out) if side in (0, 2) else -(edge + step_out)
+            hi = (edge + step_out) if side in (0, 2) else (edge + step_out)
+            at = lo
+            while at < hi:
                 model, long, deep = BLOCKS[rng.choice((0, 0, 1, 2, 2))]
                 mid = at + long / 2
                 at += long + rng.randint(6, 30)
@@ -94,6 +137,8 @@ def skyline(v, rng, night, world_half):
                     continue
                 off = far + rng.randint(-24, 24)
                 x, y, yaw = ((mid, off, 0), (-off, mid, 90), (-mid, -off, 180), (off, -mid, 270))[side]
+                if x < -260 and y < -260:                              # keep SW mountain corner clear of apartment blocks
+                    continue
                 v.static(model, x, y, cz - 2, yaw, solid=0)
     # the Citadel: north north-east, over the roofs
     a, far, scale = math.radians(68), 2900, 0.15

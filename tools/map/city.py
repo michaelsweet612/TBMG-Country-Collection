@@ -178,8 +178,8 @@ def column_row(block):
 
 
 # which block (column from the west, row from the south) holds what
-SPECIAL = {(1, 1): "hotel", (2, 1): "square", (3, 1): "market", (1, 2): "hospital", (2, 2): "bank", (3, 2): "hotdog",
-           (1, 0): "plaza", (2, 0): "park", (3, 0): "lot", (4, 3): "mansion", (0, 3): "haunted", (2, 3): "president",
+SPECIAL = {(1, 1): "hotel", (2, 1): "square", (3, 1): "market", (1, 2): "hospital", (2, 2): "bank",
+           (1, 0): "plaza", (2, 0): "park", (3, 0): "lot", (0, 3): "haunted",
            (4, 1): "parking"}
 
 
@@ -210,6 +210,7 @@ def city_blocks(v, rng, blocks, night, interiors):
             town.parking(v, rng, ix0, iy0, ix1, iy1, night, street_lamp)
         elif kind == "square":
             town.square(v, rng, ix0, iy0, ix1, iy1, night, tree, street_lamp)
+            interiors.hotdog(v, rng, cx + 420, iy0, night, y=420)         # hot dog stand right at spawn
             for a, b in split(ix0 + 100, ix1 - 100, 560):                 # shops along the north side
                 building(v, rng, a, iy1 - 420, b - 60, iy1 - 40, night, floors=rng.randint(1, 2))
         elif kind in interiors.BUILDERS:
@@ -255,7 +256,8 @@ def outskirts(v, rng, night):
 # ------------------------------------------------------------------ open country, roads out and the highway
 def country(v, rng, land):
     """flat ground everywhere outside the city, the canals and the corrupted forest (which make their own)"""
-    holes = [CITY, extras.ROT, countryside.REGION] + [canals.outside(c) for c in canals.CANALS] + hills.RECTS
+    holes = [CITY, extras.ROT, countryside.REGION] + list(countryside.DITCH_SEGMENTS) \
+        + [canals.outside(c) for c in canals.CANALS] + hills.RECTS
     xs = sorted({-HALF, HALF} | {h[0] for h in holes} | {h[2] for h in holes})
     ys = sorted({-HALF, HALF} | {h[1] for h in holes} | {h[3] for h in holes})
     for y0, y1 in zip(ys, ys[1:]):                                       # long strips, not a box for every square
@@ -270,8 +272,8 @@ def country(v, rng, land):
                 start = x0
         if start is not None:
             v.box(start, y0, -64, xs[-1], y1, 0, {"top": "tbmg/map/yard"}, detail=FLOOR_DETAIL, lm=96)
-    keep_off = [(CITY[0] - 900, CITY[1] - 500, CITY[2] + 900, CITY[3] + 900), extras.ROT, mountain.FOOT] + town.KEEP_OFF \
-        + [canals.outside(c) for c in canals.CANALS] + hills.RECTS
+    keep_off = [(CITY[0] - 900, CITY[1] - 500, CITY[2] + 900, CITY[3] + 900), extras.ROT, (-9500, 2400, -9000, 3420), mountain.FOOT] + town.KEEP_OFF \
+        + list(countryside.DITCH_SEGMENTS) + [canals.outside(c) for c in canals.CANALS] + hills.RECTS
     placed = 0
     while placed < 220:                                                # woods between the city and the highway
         x, y = rng.randint(-INNER + 200, INNER - 200), rng.randint(-INNER + 200, INNER - 200)
@@ -463,6 +465,8 @@ def underground_seal(v):
         (secret.X0 - secret.WALL, secret.Y0 - secret.WALL, secret.Z0 - secret.WALL,
          secret.X1 + secret.WALL, secret.Y1 + secret.WALL, secret.Z1 + secret.WALL),   # secret room
     ]
+    for sx0, sy0, sx1, sy1 in countryside.DITCH_SEGMENTS:
+        keep.append((sx0 - 16, sy0 - 16, -80, sx1 + 16, sy1 + 16, -64))
     for cx0, cy0, cx1, cy1 in canals.CANALS:
         keep.append((cx0 - canals.WALL, cy0 - canals.WALL, -canals.DEPTH - 128, cx1 + canals.WALL, cy1 + canals.WALL, -64))
     pieces = [(tunnel.WEST, -HALF, low, HALF, HALF, -64)]
@@ -531,8 +535,9 @@ def make(night):
     tunnel.build(v, night)
     turnarounds(v, night)
     canals.build(v, rng, night, strip("tbmg/map/road_lane", True, canals.ROAD_X - 256, 512))
-    extras.corrupted_forest(v, rng, night)
-    extras.skyline(v, rng, night, HALF)
+    # Rich Mansion now occupies the old corrupted woods plot (President's House & Corrupted Woods removed)
+    mansion.build(v, rng, *extras.ROT, night, drive_from_y=2456)
+    extras.skyline(v, rng, night, HALF, west_half=-tunnel.WEST)
     v.ent("env_fog_controller", origin="0 0 1000", fogenable=1, fogcolor="26 32 48" if night else "164 172 180",
           fogcolor2="0 0 0", fogdir="1 0 0", fogstart=3000, fogend=13000, fogmaxdensity="0.90", farz=14000)
     v.ent("water_lod_control", origin="0 0 500", cheapwaterstartdistance=2000, cheapwaterenddistance=3000)

@@ -329,7 +329,7 @@ def sign_front(v, key, night, x, y, z):
     sign(v, key, night, x, y, z, "s", width=256)
 
 
-def cells(v, night, x0, x1, y0, y1, floor):
+def cells(v, night, x0, x1, y0, y1, floor, prefix="tbmg_cell"):
     """solid holding cells: a heavy door that slides sideways, worked only by the button outside it,
     with a little window; inside a bunk, a toilet and a mirror that shows nothing"""
     top = floor + STOREY - 16
@@ -342,7 +342,7 @@ def cells(v, night, x0, x1, y0, y1, floor):
         for p, q, lo, hi in ((a + 12, mid - 32, floor, top), (mid + 32, b, floor, top), (mid - 32, mid + 32, floor + 112, top)):
             if q > p:
                 v.box(p, y0, lo, q, y0 + 12, hi, solid, detail=True, lm=16)
-        name = "tbmg_cell_%d" % i
+        name = "%s_%d" % (prefix, i)
         with v.group("func_door", targetname=name, movedir="0 0 0", speed=70, wait=-1, lip=4, spawnflags=0, dmg=0, forceclosed=0):
             y = y0 - 8
             for p, q, lo, hi in ((mid - 36, mid + 36, floor, floor + 72), (mid - 36, mid + 36, floor + 92, floor + 116),
@@ -457,9 +457,9 @@ def market(v, rng, cx, iy0, night):
         node(v, px, y0 + 180, g)
 
 
-# ------------------------------------------------------------------ hot dog shop: counter, stools and tables
-def hotdog(v, rng, cx, iy0, night):
-    y = iy0 + 520
+# ------------------------------------------------------------------ hot dog stand: moved into Town Square at spawn
+def hotdog(v, rng, cx, iy0, night, y=None):
+    y = iy0 + 520 if y is None else y
     red, white = "tbmg/map/barn", "tbmg/map/trim"
     v.box(cx - 40, y, CURB, cx + 40, y + 36, CURB + 96, red, detail=True, lm=16)                        # the machine
     v.box(cx - 46, y - 14, CURB + 96, cx + 46, y + 40, CURB + 104, white, detail=True, lm=16)           # its little roof
@@ -470,7 +470,7 @@ def hotdog(v, rng, cx, iy0, night):
     v.ent("info_target", targetname="tbmg_hotdog_tray", origin="%d %d %d" % (cx - 6, y - 8, CURB + 46), angles="0 0 0", spawnflags=1)
     if night:
         light(v, cx, y - 60, CURB + 130, night, 160)
-    node(v, cx, iy0 + 200, CURB)
+    node(v, cx, y - 90, CURB)
 
 
 # ------------------------------------------------------------------ hotel: lobby, back room with the stairs, rooms upstairs

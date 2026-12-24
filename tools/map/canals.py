@@ -1,10 +1,11 @@
-"""The two concrete canals: sludge ledges, a channel of murky water, drain mouths, ramps and bridges."""
+"""The concrete canal south of the city: sludge ledges, murky water, ditch inflow spillway, drain mouths, ramps and bridges."""
 
-# the inside of each channel: x0, y0, x1, y1.  One runs south of the city, one north of it.
-CANALS = [(-8000, -6000, 8000, -5232), (-8000, 8520, 8000, 9288)]
+# the inside of the canal: x0, y0, x1, y1.  Only the south canal (next to the countryside) is kept.
+CANALS = [(-8000, -6000, 8000, -5232)]
+INFLOW = (-4990, -4690)                         # where the countryside ditch flows straight into the south canal
 DEPTH, LEDGE, WALL = 320, 192, 64
 RAMP = 112                              # how wide a ramp is; the rest of the ledge stays walkable beside it
-ROAD_X = -1100                                  # the road out crosses both canals here
+ROAD_X = -1100                                  # the road out crosses the canal here
 FOOT_X = [-5200, 2600, 6000]                    # footbridges
 RAMPS = [(-3900, -3000, "north"), (4200, 3300, "south")]      # (top x, bottom x, which ledge)
 
@@ -92,14 +93,27 @@ def build(v, rng, night, road):
         v.box(x0, y0 + LEDGE, bed - 64, x1, y1 - LEDGE, bed, {"top": "tbmg/map/sludge"}, lm=64)
         v.box(x0, y0 + LEDGE, bed, x1, y1 - LEDGE, floor - 10, {"top": (WATER, "[1 0 0 0] 0.25", "[0 -1 0 0] 0.25")}, lm=64)
         walls = {"sides": CONCRETE, "top": CONCRETE}
-        v.box(x0 - WALL, y0 - WALL, bed - 64, x1 + WALL, y0, 0, walls, lm=48)
+        # south wall: split around the countryside ditch inflow spillway at INFLOW
+        ix0, ix1 = INFLOW
+        v.box(x0 - WALL, y0 - WALL, bed - 64, ix0 + 24, y0, 0, walls, lm=48)
+        v.box(ix1 - 24, y0 - WALL, bed - 64, x1 + WALL, y0, 0, walls, lm=48)
+        v.box(ix0 + 24, y0 - WALL, bed - 64, ix1 - 24, y0, -64, walls, lm=48)
+        # water flowing through the spillway notch and cascading down into the south canal
+        v.box(ix0 + 24, y0 - WALL, -64, ix1 - 24, y0 + 10, -16,
+              {"top": ("tbmg/map/creek", "[1 0 0 0] 0.5", "[0 -1 0 0] 0.5")}, lm=64)
+        for sx in (ix0, ix1 - 24):
+            v.box(sx, y0 - WALL, 0, sx + 24, y0, 44, CONCRETE, detail=True, lm=32)
+            v.box(sx, y0, floor, sx + 24, y0 + 20, 0, DARK, detail=True, lm=32)
+        v.box(ix0 + 28, y0, floor, ix1 - 28, y0 + 14, -16, "tbmg/map/creek", detail=True, lm=64)
+        v.box(ix0 + 28, y0 + 14, floor, ix1 - 28, y0 + LEDGE, floor + 4,
+              {"top": ("tbmg/map/creek", "[1 0 0 0] 0.5", "[0 -1 0 0] 0.5")}, detail=True, lm=64)
         v.box(x0 - WALL, y1, bed - 64, x1 + WALL, y1 + WALL, 0, walls, lm=48)
         v.box(x0 - WALL, y0, bed - 64, x0, y1, 0, walls, lm=48)
         v.box(x1, y0, bed - 64, x1 + WALL, y1, 0, walls, lm=48)
         for y in (y0, y1 - 6):                                         # a dark tide line along both walls
             v.box(x0, y, floor, x1, y + 6, floor + 56, DARK, detail=True)
         # the lip along the top, and railings with gaps where you can get down or across
-        gaps = {"north": [], "south": []}
+        gaps = {"north": [], "south": [(ix0 - 8, ix1 + 8)]}
         for top, bottom, side in RAMPS:
             gaps[side].append(tuple(sorted((top - 200 if top < bottom else top + 200, top))))
         for x in FOOT_X:
@@ -112,7 +126,9 @@ def build(v, rng, night, road):
                 railing(v, x0 - WALL, x1 + WALL, y, gaps[side])
         for side, y in (("south", y0 - 40), ("north", y1 + 40)):
             lip = (y0 - WALL, y0) if side == "south" else (y1, y1 + WALL)
-            for a, b in ((x0 - WALL, ROAD_X - 256), (ROAD_X + 256, x1 + WALL)):
+            spans = ((x0 - WALL, ix0), (ix1, ROAD_X - 256), (ROAD_X + 256, x1 + WALL)) if side == "south" \
+                else ((x0 - WALL, ROAD_X - 256), (ROAD_X + 256, x1 + WALL))
+            for a, b in spans:
                 v.box(a, lip[0], 0, b, lip[1], 8, CONCRETE, detail=True)
         for top, bottom, side in RAMPS:                                # ramps down to the ledges
             a, b = (y1 - RAMP, y1) if side == "north" else (y0, y0 + RAMP)

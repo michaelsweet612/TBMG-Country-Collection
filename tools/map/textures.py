@@ -71,7 +71,7 @@ SIGNS = {"authorized": ("AUTHORIZED PEOPLE ONLY", (150, 30, 30)), "square": ("TO
          "hood": ("THE WRONG HOOD", (34, 30, 32)), "parking": ("P   PARKING", (24, 60, 140)), "hospital": ("+ TBMG HOSPITAL", (140, 30, 34)), "bank": ("TBMG BANK", (30, 76, 52)),
          "hotdog": ("TBMG HOT DOGS", (160, 86, 24)), "market": ("TBMG MARKET", (80, 40, 100)), "hotel": ("TBMG HOTEL", (40, 40, 48)),
          "gas": ("TBMG GAS", (150, 40, 28)), "corrupted": ("CORRUPTED", (44, 16, 58)), "keepout": ("PRIVATE - KEEP OUT", (40, 44, 40)),
-         "sheriff": ("TBMG SHERIFF", (96, 66, 30)), "supermarket": ("SEAFOOD SUPERSTORE", (18, 72, 114)),
+         "supermarket": ("SEAFOOD SUPERSTORE", (18, 72, 114)),
          "median": ("AUTHORIZED VEHICLES ONLY", (150, 30, 30))}
 
 
@@ -87,6 +87,24 @@ def police_sign():
     d.text((64, 76), "MCPD", font=font(21), fill=(240, 238, 230), anchor="mm")
     d.text((306, 42), "MAIN CITY", font=font(44), fill=(244, 242, 234), anchor="mm")
     d.text((306, 92), "POLICE DEPARTMENT", font=font(34), fill=(244, 242, 234), anchor="mm")
+    return im
+
+
+def sheriff_sign():
+    """THE MAIN COUNTRY SHERIFF DEPARTMENT, with a gold 6-point sheriff star badge"""
+    im = Image.new("RGB", (512, 128), (68, 42, 20))
+    d = ImageDraw.Draw(im)
+    d.rectangle((5, 5, 506, 122), outline=(224, 188, 86), width=5)
+    star = []
+    for i in range(12):
+        a = math.radians(-90 + i * 30)
+        r = 46 if i % 2 == 0 else 24
+        star.append((64 + r * math.cos(a), 64 + r * math.sin(a)))
+    d.polygon(star, fill=(224, 188, 86))
+    d.ellipse((42, 42, 86, 86), fill=(76, 48, 24), outline=(224, 188, 86), width=3)
+    d.text((64, 64), "MCSD", font=font(14), fill=(246, 236, 198), anchor="mm")
+    d.text((308, 42), "THE MAIN COUNTRY", font=font(34), fill=(248, 242, 224), anchor="mm")
+    d.text((308, 90), "SHERIFF DEPARTMENT", font=font(32), fill=(236, 204, 108), anchor="mm")
     return im
 
 
@@ -320,6 +338,19 @@ def put(name, im, surface="concrete", glow=False):
     vmt(os.path.join(OUT, name + ".vmt"), "LightmappedGeneric", params)
 
 
+def lever_plate():
+    """wall switch plate behind the manual gate lever: UP = OPEN (green), DOWN = CLOSED (red)"""
+    im = Image.new("RGB", (128, 256), (48, 52, 58))
+    d = ImageDraw.Draw(im)
+    d.rectangle((4, 4, 123, 251), outline=(170, 174, 180), width=4)
+    d.rectangle((14, 16, 114, 72), fill=(26, 128, 48))
+    d.text((64, 44), "OPEN", font=font(24), fill=(244, 246, 240), anchor="mm")
+    d.text((64, 128), "GATE", font=font(22), fill=(224, 226, 228), anchor="mm")
+    d.rectangle((14, 184, 114, 240), fill=(178, 26, 26))
+    d.text((64, 212), "CLOSED", font=font(20), fill=(244, 246, 240), anchor="mm")
+    return im
+
+
 def main():
     os.makedirs(OUT, exist_ok=True)
     for name in os.listdir(OUT):                      # everything here is made by this script: start clean
@@ -345,6 +376,9 @@ def main():
     put("chevron", chevrons(), "metal", glow=True)
     put("sign_police", police_sign(), "metal")
     put("sign_police_lit", police_sign(), "metal", glow=True)
+    put("sign_sheriff", sheriff_sign(), "metal")
+    put("sign_sheriff_lit", sheriff_sign(), "metal", glow=True)
+    put("lever_plate", lever_plate(), "metal", glow=True)
     put("seal", seal(), "metal", glow=True)
     put("screen", screen(), "glass", glow=True)
     put("deadmirror", dead_mirror(), "glass")

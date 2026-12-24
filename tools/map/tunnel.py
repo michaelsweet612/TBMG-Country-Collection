@@ -12,40 +12,103 @@ WEST = -16256                      # the world's new western edge
 ROAD_Y = -12400                    # the dirt road (countryside.MAIN_Y)
 TX0, TX1 = -13600, -11400          # the tunnel: west and east mouths
 HALF_W, CEIL = 192, 208            # half the width of the road inside, and the height
-SOUTH, NORTH = -14800, -9300       # how far the tunnel's mountain reaches
-RIDGE_Y = -10600                   # the valley's north side
+SOUTH, NORTH = -14800, -9800       # full-height mountain span; tapers smoothly north to NORTH_FOOT
+NORTH_FOOT = -8800                 # where the outer north mountain slope meets flat grass (clear of SW highway curve)
+RIDGE_Y = -10600                   # the valley's north cliff line
+SOUTH_FOOT = -13950                # the valley's south mountain rim (800 units south of Seafood Superstore)
 FACE = 320                         # the height of the rock walls at the foot
 PEAK = 3170                        # the sky is at 3200
 ROCK = "tbmg/map/crag"
 CONCRETE = "concrete/concretewall064a"
 NODRAW = "tools/toolsnodraw"
 # the ground these take up, for whoever plants trees or lays flat ground
-KEEP_OFF = [(WEST, SOUTH, TX1 + 250, NORTH)]
+KEEP_OFF = [(WEST, SOUTH, TX1 + 250, NORTH_FOOT + 100)]
 STORE = (-15900, -13150, -14600, -11650)        # the supermarket: its front faces east
+
+
+def _smooth(t):
+    t = max(0.0, min(1.0, t))
+    return t * t * (3 - 2 * t)
 
 
 def _wobble(x, y):
     return 110 * math.sin(x / 263.0 + y / 311.0) + 70 * math.sin(y / 149.0 - x / 197.0) + 40 * math.sin((x + y) / 83.0)
 
 
-def peak_height(x, y):
-    """the tunnel's mountain: a rock wall at each foot, climbing to the sky in the middle"""
-    if not (TX0 - 1 <= x <= TX1 + 1 and SOUTH - 1 <= y <= NORTH + 1):
+def _north_t(y):
+    """1.0 south of NORTH (-9800), falling smoothly to 0.0 at NORTH_FOOT (-8800) so the highway side slopes to flat ground."""
+    return _smooth((NORTH_FOOT - y) / float(NORTH_FOOT - NORTH))
+
+
+def _ridge_profile(y):
+    """height of the north ridge connecting the tunnel mountain to the western rim: FACE at RIDGE_Y, crest near NORTH, 0 at NORTH_FOOT."""
+    if y <= RIDGE_Y:
+        return float(FACE)
+    if y >= NORTH_FOOT:
         return 0.0
-    t = max(0.0, min(1.0, (x - TX0) / (TX1 - TX0)))
-    rise = max(0.0, math.sin(math.pi * t)) ** 0.6
-    end = max(0.0, min(1.0, (NORTH - y) / 900.0))
-    h = FACE + (PEAK - FACE) * rise * (0.25 + 0.75 * end)
-    return min(PEAK, max(FACE, h + _wobble(x, y) * min(1.0, rise * 3)))
+    if y <= NORTH:
+        u = _smooth((y - RIDGE_Y) / float(NORTH - RIDGE_Y))
+        return FACE + (2420.0 - FACE) * u
+    return 2420.0 * (_north_t(y) ** 0.85)
+
+
+def _south_profile(y):
+    """height of the south mountain shoulder enclosing the Seafood Superstore valley: 0 at SOUTH_FOOT, rising toward SOUTH."""
+    if y >= SOUTH_FOOT:
+        return 0.0
+    u = _smooth((SOUTH_FOOT - y) / float(SOUTH_FOOT - SOUTH))
+    return 1360.0 * (u ** 0.9)
+
+
+def peak_height(x, y):
+    """unified tunnel mountain: seamlessly joins ridge_height along x = TX0, south_height along south rim,
+    and slopes cleanly down to z = 0 at y = NORTH_FOOT along the highway."""
+    if not (TX0 - 1 <= x <= TX1 + 1 and SOUTH - 1 <= y <= NORTH_FOOT + 1):
+        return 0.0
+    tx = max(0.0, min(1.0, (x - TX0) / float(TX1 - TX0)))
+    nt = _north_t(y)
+    if y >= RIDGE_Y:
+        west_h = _ridge_profile(y)
+    elif y <= SOUTH_FOOT:
+        west_h = max(float(FACE), _south_profile(y))
+    else:
+        west_h = float(FACE)
+    east_h = FACE * (nt ** 0.75)
+    dome = (PEAK - FACE) * (max(0.0, math.sin(math.pi * tx)) ** 0.6) * (nt ** 0.85)
+    h = (1.0 - tx) * west_h + tx * east_h + dome
+    # attenuate wobble to 0 at every outer edge & shared seam so vertices stitch with zero cracks
+    wob_fade = nt * _smooth(min(tx, 1.0 - tx) * 4.0)
+    if y >= RIDGE_Y:
+        # keep shared seam x = TX0 smooth and identical to ridge_height
+        seam_wob = _smooth((y - RIDGE_Y) / 300.0) * nt
+        wob_fade = max(wob_fade, (1.0 - tx) * seam_wob)
+    return min(PEAK, max(0.0, h + _wobble(x, y) * wob_fade))
 
 
 def ridge_height(x, y):
-    """the valley's north wall, from the tunnel's mountain to the edge of the world"""
-    if not (WEST - 1 <= x <= TX0 + 1 and RIDGE_Y - 1 <= y <= NORTH + 1):
+    """the valley's north mountain wall: fuses seamlessly with peak_height along x = TX0 and slopes to z = 0 at NORTH_FOOT."""
+    if not (WEST - 1 <= x <= TX0 + 1 and RIDGE_Y - 1 <= y <= NORTH_FOOT + 1):
         return 0.0
-    t = max(0.0, min(1.0, (y - RIDGE_Y) / (NORTH - RIDGE_Y)))
-    h = FACE + 2500 * t ** 0.8
-    return min(PEAK, max(FACE, h + _wobble(x, y) * min(1.0, t * 4)))
+    nt = _north_t(y)
+    base = _ridge_profile(y)
+    # natural gentle peak variation along the ridge, vanishing cleanly at x = TX0, y = RIDGE_Y, and y = NORTH_FOOT
+    u_r = _smooth((y - RIDGE_Y) / 300.0)
+    u_x = _smooth((TX0 - x) / 600.0)
+    undul = (220.0 * math.sin((x - WEST) / 520.0) + 120.0 * math.cos((x - WEST) / 290.0)) * u_x * u_r * nt
+    return min(PEAK, max(0.0, base + undul + _wobble(x, y) * u_r * nt))
+
+
+def south_height(x, y):
+    """south valley mountain shoulder framing the Seafood Superstore and fusing seamlessly into the tunnel mountain at x = TX0."""
+    if not (WEST - 1 <= x <= TX0 + 1 and SOUTH - 1 <= y <= SOUTH_FOOT + 1):
+        return 0.0
+    u_y = _smooth((SOUTH_FOOT - y) / float(SOUTH_FOOT - SOUTH))
+    base = _south_profile(y)
+    # rise cleanly into FACE at x = TX0 where it meets the tunnel mountain's west flank
+    t_east = _smooth((x - (TX0 - 520)) / 520.0)
+    h = max(base, FACE * t_east)
+    undul = 160.0 * math.sin((x - WEST) / 480.0) * u_y * (1.0 - t_east)
+    return min(PEAK, max(0.0, h + undul + _wobble(x, y) * 0.6 * u_y * (1.0 - t_east)))
 
 
 def covers(x, y, pad=0):
@@ -69,35 +132,54 @@ def _lowest(height, a, b, c, d):
 
 
 def mountain(v):
-    _shell(v, TX0, SOUTH, TX1, NORTH, peak_height)
-    # the core, in slabs from west to east, with the tunnel left open through it
+    # Split displacement rows cleanly along SOUTH_FOOT and RIDGE_Y so vertices stitch with south_rim() & ridge() with zero cracks
+    _shell(v, TX0, SOUTH, TX1, SOUTH_FOOT, peak_height, piece=900)
+    _shell(v, TX0, SOUTH_FOOT, TX1, RIDGE_Y, peak_height)
+    _shell(v, TX0, RIDGE_Y, TX1, NORTH_FOOT, peak_height)
+    # the solid nodraw core, in slabs from west to east, with the tunnel left open through it
     step = 220
     for a in range(TX0, TX1, step):
         b = min(a + step, TX1)
-        for c, d in ((SOUTH, ROAD_Y - HALF_W - 32), (ROAD_Y - HALF_W - 32, ROAD_Y + HALF_W + 32), (ROAD_Y + HALF_W + 32, NORTH)):
+        for c, d in ((SOUTH, ROAD_Y - HALF_W - 32), (ROAD_Y - HALF_W - 32, ROAD_Y + HALF_W + 32),
+                     (ROAD_Y + HALF_W + 32, NORTH), (NORTH, NORTH_FOOT - 200)):
             top = int(_lowest(peak_height, a, b, c, d) - 48) // 16 * 16
-            over = d - c < 600                                    # the strip the tunnel is in
+            over = (c == ROAD_Y - HALF_W - 32)                     # the strip the tunnel is in
             low = CEIL + 32 if over else -64
             if top > low:
                 v.box(a, c, low, b, d, top, NODRAW)
-    # the rock walls at its feet: the east side (with the tunnel's mouth) and the north end
+    # the rock walls at its feet: east face (with tunnel mouth) and west valley face (with tunnel mouth)
     for x, out in ((TX1, 1), (TX0, -1)):
         a, b = sorted((x, x + out * 24))
         v.box(a, SOUTH, -64, b, ROAD_Y - HALF_W - 32, FACE, ROCK, lm=64)
         v.box(a, ROAD_Y + HALF_W + 32, -64, b, NORTH if out > 0 else RIDGE_Y, FACE, ROCK, lm=64)
         v.box(a, ROAD_Y - HALF_W - 32, CEIL + 32, b, ROAD_Y + HALF_W + 32, FACE, ROCK, lm=64)
-    v.box(TX0, NORTH, -64, TX1 + 24, NORTH + 24, FACE, ROCK, lm=64)
+    # tapered rock buttress along the east foot from NORTH (-9800) down to NORTH_FOOT (-8800)
+    v.wedge(TX1, TX1 + 24, NORTH, NORTH_FOOT, 0, FACE, ROCK, detail=True, lm=64)
 
 
 def ridge(v):
-    _shell(v, WEST, RIDGE_Y, TX0, NORTH, ridge_height)
-    step = 325
-    for c in range(RIDGE_Y, NORTH, step):
-        d = min(c + step, NORTH)
+    _shell(v, WEST, RIDGE_Y, TX0, NORTH_FOOT, ridge_height)
+    step = 300
+    for c in range(RIDGE_Y, NORTH_FOOT - 200, step):
+        d = min(c + step, NORTH_FOOT - 200)
         top = int(_lowest(ridge_height, WEST, TX0, c, d) - 48) // 16 * 16
-        v.box(WEST, c, -64, TX0, d, top, NODRAW)
+        if top > 0:
+            v.box(WEST, c, -64, TX0, d, top, NODRAW)
+    # rock cliff along the north edge of the Seafood Superstore valley (the north side slopes smoothly to z = 0)
     v.box(WEST, RIDGE_Y - 24, -64, TX0 - 24, RIDGE_Y, FACE, ROCK, lm=64)
-    v.box(WEST, NORTH, -64, TX0, NORTH + 24, FACE, ROCK, lm=64)
+
+
+def south_rim(v):
+    """south mountain rim enclosing the Seafood Superstore valley and blending into the south 3D skybox mountains"""
+    _shell(v, WEST, SOUTH, TX0, SOUTH_FOOT, south_height, piece=900)
+    step = 280
+    for c in range(SOUTH, SOUTH_FOOT - 220, step):
+        d = min(c + step, SOUTH_FOOT - 220)
+        top = int(_lowest(south_height, WEST, TX0, c, d) - 48) // 16 * 16
+        if top > 0:
+            v.box(WEST, c, -64, TX0, d, top, NODRAW)
+    # rock talus wall sealing the short ramp where the south rim meets the east valley cliff at y = SOUTH_FOOT
+    v.extrude([(TX0 - 520, -64), (TX0, -64), (TX0, FACE), (TX0 - 520, 0)], SOUTH_FOOT - 24, SOUTH_FOOT, ROCK, along="y")
 
 
 def tunnel(v, night):
@@ -187,6 +269,7 @@ def supermarket(v, night):
 def build(v, night):
     mountain(v)
     ridge(v)
+    south_rim(v)
     tunnel(v, night)
     # the ground past the old edge of the world, and the road: dirt all the way to the shop's lot
     v.box(WEST, -14800, -64, -14800, 14800, 0, {"top": "tbmg/map/yard"}, lm=128)
