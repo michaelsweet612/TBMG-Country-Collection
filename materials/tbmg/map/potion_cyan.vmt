@@ -1,0 +1,6 @@
+"LightmappedGeneric"
+{
+	"$basetexture" "tbmg/map/potion_cyan"
+	"$surfaceprop" "glass"
+	"$selfillum" "1"
+}

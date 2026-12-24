@@ -23,6 +23,7 @@ import highway
 import mansion
 import mountain
 import nodes
+import scp
 import secret
 import signals
 import signs
@@ -178,8 +179,8 @@ def column_row(block):
 
 
 # which block (column from the west, row from the south) holds what
-SPECIAL = {(1, 1): "hotel", (2, 1): "square", (3, 1): "market", (1, 2): "hospital", (2, 2): "bank",
-           (1, 0): "plaza", (2, 0): "park", (3, 0): "lot", (0, 3): "haunted",
+SPECIAL = {(1, 1): "hotel", (2, 1): "square", (3, 1): "market", (3, 2): "hospital", (2, 2): "bank",
+           (1, 2): "scp_woods", (1, 0): "plaza", (2, 0): "park", (3, 0): "lot", (0, 3): "haunted",
            (4, 1): "parking"}
 
 
@@ -187,12 +188,15 @@ def city_blocks(v, rng, blocks, night, interiors):
     for block in blocks:
         kind = SPECIAL.get(column_row(block), "houses")
         ground = {"park": "tbmg/map/grass", "lot": "tbmg/map/lot", "mansion": "tbmg/map/grass", "haunted": "tbmg/map/rot",
-                  "president": "tbmg/map/grass", "parking": "tbmg/map/lot", "square": "tbmg/map/stone"}.get(kind, "tbmg/map/sidewalk")
+                  "president": "tbmg/map/grass", "parking": "tbmg/map/lot", "square": "tbmg/map/stone",
+                  "scp_woods": "tbmg/map/grass"}.get(kind, "tbmg/map/sidewalk")
         ix0, iy0, ix1, iy1 = pave(v, block, ground)
         cx, cy = (ix0 + ix1) // 2, (iy0 + iy1) // 2
         if kind == "park":
             for _ in range(24):
                 tree(v, rng, rng.randint(ix0 + 160, ix1 - 160), rng.randint(iy0 + 160, iy1 - 160), CURB)
+        elif kind == "scp_woods":
+            scp.build(v, rng, ix0, iy0, ix1, iy1, night, tree)
         elif kind == "plaza":
             for dx in (-520, 520):
                 for dy in (-520, 520):
@@ -266,12 +270,12 @@ def country(v, rng, land):
             mx, my = (x0 + x1) / 2, (y0 + y1) / 2
             if any(inside(h, mx, my) for h in holes):
                 if start is not None:
-                    v.box(start, y0, -64, x0, y1, 0, {"top": "tbmg/map/yard"}, detail=FLOOR_DETAIL, lm=96)
+                    v.box(start, y0, -64, x0, y1, 0, {"top": "tbmg/map/yard", "sides": "tbmg/map/earth"}, detail=FLOOR_DETAIL, lm=96)
                     start = None
             elif start is None:
                 start = x0
         if start is not None:
-            v.box(start, y0, -64, xs[-1], y1, 0, {"top": "tbmg/map/yard"}, detail=FLOOR_DETAIL, lm=96)
+            v.box(start, y0, -64, xs[-1], y1, 0, {"top": "tbmg/map/yard", "sides": "tbmg/map/earth"}, detail=FLOOR_DETAIL, lm=96)
     keep_off = [(CITY[0] - 900, CITY[1] - 500, CITY[2] + 900, CITY[3] + 900), extras.ROT, (-9500, 2400, -9000, 3420), mountain.FOOT] + town.KEEP_OFF \
         + list(countryside.DITCH_SEGMENTS) + [canals.outside(c) for c in canals.CANALS] + hills.RECTS
     placed = 0
@@ -469,6 +473,8 @@ def underground_seal(v):
         keep.append((sx0 - 16, sy0 - 16, -80, sx1 + 16, sy1 + 16, -64))
     for cx0, cy0, cx1, cy1 in canals.CANALS:
         keep.append((cx0 - canals.WALL, cy0 - canals.WALL, -canals.DEPTH - 128, cx1 + canals.WALL, cy1 + canals.WALL, -64))
+    keep.extend(mansion.underground_keep())
+    keep.extend(scp.underground_keep())
     pieces = [(tunnel.WEST, -HALF, low, HALF, HALF, -64)]
     for h in keep:
         out = []
@@ -512,7 +518,7 @@ def make(night):
     v.lamps = 0
     iy_bank = EW[2][0] + EW[2][1] // 2 + SIDE
     wx0, wy0, wx1, wy1 = interiors.bank_well(332, iy_bank)
-    v.holes = under.holes() + haunted.holes() + [(wx0, wy0, under.CEIL, wx1, wy1, CURB + 3)]
+    v.holes = under.holes() + haunted.holes() + mansion.holes() + scp.holes() + [(wx0, wy0, under.CEIL, wx1, wy1, CURB + 3)]
     shell(v)
     underground_seal(v)
     vis_hints(v)

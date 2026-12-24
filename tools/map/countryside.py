@@ -117,7 +117,9 @@ class Land:
         h = mountain.height(x, y)
         near = self.nearest(x, y)
         if near and h < 60:
-            h += near[2].depth(x, y, near[1], near[0])
+            # smoothly flatten to z = 0 along the west edge (x = REGION[0]) where the tunnel approach meets flat ground
+            west_fade = max(0.0, min(1.0, (x - REGION[0]) / 240.0))
+            h += near[2].depth(x, y, near[1], near[0]) * west_fade
         x0, x1 = DITCH
         if x0 < x < x1 and DITCH_Y[0] <= y <= DITCH_Y[1]:
             h = min(h, -DEEP * (1 - abs(x - (x0 + x1) / 2) / ((x1 - x0) / 2)))
@@ -398,11 +400,11 @@ def sheriff(v, rng, night):
             v.box(x0 + 22, back - 24, z, x0 + 258, back - 18, z + 8, iron)
         for x in range(x0 + 22, x0 + 256, 18):
             v.box(x, back - 23, curb + 6, x + 6, back - 19, top, iron)
+        board(v, "tbmg/map/sign_auth_sheriff%s" % ("_lit" if night else ""), x0 + 140, back - 25, curb + 64, 46, 34, "s", pixels=(256, 192))
     town.target(v, "tbmg_sheriff_gate_at", x0 + 140, back - 20, curb + 40)
     v.barred.append(((x0 + 14, back - 20), (x0 + 264, back - 20)))
     interiors.door(v, x0 + 296, back - 8, curb)
     interiors.through(v, x0 + 296, back - 8, curb)
-    board(v, "tbmg/map/sign_authorized%s" % ("_lit" if night else ""), x0 + 356, back - 18, curb + 70, 112, 28, "s")
 
     # covered countryside patrol carport at the north-east corner of the big backyard
     cp_x0, cp_y0, cp_x1, cp_y1 = x1 - 660, y1 - 300, x1 - 40, y1 - 32

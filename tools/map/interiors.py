@@ -390,27 +390,125 @@ def mcpd(v, rng, cx, iy0, night):
         node(v, px + 56, py + 56, up)
 
 
-# ------------------------------------------------------------------ hospital: reception, ward downstairs and up
+def hospital_bed(v, x, y, floor, along_x=False):
+    """a realistic hospital bed: steel frame, white mattress, headrest/pillow, and side rails"""
+    w, d = (88, 42) if along_x else (42, 88)
+    v.box(x - w // 2, y - d // 2, floor, x + w // 2, y + d // 2, floor + 14, METAL, detail=True, lm=16)
+    v.box(x - w // 2 + 2, y - d // 2 + 2, floor + 14, x + w // 2 - 2, y + d // 2 - 2, floor + 24, "tbmg/map/trim", detail=True, lm=16)
+    # headboard and white pillow
+    if along_x:
+        v.box(x - w // 2, y - d // 2, floor + 14, x - w // 2 + 4, y + d // 2, floor + 42, METAL, detail=True, lm=16)
+        v.box(x - w // 2 + 6, y - d // 2 + 6, floor + 24, x - w // 2 + 22, y + d // 2 - 6, floor + 30, "tbmg/map/floor_light", detail=True, lm=16)
+        v.box(x - w // 2 + 18, y - d // 2, floor + 24, x + w // 2 - 14, y - d // 2 + 2, floor + 34, METAL, detail=True, lm=16)
+        v.box(x - w // 2 + 18, y + d // 2 - 2, floor + 24, x + w // 2 - 14, y + d // 2, floor + 34, METAL, detail=True, lm=16)
+    else:
+        v.box(x - w // 2, y + d // 2 - 4, floor + 14, x + w // 2, y + d // 2, floor + 42, METAL, detail=True, lm=16)
+        v.box(x - w // 2 + 6, y + d // 2 - 22, floor + 24, x + w // 2 - 6, y + d // 2 - 6, floor + 30, "tbmg/map/floor_light", detail=True, lm=16)
+        v.box(x - w // 2, y - d // 2 + 14, floor + 24, x - w // 2 + 2, y + d // 2 - 18, floor + 34, METAL, detail=True, lm=16)
+        v.box(x + w // 2 - 2, y - d // 2 + 14, floor + 24, x + w // 2, y + d // 2 - 18, floor + 34, METAL, detail=True, lm=16)
+
+
+# ------------------------------------------------------------------ hospital: reception, exam & surgery room, private patient rooms upstairs
 def hospital(v, rng, cx, iy0, night):
     x0, x1, y0 = cx - 560, cx + 560, iy0 + 420
     y1 = y0 + 860
     up_at = (x0 + 330, y1 - 192, -1)
     g, up = shell(v, x0, y0, x1, y1, 2, "white", night, doors=2, stairs=stair_box(*up_at))
+    gtop, utop = g + STOREY - 16, up + STOREY - 16
     sign_front(v, "hospital", night, cx, y0 - 8, g + 180)
     hang(v, "tbmg_curtain_hospital", x0, x1, y0, up)
     switchback(v, up_at[0], up_at[1], up_at[2], g)
-    v.box(x0 + 80, y0 + 220, g, x0 + 320, y0 + 256, g + 40, "tbmg/map/curb", detail=True, lm=16)
+    pmats = {"sides": PLASTER, "top": PLASTER, "bottom": PLASTER}
+
+    # ---- ground floor lobby: reception desk with computer, waiting bench, health/suit chargers
+    v.box(x0 + 80, y0 + 210, g, x0 + 320, y0 + 246, g + 40, "tbmg/map/curb", detail=True, lm=16)
+    v.box(x0 + 180, y0 + 218, g + 40, x0 + 210, y0 + 224, g + 60, METAL, detail=True, lm=8)
+    v.box(x0 + 182, y0 + 224, g + 42, x0 + 208, y0 + 226, g + 58, "tbmg/map/screen", detail=True, lm=8)
+    v.box(x1 - 68, y0 + 140, g, x1 - 32, y0 + 320, g + 18, "tbmg/map/curtain", detail=True, lm=16)    # waiting bench
     for i in range(2):
-        v.ent("item_healthcharger", origin="%d %d %d" % (x1 - WALL - 1, y0 + 200 + i * 120, g + 52), angles="0 180 0")
-    v.ent("item_suitcharger", origin="%d %d %d" % (x1 - WALL - 1, y0 + 620, g + 52), angles="0 180 0")
-    for floor in (g, up):
-        for i in range(4):
-            bed(v, cx + 20 + i * 140, y1 - 70, floor)          # east of the stairs
-        for px in (cx - 200, cx + 250):
-            light(v, px, y0 + 250, floor + STOREY - 40, night, 300)
-            light(v, px, y1 - 200, floor + STOREY - 40, night, 260)
-        for px, py in ((cx, y0 + 140), (cx - 250, y0 + 450), (cx + 250, y0 + 450)):
-            node(v, px, py, floor)
+        v.ent("item_healthcharger", origin="%d %d %d" % (x1 - WALL - 1, y0 + 190 + i * 100, g + 52), angles="0 180 0")
+    v.ent("item_suitcharger", origin="%d %d %d" % (x1 - WALL - 1, y0 + 390, g + 52), angles="0 180 0")
+    v.ent("ent_tbmg_stretcher", origin="%d %d %d" % (cx - 40, y0 + 340, g + 2), angles="0 0 0")
+
+    # ---- ground floor: private Exam Room (north-center) & dedicated Surgery / Operating Room (north-east)
+    split_y = y0 + 440
+    exam_x0, surg_x0 = cx - 200, cx + 80
+    # wall dividing lobby from exam + surgery rooms (with observation glass into surgery)
+    wall(v, exam_x0, split_y - 8, surg_x0, split_y + 8, g, gtop, pmats, [door_hole(cx - 60, g)])
+    door(v, cx - 60, split_y, g)
+    frame(v, cx - 84, cx - 36, split_y, g)
+    through(v, cx - 60, split_y, g)
+    wall(v, surg_x0, split_y - 8, x1 - WALL, split_y + 8, g, gtop, pmats,
+         [door_hole(surg_x0 + 96, g), (surg_x0 + 190, x1 - WALL - 44, g + 44, g + 108)])
+    v.box(surg_x0 + 190, split_y - 2, g + 44, x1 - WALL - 44, split_y + 2, g + 108, GLASS, detail=True, lm=16)
+    door(v, surg_x0 + 96, split_y, g)
+    frame(v, surg_x0 + 72, surg_x0 + 120, split_y, g)
+    through(v, surg_x0 + 96, split_y, g)
+    wall(v, exam_x0 - 8, split_y, exam_x0 + 8, y1 - WALL, g, gtop, pmats)
+    wall(v, surg_x0 - 8, split_y, surg_x0 + 8, y1 - WALL, g, gtop, pmats)
+
+    # Exam Room furnishing
+    hospital_bed(v, cx - 60, y1 - 84, g, along_x=False)
+    v.box(exam_x0 + 24, y1 - 80, g, exam_x0 + 56, y1 - 44, g + 30, "tbmg/map/trim", detail=True, lm=16)
+    light(v, cx - 60, (split_y + y1) // 2, gtop - 24, night, 240)
+    node(v, cx - 60, (split_y + y1) // 2, g)
+
+    # Surgery / Operating Room: sterile tile, operating table, overhead surgical lamp rig, heart monitor, instrument cart
+    sx, sy = (surg_x0 + x1 - WALL) // 2, (split_y + y1 - WALL) // 2
+    v.box(sx - 20, sy - 14, g, sx + 20, sy + 14, g + 26, METAL, detail=True, lm=16)                   # hydraulic pedestal
+    v.box(sx - 50, sy - 20, g + 26, sx + 50, sy + 20, g + 34, "tbmg/map/curb", detail=True, lm=16)    # operating table pad
+    v.box(sx - 44, sy - 16, g + 34, sx + 44, sy + 16, g + 37, "tbmg/map/trim", detail=True, lm=16)    # sterile surgical drape
+    # overhead circular surgical light fixture + bright white surgical spotlight
+    v.column(sx, sy, 4, gtop - 42, gtop, METAL, sides=8, detail=True)
+    v.column(sx, sy, 28, gtop - 50, gtop - 42, METAL, sides=10, detail=True)
+    v.column(sx, sy, 22, gtop - 53, gtop - 50, "tbmg/map/trim", sides=10, detail=True)
+    v.ent("light_spot", origin="%d %d %d" % (sx, sy, gtop - 56), angles="-90 0 0", pitch=-90, _cone=60, _inner_cone=32,
+          _exponent=1, _light="236 248 255 560", _quadratic_attn=1, _fifty_percent_distance=160, _zero_percent_distance=520)
+    v.ent("light", origin="%d %d %d" % (sx, sy, gtop - 24), _light="226 242 255 240", _quadratic_attn=1,
+          _fifty_percent_distance=200, _zero_percent_distance=600)
+    # stainless instrument tray + wall supply cabinet + heart monitor
+    v.box(sx - 44, sy + 52, g, sx + 12, sy + 76, g + 34, METAL, detail=True, lm=16)
+    v.box(x1 - WALL - 28, sy - 70, g, x1 - WALL, sy + 70, g + 78, "tbmg/map/trim", detail=True, lm=16)
+    v.ent("ent_tbmg_heartmonitor", origin="%d %d %d" % (sx + 74, sy + 30, g + 2), angles="0 220 0")
+    node(v, sx, sy - 64, g)
+
+    # ground floor lobby lights & nodes
+    for px in (cx - 260, cx + 220):
+        light(v, px, y0 + 220, gtop - 32, night, 280)
+    for px, py in ((cx, y0 + 130), (cx - 260, y0 + 360), (cx + 180, y0 + 360)):
+        node(v, px, py, g)
+
+    # ---- upstairs: central hallway with 6 walled private patient rooms (3 south, 3 north)
+    hall0, hall1 = y0 + 360, y0 + 490
+    rx0, rx1 = x0 + 360, x1 - WALL
+    step = (rx1 - rx0) // 3
+    rooms = [(rx0 + i * step, rx0 + (i + 1) * step) for i in range(3)]
+    for south in (True, False):
+        hy = hall0 if south else hall1
+        wall(v, rx0, hy - 8, rx1, hy + 8, up, utop, pmats, [door_hole((a + b) // 2, up) for a, b in rooms])
+        for a, b in rooms:
+            mid = (a + b) // 2
+            door(v, mid, hy, up)
+            frame(v, mid - 24, mid + 24, hy, up)
+            through(v, mid, hy, up)
+        ya, yb = (y0 + WALL, hall0 - 8) if south else (hall1 + 8, y1 - WALL)
+        for a, _ in rooms:
+            wall(v, a - 8, ya, a + 8, yb, up, utop, pmats)
+    for i, (a, b) in enumerate(rooms):
+        for south in (True, False):
+            mid = (a + b) // 2
+            ya, yb = (y0 + WALL, hall0 - 8) if south else (hall1 + 8, y1 - WALL)
+            by = ya + 62 if south else yb - 62
+            hospital_bed(v, mid - 24, by, up, along_x=True)
+            v.box(b - 48, by - 18, up, b - 18, by + 18, up + 28, "tbmg/map/trim", detail=True, lm=16)    # bedside table
+            if i == 0 and not south:
+                v.ent("ent_tbmg_heartmonitor", origin="%d %d %d" % (b - 46, by - 46, up + 2), angles="0 180 0")
+            light(v, mid, (ya + yb) // 2, utop - 24, night, 220)
+            node(v, mid, (ya + yb) // 2, up)
+    for px in (x0 + 180, cx - 80, cx + 220, x1 - 120):
+        light(v, px, (hall0 + hall1) // 2, utop - 24, night, 200)
+        node(v, px, (hall0 + hall1) // 2, up)
+    node(v, x0 + 120, y0 + 240, up)
 
 
 # ------------------------------------------------------------------ bank: counter, cash machines, vault

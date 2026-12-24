@@ -2,7 +2,7 @@
 tiny one-room house with a path to a wooden lookout tower."""
 import math
 
-from interiors import PLASTER, WOODFLOOR, WOODWALL, bed, door, light, stairs
+from interiors import PLASTER, WOODFLOOR, WOODWALL, bed, door, light
 from vmf import board
 
 X0, Y0, X1, Y1 = 6200, -13300, 7300, -12500        # the flat top
@@ -67,15 +67,22 @@ def house(v, night):
 
 
 def tower(v, night):
-    """the lookout: stairs up to a little platform with a rail, a roof and a lamp"""
+    """the lookout: climbable ladder up to a little platform with a rail, a roof and a lamp"""
     x0, y0, x1, y1 = 7090, -13270, 7280, -13080
     deck = HIGH + 256
-    stairs(v, 6700, x0, y0 + 40, y0 + 136, HIGH, rise=256)
+    ly = (y0 + y1) // 2
+    # climbable ladder on the west side facing the cabin/trail
+    v.box(x0 - 8, ly - 20, HIGH, x0 - 2, ly + 20, deck + 8, "tools/toolsinvisibleladder", detail=False)
+    for side in (-20, 16):
+        v.box(x0 - 6, ly + side, HIGH - 8, x0, ly + side + 4, deck + 32, WOODWALL, detail=True)
+    for rung in range(HIGH + 12, deck, 16):
+        v.box(x0 - 6, ly - 16, rung, x0 - 1, ly + 16, rung + 3, "metal/metalwall048a", detail=True)
     for px in (x0, x1 - 16):
         for py in (y0, y1 - 16):
             v.box(px, py, HIGH - 8, px + 16, py + 16, deck + 120, WOODWALL, detail=True)
     v.box(x0, y0, deck - 12, x1, y1, deck, {"top": WOODFLOOR, "sides": WOODWALL, "bottom": WOODWALL}, detail=True)
-    for r in ((x0, y0, x1, y0 + 6), (x0, y1 - 6, x1, y1), (x1 - 6, y0, x1, y1), (x0, y0 + 140, x0 + 6, y1)):
+    for r in ((x0, y0, x1, y0 + 6), (x0, y1 - 6, x1, y1), (x1 - 6, y0, x1, y1),
+              (x0, y0, x0 + 6, ly - 26), (x0, ly + 26, x0 + 6, y1)):
         v.box(r[0], r[1], deck + 36, r[2], r[3], deck + 44, WOODWALL, detail=True)
     v.peak((x0 + x1) // 2, (y0 + y1) // 2, deck + 120, 120, 90, ROOF)
     v.ent("light", origin="%d %d %d" % ((x0 + x1) // 2, (y0 + y1) // 2, deck + 96), _light="255 214 140 %d" % (320 if night else 60),
