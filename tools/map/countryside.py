@@ -318,7 +318,8 @@ def sheriff(v, night):
 def _place_signs(v, land):
     """STOP signs in the countryside:
     - Streets entering the main road (MAIN_Y): 2-way STOP with 'CROSS TRAFFIC DOES NOT STOP' (cross=True)
-    - Neighborhood drives & off-road trails entering a dirt road: regular STOP without plaque (cross=False)"""
+    - Off-road mud loop exits entering the dirt road (MAIN_Y): regular STOP without plaque (cross=False)
+    (House driveways do NOT get stop signs.)"""
     half = WIDE // 2
     # Two neighborhood street approaches (north and south SIDE_X) entering the main road (MAIN_Y)
     for x, y, hx, hy in (
@@ -328,12 +329,6 @@ def _place_signs(v, land):
         (-1100 - 256 - 24, MAIN_Y + half + 24, 0, -1),                # south bridge approach -> main road
     ):
         signs.stop(v, x, y, int(round(land.height(x, y))), hx, hy, traffic=True, cross=True)
-
-    # Neighborhood streets/drives entering the dirt road SIDE_X: regular STOP (no bottom plaque)
-    for cy, width in DRIVES:
-        if cy != MAIN_Y:
-            x, y = SIDE_X + half + 10, cy + width // 2 + 14           # x=-4998 (strictly west of DITCH=-4990), driver's right
-            signs.stop(v, x, y, int(round(land.height(x, y))), -1, 0, traffic=False, cross=False)
 
     # Off-road mud loop exits entering the dirt road MAIN_Y from the south: regular STOP (no bottom plaque)
     for mx in (-6600, -9700):
