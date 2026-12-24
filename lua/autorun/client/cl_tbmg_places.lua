@@ -167,3 +167,117 @@ timer.Create("TBMG_CircleStare", 0.25, 0, function()
         net.SendToServer()
     end
 end)
+
+-- ============================================================================
+-- RICH MANSION FRONT GATE KEYPAD UI
+-- ============================================================================
+local keypadFrame, keypadStatus, keypadStatusColor, keypadStatusUntil
+
+local function openMansionKeypad()
+    if IsValid(keypadFrame) then keypadFrame:Remove() end
+    local code = ""
+    keypadStatus, keypadStatusColor, keypadStatusUntil = nil, nil, 0
+
+    local f = vgui.Create("DFrame")
+    keypadFrame = f
+    f:SetSize(232, 316)
+    f:Center()
+    f:SetTitle("GATE KEYPAD")
+    f:SetDraggable(true)
+    f:MakePopup()
+    f.Paint = function(_, w, h)
+        draw.RoundedBox(8, 0, 0, w, h, Color(26, 30, 36, 248))
+        surface.SetDrawColor(88, 96, 108, 255)
+        surface.DrawOutlinedRect(0, 0, w, h, 2)
+    end
+
+    local screen = vgui.Create("DPanel", f)
+    screen:SetPos(16, 36)
+    screen:SetSize(200, 46)
+    screen.Paint = function(_, w, h)
+        draw.RoundedBox(4, 0, 0, w, h, Color(10, 26, 18, 255))
+        surface.SetDrawColor(60, 82, 72, 255)
+        surface.DrawOutlinedRect(0, 0, w, h, 1)
+        local txt, col
+        if keypadStatus and CurTime() < keypadStatusUntil then
+            txt, col = keypadStatus, keypadStatusColor
+        else
+            txt = (#code > 0) and code or "----"
+            col = Color(95, 245, 140)
+        end
+        draw.SimpleText(txt, "DermaLarge", w / 2, h / 2, col, TEXT_ALIGN_CENTER, TEXT_ALIGN_CENTER)
+    end
+
+    local function pressDigit(ch)
+        if #code >= 4 then return end
+        surface.PlaySound("buttons/button15.wav")
+        code = code .. ch
+    end
+
+    local function submit()
+        if #code == 0 then return end
+        net.Start("tbmg_mansion_keypad_code")
+        net.WriteString(code)
+        net.SendToServer()
+        code = ""
+    end
+
+    local keys = { "1", "2", "3", "4", "5", "6", "7", "8", "9", "CLR", "0", "OK" }
+    for idx, label in ipairs(keys) do
+        local col = (idx - 1) % 3
+        local row = math.floor((idx - 1) / 3)
+        local b = vgui.Create("DButton", f)
+        b:SetPos(16 + col * 68, 96 + row * 50)
+        b:SetSize(64, 44)
+        b:SetText(label)
+        b:SetFont("DermaDefaultBold")
+        b:SetTextColor(Color(240, 242, 245))
+        b.Paint = function(self, w, h)
+            local bg = label == "OK" and Color(30, 112, 54)
+                or label == "CLR" and Color(136, 36, 36)
+                or Color(58, 64, 74)
+            if self:IsHovered() then
+                bg = Color(math.min(255, bg.r + 22), math.min(255, bg.g + 22), math.min(255, bg.b + 22))
+            end
+            draw.RoundedBox(4, 0, 0, w, h, bg)
+        end
+        b.DoClick = function()
+            if label == "CLR" then
+                surface.PlaySound("buttons/button16.wav")
+                code = ""
+            elseif label == "OK" then
+                submit()
+            else
+                pressDigit(label)
+            end
+        end
+    end
+
+    f.OnKeyCodePressed = function(_, key)
+        if key >= KEY_0 and key <= KEY_9 then
+            pressDigit(tostring(key - KEY_0))
+        elseif key >= KEY_PAD_0 and key <= KEY_PAD_9 then
+            pressDigit(tostring(key - KEY_PAD_0))
+        elseif key == KEY_BACKSPACE then
+            code = string.sub(code, 1, math.max(0, #code - 1))
+        elseif key == KEY_ENTER or key == KEY_PAD_ENTER then
+            submit()
+        elseif key == KEY_ESCAPE then
+            f:Close()
+        end
+    end
+end
+
+net.Receive("tbmg_mansion_keypad_open", openMansionKeypad)
+
+net.Receive("tbmg_mansion_keypad_result", function()
+    local ok = net.ReadBool()
+    keypadStatus = ok and "ACCESS GRANTED" or "ACCESS DENIED"
+    keypadStatusColor = ok and Color(80, 255, 130) or Color(255, 75, 75)
+    keypadStatusUntil = CurTime() + 1.1
+    if ok and IsValid(keypadFrame) then
+        timer.Simple(0.8, function()
+            if IsValid(keypadFrame) then keypadFrame:Close() end
+        end)
+    end
+end)

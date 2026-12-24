@@ -365,6 +365,34 @@ def donotenter_sign():
     return Image.fromarray(grime.clip(0, 255).astype(np.uint8), "RGB")
 
 
+def keypad_face():
+    """realistic wall-mounted 0-9 security keypad for the Rich Mansion front gate"""
+    im = Image.new("RGB", (128, 192), (34, 38, 44))
+    d = ImageDraw.Draw(im)
+    d.rectangle((4, 4, 123, 187), outline=(120, 126, 134), width=4)
+    d.rectangle((14, 14, 114, 48), fill=(12, 34, 22), outline=(74, 88, 80), width=2)
+    d.text((64, 31), "----", font=font(24), fill=(90, 245, 130), anchor="mm")
+    labels = ["1", "2", "3", "4", "5", "6", "7", "8", "9", "*", "0", "#"]
+    for idx, ch in enumerate(labels):
+        col, row = idx % 3, idx // 3
+        bx0, by0 = 16 + col * 34, 60 + row * 30
+        d.rectangle((bx0, by0, bx0 + 28, by0 + 24), fill=(72, 78, 86), outline=(156, 162, 170), width=2)
+        d.text((bx0 + 14, by0 + 12), ch, font=font(17), fill=(240, 242, 244), anchor="mm")
+    return im
+
+
+def note_mansion_pass():
+    """aged paper note hidden behind a crate in the Haunted Mansion attic"""
+    im = noise(256, 192, (226, 214, 180), 8).convert("RGB")
+    d = ImageDraw.Draw(im)
+    d.rectangle((3, 3, 252, 188), outline=(126, 108, 78), width=4)
+    d.ellipse((120, 10, 136, 26), fill=(176, 28, 28), outline=(80, 14, 14), width=2)      # red pin
+    d.text((128, 66), "Password to", font=font(30), fill=(36, 28, 22), anchor="mm")
+    d.text((128, 104), "the mansion", font=font(30), fill=(36, 28, 22), anchor="mm")
+    d.text((128, 148), "is 2007", font=font(36), fill=(120, 20, 20), anchor="mm")
+    return im
+
+
 def lever_plate():
     """wall switch plate behind the manual gate lever: UP = OPEN (green), DOWN = CLOSED (red)"""
     im = Image.new("RGB", (128, 256), (48, 52, 58))
@@ -410,6 +438,8 @@ def main():
     put("sign_auth_sheriff", auth_gate_sign("ARRESTED"), "metal")
     put("sign_auth_sheriff_lit", auth_gate_sign("ARRESTED"), "metal", glow=True)
     put("lever_plate", lever_plate(), "metal", glow=True)
+    put("keypad_face", keypad_face(), "metal", glow=True)
+    put("note_mansion_pass", note_mansion_pass(), "paper")
     put("sign_donotenter", donotenter_sign(), "metal")
     for pname, rgb in (("red", (235, 36, 54)), ("green", (54, 240, 88)), ("purple", (176, 56, 245)), ("cyan", (44, 224, 245))):
         put("potion_" + pname, noise(16, 16, rgb, 4), "glass", glow=True)

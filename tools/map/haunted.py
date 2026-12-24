@@ -6,6 +6,7 @@ The frights themselves are in sv_tbmg_places.lua and cl_tbmg_places.lua; this pl
 import mansion
 import under
 from interiors import DOOR_H, PLASTER, STOREY, bed, door, door_hole, frame, light, shell, stair_box, switchback, through, wall
+from vmf import board
 
 CURB = 8
 BRICK, CONCRETE = "brick/brickwall001a", "concrete/concretewall064a"
@@ -190,6 +191,15 @@ def build(v, rng, night):
     # ---- the attic
     for x in range(x0 + 200, x1 - 100, 260):
         v.box(x, y0 + 16, attic + 130, x + 12, y1 - 16, attic + 142, DARKWOOD, detail=True)
+    # secret note pinned to the inner north attic wall (y1 - 16 = 6624), completely hidden behind a movable physics crate
+    note_x = CX + 340                                              # -4710
+    board(v, "tbmg/map/note_mansion_pass", note_x, y1 - 17, attic + 10, 26, 18, "s", pixels=(256, 192), plain=DARKWOOD)
+    # movable wood crate flush in front of the note (40x40x40 crate covers X [-4730..-4690], Y [6580..6620], Z [330..370])
+    # flanked by neighboring attic storage crates so it blends naturally and blocks every side angle until moved
+    for bx, by, byaw in ((note_x, y1 - 40, 0), (note_x - 44, y1 - 42, 6), (note_x + 44, y1 - 42, 352),
+                         (x0 + 130, y1 - 44, 14), (CX - 110, y1 - 42, 348)):
+        v.ent("prop_physics", origin="%d %d %d" % (bx, by, attic + 20), angles="0 %d 0" % byaw,
+              model="models/props_junk/wood_crate001a.mdl", spawnflags=0)
     light(v, CX, (y0 + y1) // 2, attic + 120, night, 45)
     for x, y in ((CX, y0 + 300), (CX + 250, y0 + 500), (x0 + 560, y0 + 650)):
         v.node(x, y, attic + 8)

@@ -11,6 +11,9 @@
 if not SERVER then return end
 
 util.AddNetworkString("tbmg_ghost_stare")
+util.AddNetworkString("tbmg_mansion_keypad_open")
+util.AddNetworkString("tbmg_mansion_keypad_code")
+util.AddNetworkString("tbmg_mansion_keypad_result")
 
 TBMG_PLACES = TBMG_PLACES or {}
 local P = TBMG_PLACES
@@ -172,6 +175,15 @@ hook.Add("PlayerUse", "TBMG_Places", function(ply, ent)
     local leverGate = string.match(name, "^tbmg_lever_btn_(.+)_%d+$")
         or string.match(name, "^tbmg_lever_prop_(.+)_%d+$")
     local manhole = string.StartWith(name, "tbmg_manhole_")
+    if name == "tbmg_mansion_keypad" then
+        local now = CurTime()
+        if (ply.TBMG_NextKeypad or 0) > now then return end
+        ply.TBMG_NextKeypad = now + 0.6
+        ent:EmitSound("buttons/button15.wav", 65, 110)
+        net.Start("tbmg_mansion_keypad_open")
+        net.Send(ply)
+        return
+    end
     if not manhole and not leverGate and name ~= "tbmg_fountain_button" and name ~= "tbmg_vault_button" and name ~= "tbmg_hotdog_button" then return end
     local now = CurTime()
     if (ent.TBMG_NextUse or 0) > now then
@@ -386,4 +398,29 @@ net.Receive("tbmg_ghost_stare", function(_, ply)
     ghost:Spawn()
     P.Ghost = ghost
     P.GhostRest = now + 90
+end)
+
+-- ============================================================================
+-- RICH MANSION FRONT GATE KEYPAD
+-- ============================================================================
+local MANSION_KEYPAD_CODE = "2007"
+
+net.Receive("tbmg_mansion_keypad_code", function(_, ply)
+    if not ourMap() or not IsValid(ply) or not ply:Alive() then return end
+    local now = CurTime()
+    if (ply.TBMG_NextKeypadSubmit or 0) > now then return end
+    ply.TBMG_NextKeypadSubmit = now + 0.4
+    local pad = mark("tbmg_mansion_keypad")
+    if not IsValid(pad) or ply:GetPos():DistToSqr(pad:WorldSpaceCenter()) > (220 * 220) then return end
+    local entered = string.sub(tostring(net.ReadString() or ""), 1, 8)
+    local ok = (entered == MANSION_KEYPAD_CODE)
+    if ok then
+        pad:EmitSound("buttons/button9.wav", 75, 110)
+        toggleLeverGate("tbmg_gate_front", pad)
+    else
+        pad:EmitSound("buttons/button10.wav", 75, 95)
+    end
+    net.Start("tbmg_mansion_keypad_result")
+    net.WriteBool(ok)
+    net.Send(ply)
 end)

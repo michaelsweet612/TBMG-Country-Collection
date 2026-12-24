@@ -444,6 +444,12 @@ def build(v, rng, x0, y0, x1, y1, night, drive_from_y=None):
     gate_lever(v, "tbmg_gate_front", 2, cx - 122, fy0 + 76, CURB + 46, 90, post=True)
     # 3. on a steel pedestal just inside the back gate
     gate_lever(v, "tbmg_gate_back", 1, cx + 276, fy1 - 72, CURB + 46, 270, post=True)
+    # external keypad mounted on the south face of the west front gate pillar (unlocks front gate with secret code)
+    kx, ky, kz = cx - 116, fy0 - 14, CURB + 46
+    v.box(kx - 7, ky - 4, kz, kx + 7, ky + 2, kz + 20, IRON, detail=True, lm=16)
+    board(v, "tbmg/map/keypad_face", kx, ky - 4, kz + 1, 12, 18, "s", pixels=(128, 192))
+    with v.group("func_button", targetname="tbmg_mansion_keypad", spawnflags=1025, wait=0.5, movedir="0 0 0", health=0, sounds=0):
+        v.box(kx - 10, ky - 10, kz - 4, kx + 10, ky + 4, kz + 24, "tools/toolsinvisible")
 
     # approach driveway connecting from the west link road (y = 2456) up to the front gate
     if drive_from_y is not None and drive_from_y < fy0:
