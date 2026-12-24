@@ -149,17 +149,17 @@ def police(v, rng, night):
     wall(x0 + 232, back - 16, x0 + 244, back)                          # between the big gate and the little one
     wall(x0 + 292, back - 16, bx0, back)
     v.box(x0 + 244, back - 16, CURB + 108, x0 + 292, back, top, CONCRETE, detail=True)
-    # the officers' gate slides west, in front of the wall
+    # the officers' gate slides west, in front of the wall, with a compact warning sign bolted onto the gate
     with v.group("func_door", targetname="tbmg_police_gate", movedir="0 180 0", speed=90, wait=-1, lip=4, spawnflags=0, dmg=0, forceclosed=0):
         for z in (CURB + 6, CURB + 60, CURB + 120):
             v.box(x0 + 18, back - 24, z, x0 + 234, back - 18, z + 8, IRON)
         for x in range(x0 + 18, x0 + 232, 18):
             v.box(x, back - 23, CURB + 6, x + 6, back - 19, top, IRON)
+        board(v, "tbmg/map/sign_auth_police%s" % ("_lit" if night else ""), x0 + 126, back - 25, CURB + 64, 46, 34, "s", pixels=(256, 192))
     target(v, "tbmg_police_gate_at", x0 + 126, back - 20, CURB + 40)
     v.barred.append(((x0 + 10, back - 20), (x0 + 240, back - 20)))     # people on foot use the little gate
     interiors.door(v, x0 + 268, back - 8, CURB)                         # and a gate door anyone can use
     interiors.through(v, x0 + 268, back - 8, CURB)
-    board(v, "tbmg/map/sign_authorized%s" % ("_lit" if night else ""), x0 + 330, back - 18, CURB + 70, 112, 28, "s")
     for i in range(4):                                                 # bays in the yard, and parallel ones out front
         x = x0 + 420 + i * 200
         v.box(x, y1 - 260, CURB, x + 4, y1 - 40, CURB + 1, LINE, detail=True, lm=64)

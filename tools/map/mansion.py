@@ -1,5 +1,7 @@
 """The rich family's house: three storeys of red brick with white trim and green shutters, a porch with
 columns, two chimneys, a tall concrete wall topped with spikes all round, and two iron gates."""
+import math
+
 import interiors
 import town
 from interiors import PLASTER, STOREY, WOODFLOOR, WOODWALL, bed, light, shell, stair_box, switchback
@@ -13,12 +15,33 @@ TRIM, SHUTTER = "tbmg/map/trim", "tbmg/map/shutter"
 LEVER_MODEL = "models/tbmg/props/gate_lever.mdl"
 
 
+def _fitted_railing(v, along_x, mid, p, q, z):
+    """place iron fence sections strictly inside [p, q] so they never clip into gate pillars or openings"""
+    length = q - p
+    if length < 32:
+        return
+    half = 130                                           # models/props_c17/fence03a.mdl is ~260 units wide
+    if length >= half * 2:
+        n = max(1, int(math.ceil(length / 260.0)))
+        lo, hi = p + half, q - half
+        for i in range(n):
+            t = (lo + hi) / 2.0 if n == 1 else lo + (hi - lo) * i / (n - 1)
+            x, y = (t, mid) if along_x else (mid, t)
+            v.ent("prop_static", origin="%d %d %d" % (round(x), round(y), z + 54),
+                  angles="0 %d 0" % (90 if along_x else 0), model="models/props_c17/fence03a.mdl",
+                  solid=6, skin=0, fademindist=3600, fademaxdist=4600)
+    else:
+        for t in range(int(p) + 12, int(q) - 8, 22):
+            r = (t - 2, mid - 2, t + 2, mid + 2) if along_x else (mid - 2, t - 2, mid + 2, t + 2)
+            v.box(r[0], r[1], z, r[2], r[3], z + 108, IRON, detail=True)
+
+
 def fence_run(v, along_x, at, a, b, gap=None, gaps=None):
     """one side of the wall, with openings (`gap` = (from, to) gets gate pillars; `gaps` = list of openings)"""
     low = 128
     cuts = list(gaps or [])
     if gap:
-        cuts.append(gap)
+        cuts.append((gap[0] - 40, gap[1] + 40))           # stop wall and railing cleanly at outer pillar faces
     cuts.sort()
     spans, cur = [], a
     for p, q in cuts:
@@ -31,7 +54,7 @@ def fence_run(v, along_x, at, a, b, gap=None, gaps=None):
         r = (p, at, q, at + THICK) if along_x else (at, p, at + THICK, q)
         v.box(r[0], r[1], CURB, r[2], r[3], CURB + low, CONCRETE, detail=True, lm=48)
         mid = at + THICK // 2
-        v.railing(p, mid, q, mid, CURB + low) if along_x else v.railing(mid, p, mid, q, CURB + low)
+        _fitted_railing(v, along_x, mid, p, q, CURB + low)
     if gap:
         for end in (gap[0] - 40, gap[1]):                 # stout pillars either side of the gate
             r = (end, at - 12, end + 40, at + THICK + 12)

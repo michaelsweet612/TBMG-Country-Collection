@@ -266,12 +266,12 @@ def country(v, rng, land):
             mx, my = (x0 + x1) / 2, (y0 + y1) / 2
             if any(inside(h, mx, my) for h in holes):
                 if start is not None:
-                    v.box(start, y0, -64, x0, y1, 0, {"top": "tbmg/map/yard"}, detail=FLOOR_DETAIL, lm=96)
+                    v.box(start, y0, -64, x0, y1, 0, {"top": "tbmg/map/yard", "sides": "tbmg/map/earth"}, detail=FLOOR_DETAIL, lm=96)
                     start = None
             elif start is None:
                 start = x0
         if start is not None:
-            v.box(start, y0, -64, xs[-1], y1, 0, {"top": "tbmg/map/yard"}, detail=FLOOR_DETAIL, lm=96)
+            v.box(start, y0, -64, xs[-1], y1, 0, {"top": "tbmg/map/yard", "sides": "tbmg/map/earth"}, detail=FLOOR_DETAIL, lm=96)
     keep_off = [(CITY[0] - 900, CITY[1] - 500, CITY[2] + 900, CITY[3] + 900), extras.ROT, (-9500, 2400, -9000, 3420), mountain.FOOT] + town.KEEP_OFF \
         + list(countryside.DITCH_SEGMENTS) + [canals.outside(c) for c in canals.CANALS] + hills.RECTS
     placed = 0

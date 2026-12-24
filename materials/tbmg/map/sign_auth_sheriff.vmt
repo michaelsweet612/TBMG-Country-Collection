@@ -1,0 +1,5 @@
+"LightmappedGeneric"
+{
+	"$basetexture" "tbmg/map/sign_auth_sheriff"
+	"$surfaceprop" "metal"
+}

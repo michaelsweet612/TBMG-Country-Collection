@@ -148,13 +148,27 @@ def mountain(v):
             if top > low:
                 v.box(a, c, low, b, d, top, NODRAW)
     # the rock walls at its feet: east face (with tunnel mouth) and west valley face (with tunnel mouth)
+    # tucked 24 units back behind the displacement seam so zero void slits can ever peek between rock and slope
     for x, out in ((TX1, 1), (TX0, -1)):
-        a, b = sorted((x, x + out * 24))
+        a, b = sorted((x - out * 24, x + out * 24))
         v.box(a, SOUTH, -64, b, ROAD_Y - HALF_W - 32, FACE, ROCK, lm=64)
         v.box(a, ROAD_Y + HALF_W + 32, -64, b, NORTH if out > 0 else RIDGE_Y, FACE, ROCK, lm=64)
         v.box(a, ROAD_Y - HALF_W - 32, CEIL + 32, b, ROAD_Y + HALF_W + 32, FACE, ROCK, lm=64)
-    # tapered rock buttress along the east foot from NORTH (-9800) down to NORTH_FOOT (-8800)
-    v.wedge(TX1, TX1 + 24, NORTH, NORTH_FOOT, 0, FACE, ROCK, detail=True, lm=64)
+        # inner collar rising slightly behind the displacement edge to seal any curved-slope hairline
+        ia, ib = sorted((x - out * 24, x))
+        v.box(ia, SOUTH, FACE, ib, ROAD_Y - HALF_W - 32, FACE + 24, ROCK, lm=64)
+        v.box(ia, ROAD_Y + HALF_W + 32, FACE, ib, NORTH if out > 0 else RIDGE_Y, FACE + 24, ROCK, lm=64)
+        v.box(ia, ROAD_Y - HALF_W - 32, FACE, ib, ROAD_Y + HALF_W + 32, FACE + 24, ROCK, lm=64)
+    # curved rock buttress along the east foot from NORTH (-9800) down to NORTH_FOOT (-8800), matching peak_height closely
+    ys_butt = [NORTH + (NORTH_FOOT - NORTH) * k // 6 for k in range(7)]
+    for ya, yb in zip(ys_butt, ys_butt[1:]):
+        ha = max(2, int(peak_height(TX1, ya)) + 8)
+        hb = max(0, int(peak_height(TX1, yb)) + (8 if yb < NORTH_FOOT else 0))
+        pts = [(ya, -64), (yb, -64)]
+        if hb > 0:
+            pts.append((yb, hb))
+        pts.append((ya, ha))
+        v.extrude(pts, TX1 - 16, TX1 + 24, ROCK, along="x", detail=False, lm=64)
 
 
 def ridge(v):
@@ -272,8 +286,9 @@ def build(v, night):
     south_rim(v)
     tunnel(v, night)
     # the ground past the old edge of the world, and the road: dirt all the way to the shop's lot
-    v.box(WEST, -14800, -64, -14800, 14800, 0, {"top": "tbmg/map/yard"}, lm=128)
-    v.box(STORE[2] + 260, ROAD_Y - 150, 0, -11200, ROAD_Y + 150, 1, {"top": "tbmg/map/earth"}, detail=True, lm=64)
+    v.box(WEST, -14800, -64, -14800, 14800, 0, {"top": "tbmg/map/yard", "sides": "tbmg/map/earth"}, lm=128)
+    v.box(STORE[2] + 260, ROAD_Y - 150, -2, -11196, ROAD_Y + 150, 1,
+          {"top": "tbmg/map/earth", "sides": "tbmg/map/earth"}, detail=True, lm=64)
     lot = (STORE[2], ROAD_Y - 700, STORE[2] + 700, ROAD_Y + 700)
     v.box(lot[0], lot[1], 0, lot[2], lot[3], 2, {"top": "tbmg/map/lot"}, detail=True, lm=64)
     for y in range(ROAD_Y - 600, ROAD_Y + 601, 150):                  # parking bays

@@ -338,6 +338,22 @@ def put(name, im, surface="concrete", glow=False):
     vmt(os.path.join(OUT, name + ".vmt"), "LightmappedGeneric", params)
 
 
+def auth_gate_sign(consequence):
+    """compact realistic warning sign bolted to the physical police/sheriff vehicle gates"""
+    im = Image.new("RGB", (256, 192), (242, 240, 232))
+    d = ImageDraw.Draw(im)
+    d.rectangle((4, 4, 251, 187), outline=(28, 28, 30), width=5)
+    d.rectangle((10, 10, 245, 50), fill=(182, 22, 24))
+    d.text((128, 30), "RESTRICTED AREA", font=font(21), fill=(248, 246, 240), anchor="mm")
+    d.text((128, 76), "AUTHORIZED", font=font(24), fill=(20, 20, 22), anchor="mm")
+    d.text((128, 104), "VEHICLES ONLY", font=font(24), fill=(20, 20, 22), anchor="mm")
+    d.line((22, 124, 234, 124), fill=(182, 22, 24), width=3)
+    d.text((128, 144), "TRESPASSERS WILL BE", font=font(17), fill=(168, 20, 22), anchor="mm")
+    d.text((128, 168), consequence, font=font(22), fill=(168, 20, 22), anchor="mm")
+    grime = np.asarray(im, float) * (0.90 + rng.random((192, 256))[..., None] * 0.10)
+    return Image.fromarray(grime.clip(0, 255).astype(np.uint8), "RGB")
+
+
 def lever_plate():
     """wall switch plate behind the manual gate lever: UP = OPEN (green), DOWN = CLOSED (red)"""
     im = Image.new("RGB", (128, 256), (48, 52, 58))
@@ -378,6 +394,10 @@ def main():
     put("sign_police_lit", police_sign(), "metal", glow=True)
     put("sign_sheriff", sheriff_sign(), "metal")
     put("sign_sheriff_lit", sheriff_sign(), "metal", glow=True)
+    put("sign_auth_police", auth_gate_sign("SHOT ON SIGHT"), "metal")
+    put("sign_auth_police_lit", auth_gate_sign("SHOT ON SIGHT"), "metal", glow=True)
+    put("sign_auth_sheriff", auth_gate_sign("ARRESTED"), "metal")
+    put("sign_auth_sheriff_lit", auth_gate_sign("ARRESTED"), "metal", glow=True)
     put("lever_plate", lever_plate(), "metal", glow=True)
     put("seal", seal(), "metal", glow=True)
     put("screen", screen(), "glass", glow=True)
