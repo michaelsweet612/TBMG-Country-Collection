@@ -102,7 +102,9 @@ end)
 
 timer.Create("TBMG_DayNightLamps", 0.25, 0, function()
     if night <= 0 or not ourMap() or not TBMG_MAPDATA then return end
-    local eye, near = LocalPlayer():EyePos(), {}
+    local lp = LocalPlayer()
+    if not IsValid(lp) then return end
+    local eye, near = lp:EyePos(), {}
     for i, at in ipairs(TBMG_MAPDATA.lamps) do
         local d = eye:DistToSqr(at)
         if d < 2200 * 2200 then near[#near + 1] = { i = i, at = at, d = d } end

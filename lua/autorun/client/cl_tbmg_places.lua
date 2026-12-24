@@ -64,7 +64,8 @@ hook.Add("Think", "TBMG_PlacesSounds", function()
         end
     end
 
-    if running and now >= (nextDrop or 0) and LocalPlayer():GetPos():DistToSqr(fountain) < 3000 * 3000 then
+    local lp = LocalPlayer()
+    if running and now >= (nextDrop or 0) and IsValid(lp) and lp:GetPos():DistToSqr(fountain) < 3000 * 3000 then
         nextDrop = now + 0.04
         emitter = emitter or ParticleEmitter(fountain)
         if not emitter then return end

@@ -49,30 +49,36 @@ local function DrawCivPiece(mdl, bonePos, boneAng, lPos, lAng, scaleVec, r, g, b
     mdl:DrawModel()
 end
 
+local cachedCivNextScan = 0
+local cachedSnitches, cachedRichCivs, cachedCriminals, cachedDealers = {}, {}, {}, {}
+
+local function RefreshCitizenRenderCache(S)
+    local now = CurTime()
+    if now < cachedCivNextScan then return end
+    cachedCivNextScan = now + 0.25
+    cachedSnitches, cachedRichCivs, cachedCriminals, cachedDealers = {}, {}, {}, {}
+    for _, ent in ipairs(ents.FindByClass("npc_citizen")) do
+        if IsValid(ent) and not ent:IsDormant() and not ent:GetNoDraw() then
+            local f = S.GetFlags(ent)
+            if f ~= 0 then
+                if bit.band(f, S.F_BRICK_PHONE) ~= 0 then cachedSnitches[#cachedSnitches + 1] = ent end
+                if bit.band(f, S.F_RICH_CIV) ~= 0 then cachedRichCivs[#cachedRichCivs + 1] = ent end
+                if bit.band(f, S.F_CROWBAR) ~= 0 then cachedCriminals[#cachedCriminals + 1] = ent end
+                if bit.band(f, S.F_GUN_DEALER) ~= 0 then cachedDealers[#cachedDealers + 1] = ent end
+            end
+        end
+    end
+end
+
 hook.Add("PostDrawOpaqueRenderables", "TBMGCiv_DrawSnitchBrickPhone", function(bDepth, bSkybox)
     if bSkybox then return end
     local S = TBMG_SYNC
     if not S then return end
 
-    local snitches  = {}
-    local richCivs  = {}
-    local criminals = {}
-    for _, ent in ipairs(ents.FindByClass("npc_citizen")) do
-        if IsValid(ent) and not ent:IsDormant() and not ent:GetNoDraw() then
-            local f = S.GetFlags(ent)
-            if f ~= 0 then
-                if bit.band(f, S.F_BRICK_PHONE) ~= 0 then
-                    snitches[#snitches + 1] = ent
-                end
-                if bit.band(f, S.F_RICH_CIV) ~= 0 then
-                    richCivs[#richCivs + 1] = ent
-                end
-                if bit.band(f, S.F_CROWBAR) ~= 0 then
-                    criminals[#criminals + 1] = ent
-                end
-            end
-        end
-    end
+    RefreshCitizenRenderCache(S)
+    local snitches  = cachedSnitches
+    local richCivs  = cachedRichCivs
+    local criminals = cachedCriminals
     if #snitches == 0 and #richCivs == 0 and #criminals == 0 then return end
 
     if not IsValid(BrickPhoneModel) then
@@ -95,6 +101,7 @@ hook.Add("PostDrawOpaqueRenderables", "TBMGCiv_DrawSnitchBrickPhone", function(b
 
     -- 1. Retro Brick Phone on Snitches / Creature Reporters
     for _, ent in ipairs(snitches) do
+        if not IsValid(ent) or ent:IsDormant() or ent:GetNoDraw() then continue end
         local headBone = ent:LookupBone("ValveBiped.Bip01_Head1")
         if headBone then
             local hm = ent:GetBoneMatrix(headBone)
@@ -108,6 +115,7 @@ hook.Add("PostDrawOpaqueRenderables", "TBMGCiv_DrawSnitchBrickPhone", function(b
     -- 3. Classy Black Silk Top Hat with Bright Gold Hatband on Rich Civilians!
     if IsValid(TopHatCyl) then
         for _, ent in ipairs(richCivs) do
+            if not IsValid(ent) or ent:IsDormant() or ent:GetNoDraw() then continue end
             local headBone = ent:LookupBone("ValveBiped.Bip01_Head1")
             if headBone then
                 local hm = ent:GetBoneMatrix(headBone)
@@ -137,6 +145,7 @@ hook.Add("PostDrawOpaqueRenderables", "TBMGCiv_DrawSnitchBrickPhone", function(b
         end
         if IsValid(CrowbarModel) then
             for _, ent in ipairs(criminals) do
+                if not IsValid(ent) or ent:IsDormant() or ent:GetNoDraw() then continue end
                 local wep = ent.GetActiveWeapon and ent:GetActiveWeapon() or NULL
                 if IsValid(wep) and wep:GetClass() ~= "weapon_crowbar" then continue end
                 local pos, ang = nil, nil
@@ -332,7 +341,8 @@ hook.Add("PostDrawTranslucentRenderables", "TBMGCiv_DrawGunDealerTags", function
     local S = TBMG_SYNC
     if not S then return end
 
-    for _, ent in ipairs(ents.FindByClass("npc_citizen")) do
+    RefreshCitizenRenderCache(S)
+    for _, ent in ipairs(cachedDealers) do
         if IsValid(ent) and not ent:IsDormant() and S.HasFlag(ent, S.F_GUN_DEALER) then
             if ent:GetPos():DistToSqr(lpPos) <= (320 * 320) then
                 local isSketchy = S.HasFlag(ent, S.F_SKETCHY_DEALER)

@@ -711,11 +711,27 @@ net.Receive("MCPD_GoodSam_Open", function()
 end)
 
 -- Overhead prompts for Surrendering Suspects ([E] Arrest) & Good Samaritan Helpers ([E] Thank/Tip)!
+local cachedRoeCitizens = {}
+local nextRoeCitizenScan = 0
+
 hook.Add("HUDPaint", "MCPD_SurrenderAndHelperTags", function()
     local lp = LocalPlayer()
     if not IsValid(lp) or not lp:GetNWBool("MCPD_PlayerOnDuty", false) then return end
+    local now = CurTime()
+    if now >= nextRoeCitizenScan then
+        nextRoeCitizenScan = now + 0.25
+        cachedRoeCitizens = {}
+        for _, ent in ipairs(ents.FindByClass("npc_citizen")) do
+            if IsValid(ent) and not ent:IsDormant() then
+                if ent:GetNWBool("MCPD_NPCSurrendering", false) or (ent:GetNWBool("MCPD_GoodSamaritan", false) and not ent:GetNWBool("MCPD_GoodSamRewarded", false)) then
+                    cachedRoeCitizens[#cachedRoeCitizens + 1] = ent
+                end
+            end
+        end
+    end
+    if #cachedRoeCitizens == 0 then return end
     local lPos = lp:GetPos()
-    for _, ent in ipairs(ents.FindByClass("npc_citizen")) do
+    for _, ent in ipairs(cachedRoeCitizens) do
         if IsValid(ent) and ent:GetPos():DistToSqr(lPos) <= (460 * 460) then
             local isSurr = ent:GetNWBool("MCPD_NPCSurrendering", false)
             local isGood = ent:GetNWBool("MCPD_GoodSamaritan", false) and not ent:GetNWBool("MCPD_GoodSamRewarded", false)
