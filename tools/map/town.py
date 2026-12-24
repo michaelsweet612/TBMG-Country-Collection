@@ -133,7 +133,7 @@ def police(v, rng, night):
     import interiors
     x0, y0, x1, y1 = POLICE
     back = 3560                                                        # the building's back wall
-    v.box(x0, y0, -8, x1, y1, CURB, {"top": "tbmg/map/lot", "sides": "tbmg/map/curb"}, lm=48)
+    v.box(x0, y0, -8, x1, y1, CURB, {"top": "tbmg/map/lot", "sides": "tbmg/map/curb"}, detail=True, lm=48)
     interiors.mcpd(v, rng, POLICE_CX, 2280, night)
     top = CURB + 150
 
@@ -284,12 +284,12 @@ def hood(v, rng, night, house, lamp):
     """a run-down roundabout ringed with houses, down a short road off the way out west"""
     cx, cy = HOOD
     for quad in ring(cx, cy, 260, 600, parts=16):
-        v.prism(quad, 0, 2, "tbmg/map/road_plain", "tbmg/map/curb", lm=48)
+        v.prism(quad, 0, 2, "tbmg/map/road_plain", "tbmg/map/curb", detail=True, lm=48)
     for quad in ring(cx, cy, 236, 260, parts=16):
         v.prism(quad, 0, 12, "tbmg/map/curb", "tbmg/map/curb", detail=True)
     v.static("models/props_foliage/tree_dead02.mdl", cx, cy, 0, 40)
     v.box(cx - 256, cy + 590, 0, cx + 256, 1944, 2, {"top": ("tbmg/map/road_lane", "[1 0 0 %g] 1" % (-(cx - 256)), "[0 -1 0 0] 1"),
-                                                     "sides": "tbmg/map/curb"}, lm=48)
+                                                     "sides": "tbmg/map/curb"}, detail=True, lm=48)
     signs.stop(v, cx + 280, 1900, 0, 0, 1)                          # leaving the roundabout: the road across carries on
     board(v, "tbmg/map/sign_hood%s" % ("_lit" if night else ""), cx + 360, 1860, 50, 160, 40, "n")
     for px in (cx + 292, cx + 424):

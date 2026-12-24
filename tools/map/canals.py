@@ -35,36 +35,38 @@ def railing(v, x0, x1, y, gaps):
 
 def footbridge(v, x, y0, y1):
     """a narrow deck on a shallow steel arch, like the ones over the City 17 canals"""
-    v.box(x - 56, y0 - WALL, -10, x + 56, y1 + WALL, 9, {"top": "tbmg/map/lot", "sides": CONCRETE, "bottom": DARK}, detail=True)
-    mid, half = (y0 + y1) / 2, (y1 - y0) / 2
-    arch = [(y0 + (y1 - y0) * i / 8, -40 - 110 * ((y0 + (y1 - y0) * i / 8 - mid) / half) ** 2) for i in range(9)]
-    for side in (-52, 44):
-        for p, q in zip(arch, arch[1:]):
-            v.beam(x + side, x + side + 8, p, q, 10, RUST)
-        for i, (y, z) in enumerate(arch):
-            v.box(x + side + 2, y - 3, z, x + side + 6, y + 3, -10, RUST, detail=True)
-            if i < 8:                                                  # a brace to the next post
-                ny, nz = arch[i + 1]
-                v.beam(x + side + 2, x + side + 6, (y, z) if i % 2 else (y, -12), (ny, -12) if i % 2 else (ny, nz), 5, RUST)
-    for side in (-54, 50):
-        v.box(x + side, y0 - WALL, 46, x + side + 4, y1 + WALL, 50, RUST, detail=True)
-        for y in range(int(y0 - WALL), int(y1 + WALL), 80):
-            v.box(x + side, y, 9, x + side + 4, y + 4, 46, RUST, detail=True)
+    with v.group("func_brush", Solidity=2, StartDisabled=0):
+        v.box(x - 56, y0 - WALL, -10, x + 56, y1 + WALL, 9, {"top": "tbmg/map/lot", "sides": CONCRETE, "bottom": DARK}, detail=True)
+        mid, half = (y0 + y1) / 2, (y1 - y0) / 2
+        arch = [(y0 + (y1 - y0) * i / 8, -40 - 110 * ((y0 + (y1 - y0) * i / 8 - mid) / half) ** 2) for i in range(9)]
+        for side in (-52, 44):
+            for p, q in zip(arch, arch[1:]):
+                v.beam(x + side, x + side + 8, p, q, 10, RUST)
+            for i, (y, z) in enumerate(arch):
+                v.box(x + side + 2, y - 3, z, x + side + 6, y + 3, -10, RUST, detail=True)
+                if i < 8:                                                  # a brace to the next post
+                    ny, nz = arch[i + 1]
+                    v.beam(x + side + 2, x + side + 6, (y, z) if i % 2 else (y, -12), (ny, -12) if i % 2 else (ny, nz), 5, RUST)
+        for side in (-54, 50):
+            v.box(x + side, y0 - WALL, 46, x + side + 4, y1 + WALL, 50, RUST, detail=True)
+            for y in range(int(y0 - WALL), int(y1 + WALL), 80):
+                v.box(x + side, y, 9, x + side + 4, y + 4, 46, RUST, detail=True)
 
 
 def road_bridge(v, y0, y1, road):
     """the road out carried over the canal: a slab, parapets and a deep arch"""
     x = ROAD_X
-    v.box(x - 256, y0 - WALL, -40, x + 256, y1 + WALL, 2, {"top": road, "sides": CONCRETE, "bottom": DARK}, lm=32)
-    for side in (-272, 256):
-        v.box(x + side, y0 - WALL, -40, x + side + 16, y1 + WALL, 44, CONCRETE, detail=True)
-    mid, half = (y0 + y1) / 2, (y1 - y0) / 2
-    arch = [(y0 + (y1 - y0) * i / 10, -70 - 190 * ((y0 + (y1 - y0) * i / 10 - mid) / half) ** 2) for i in range(11)]
-    for cx in (-240, -8, 224):
-        for p, q in zip(arch, arch[1:]):
-            v.beam(x + cx, x + cx + 16, p, q, 22, RUST)
-        for y, z in arch:
-            v.box(x + cx + 4, y - 6, z, x + cx + 12, y + 6, -40, RUST, detail=True)
+    v.box(x - 256, y0 - WALL, -40, x + 256, y1 + WALL, 2, {"top": road, "sides": CONCRETE, "bottom": DARK}, detail=True, lm=32)
+    with v.group("func_brush", Solidity=2, StartDisabled=0):
+        for side in (-272, 256):
+            v.box(x + side, y0 - WALL, -40, x + side + 16, y1 + WALL, 44, CONCRETE, detail=True)
+        mid, half = (y0 + y1) / 2, (y1 - y0) / 2
+        arch = [(y0 + (y1 - y0) * i / 10, -70 - 190 * ((y0 + (y1 - y0) * i / 10 - mid) / half) ** 2) for i in range(11)]
+        for cx in (-240, -8, 224):
+            for p, q in zip(arch, arch[1:]):
+                v.beam(x + cx, x + cx + 16, p, q, 22, RUST)
+            for y, z in arch:
+                v.box(x + cx + 4, y - 6, z, x + cx + 12, y + 6, -40, RUST, detail=True)
 
 
 def drain(v, x, wall_y, out, lit):
@@ -105,11 +107,13 @@ def build(v, rng, night, road):
                 gaps[side].append((x - 60, x + 60))
         for side in gaps:
             gaps[side].append((ROAD_X - 272, ROAD_X + 272))
+        with v.group("func_brush", Solidity=2, StartDisabled=0):
+            for side, y in (("south", y0 - 40), ("north", y1 + 40)):
+                railing(v, x0 - WALL, x1 + WALL, y, gaps[side])
         for side, y in (("south", y0 - 40), ("north", y1 + 40)):
             lip = (y0 - WALL, y0) if side == "south" else (y1, y1 + WALL)
             for a, b in ((x0 - WALL, ROAD_X - 256), (ROAD_X + 256, x1 + WALL)):
                 v.box(a, lip[0], 0, b, lip[1], 8, CONCRETE, detail=True)
-            railing(v, x0 - WALL, x1 + WALL, y, gaps[side])
         for top, bottom, side in RAMPS:                                # ramps down to the ledges
             a, b = (y1 - RAMP, y1) if side == "north" else (y0, y0 + RAMP)
             if top < bottom:
@@ -121,9 +125,10 @@ def build(v, rng, night, road):
         for x in FOOT_X:
             footbridge(v, x, y0, y1)
         road_bridge(v, y0, y1, road)
-        for i, x in enumerate((-6600, -4500, -2200, 700, 3600, 6800)):
-            south = i % 2 == n % 2
-            drain(v, x, y0 if south else y1, 1 if south else -1, lit=i in (1, 3))
+        with v.group("func_brush", Solidity=2, StartDisabled=0):
+            for i, x in enumerate((-6600, -4500, -2200, 700, 3600, 6800)):
+                south = i % 2 == n % 2
+                drain(v, x, y0 if south else y1, 1 if south else -1, lit=i in (1, 3))
         v.ent("env_cubemap", origin="%d %d %d" % (ROAD_X - 500, (y0 + y1) // 2, floor + 96))
         if night:
             for x in range(x0 + 500, x1, 1500):

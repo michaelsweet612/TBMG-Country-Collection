@@ -135,10 +135,11 @@ class Land:
         grass = {"top": "tbmg/map/yard"}
 
         def flat(a, c, b, d):
-            v.box(a, c, -96, b, d, 0, grass, lm=96)
+            v.box(a, c, -96, b, d, 0, grass, detail=True, lm=96)
         for j in range(rows):
             c, d = ys[j], ys[j + 1]
             start = None
+            under_start = None
             for i in range(cols):
                 a, b = xs[i], xs[i + 1]
                 pts = [(a + (b - a) * p / 8, c + (d - c) * q / 8) for p in range(9) for q in range(9)]
@@ -146,13 +147,20 @@ class Land:
                     if start is not None:
                         flat(start, c, a, d)
                         start = None
+                    if under_start is None:
+                        under_start = a
                     mat = LAND_MUD if any(self.muddy(x, y) for x, y in pts[::4]) else LAND
-                    v.terrain([(a, c), (a, d), (b, d), (b, c)], 0, self.height, mat, power=4, alpha=self.paint)
-                    v.box(a, c, -96, b, d, -80, {"top": "tbmg/map/yard"}, detail=True, lm=96)      # under it, out of sight
-                elif start is None:
-                    start = a
+                    v.terrain([(a, c), (a, d), (b, d), (b, c)], 0, self.height, mat, power=3, alpha=self.paint)
+                else:
+                    if under_start is not None:
+                        v.box(under_start, c, -96, a, d, -80, {"top": "tbmg/map/yard"}, detail=True, lm=96)   # under it, out of sight
+                        under_start = None
+                    if start is None:
+                        start = a
             if start is not None:
                 flat(start, c, x1, d)
+            if under_start is not None:
+                v.box(under_start, c, -96, x1, d, -80, {"top": "tbmg/map/yard"}, detail=True, lm=96)
 
     def clear(self, x, y, room):
         """is there room here for a tree: off every road, trail and yard, on level ground?"""
@@ -277,7 +285,7 @@ def farm(v, rng, night):
         v.box(r[0], y0 - 4, 0, r[1], y0, 190, TRIM, detail=True)
         v.box(r[0] + 10, y0 - 6, 10, r[1] - 10, y0 - 4, 180, BARN, detail=True)
     v.box(mid - 50, y0 - 4, 236, mid + 50, y0, 256, TRIM, detail=True)
-    v.column(-7860, -6980 + o, 120, -8, 520, "metal/metalwall048a", sides=12, detail=False)
+    v.column(-7860, -6980 + o, 120, -8, 520, "metal/metalwall048a", sides=12, detail=True)
     v.peak(-7860, -6980 + o, 520, 124, 110, ROOF)
     for hx, hy, z in ((-7950, -7500, 0), (-7874, -7500, 0), (-7950, -7456, 0), (-7912, -7488, 40), (-8760, -7240, 0)):
         v.box(hx, hy + o, z, hx + 72, hy + 40 + o, z + 40, "tbmg/map/hay", detail=True)

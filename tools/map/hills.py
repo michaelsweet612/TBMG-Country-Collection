@@ -11,10 +11,10 @@ from countryside import LAND
 
 # x0, y0, x1, y1, how high.  Gaps are left where the four roads out cross, and the canals and the corrupted forest are kept clear.
 BELTS = [
-    (8600, -4800, 10300, 1500, 560), (8600, 4700, 10300, 9000, 600),          # east, either side of the road out and the houses
-    (-10300, -4800, -8600, -1000, 560),                                       # west (houses and the corrupted forest take the rest)
-    (-9400, 9700, -1800, 10600, 540), (-400, 9700, 9800, 10600, 540),         # north
-    (-9400, -7600, -1800, -6500, 520), (-400, -7600, 9800, -6500, 520),       # south
+    (8600, -4800, 10300, 1500, 620), (8600, 4700, 10300, 9000, 660),          # east, either side of the road out and the houses
+    (-10300, -4800, -8600, -1000, 620),                                       # west (houses and the corrupted forest take the rest)
+    (-9400, 9700, -1800, 10600, 600), (-400, 9700, 9800, 10600, 600),         # north
+    (-9400, -7600, -1800, -6500, 600), (-400, -7600, 9800, -6500, 600),       # south
 ]
 RECTS = [(b[0], b[1], b[2], b[3]) for b in BELTS]
 PATCH = 1536                      # the shell is made of pieces this big (each is a displacement)
@@ -54,8 +54,8 @@ def build(v):
         for j in range(rows):
             for i in range(cols):
                 a, b, c, d = xs[i], xs[i + 1], ys[j], ys[j + 1]
-                v.terrain([(a, c), (a, d), (b, d), (b, c)], 0, height, LAND, power=4, alpha=_grass)
-                v.box(a, c, -96, b, d, -80, "tools/toolsnodraw", detail=True)                       # under it, out of sight
+                v.terrain([(a, c), (a, d), (b, d), (b, c)], 0, height, LAND, power=3, alpha=_grass)
+        v.box(x0, y0, -96, x1, y1, -80, "tools/toolsnodraw", detail=True)                           # under it, out of sight
         # the core: one solid ridge a little under the shell, tall enough to hide what is behind it
         wide = (x1 - x0) >= (y1 - y0)
         lo, hi = (y0, y1) if wide else (x0, x1)
@@ -63,5 +63,6 @@ def build(v):
         start = (x0 if wide else y0) + int(length * 0.15)
         end = (x1 if wide else y1) - int(length * 0.15)
         mid = (lo + hi) // 2
-        profile = [(lo, -64), (lo, 0), (mid, int(top * 0.65)), (hi, 0), (hi, -64)]
+        pad = int((hi - lo) * 0.10)
+        profile = [(lo + pad, -64), (lo + pad, 0), (mid, int(top * 0.68)), (hi - pad, 0), (hi - pad, -64)]
         v.extrude(profile, start, end, "tools/toolsnodraw", along="x" if wide else "y", detail=False)
