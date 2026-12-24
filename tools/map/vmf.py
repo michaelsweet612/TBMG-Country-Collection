@@ -40,6 +40,18 @@ def _cross(a, b):
     return (a[1] * b[2] - a[2] * b[1], a[2] * b[0] - a[0] * b[2], a[0] * b[1] - a[1] * b[0])
 
 
+def _axis_vec(axis):
+    parts = axis[axis.index("[") + 1:axis.index("]")].split()
+    return (float(parts[0]), float(parts[1]), float(parts[2]))
+
+
+def _default_uv(n):
+    if abs(n[2]) > 0.6:
+        return "[1 0 0 0] 0.25", "[0 -1 0 0] 0.25"
+    u = "[0 1 0 0] 0.25" if abs(n[0]) > abs(n[1]) else "[1 0 0 0] 0.25"
+    return u, "[0 0 -1 0] 0.25"
+
+
 class Vmf:
     def __init__(self):
         self.solids, self.ents, self.next = [], [], 10
@@ -72,14 +84,15 @@ class Vmf:
             l = math.sqrt(sum(k * k for k in n)) or 1
             n = (n[0] / l, n[1] / l, n[2] / l)
             if isinstance(mat, str):
-                if abs(n[2]) > 0.6:
-                    u, v = "[1 0 0 0] 0.25", "[0 -1 0 0] 0.25"
-                else:
-                    u = "[0 1 0 0] 0.25" if abs(n[0]) > abs(n[1]) else "[1 0 0 0] 0.25"
-                    v = "[0 0 -1 0] 0.25"
+                u, v = _default_uv(n)
                 name = mat
             else:
                 name, u, v = mat
+                # Guard against UV vectors parallel to the face normal (causes bad vrad lighting)
+                cuv = _cross(_axis_vec(u), _axis_vec(v))
+                cl = math.sqrt(sum(k * k for k in cuv)) or 1
+                if abs(sum(cuv[i] * n[i] for i in range(3))) / cl < 0.05:
+                    u, v = _default_uv(n)
             sides.append('\t\tside\n\t\t{\n\t\t\t"id" "%d"\n\t\t\t"plane" "%s"\n\t\t\t"material" "%s"\n\t\t\t"uaxis" "%s"\n\t\t\t"vaxis" "%s"\n'
                          '\t\t\t"rotation" "0"\n\t\t\t"lightmapscale" "%d"\n\t\t\t"smoothing_groups" "0"\n\t\t}\n'
                          % (self.uid(), " ".join("(%g %g %g)" % p for p in (a, b, c)), name.upper(), u, v, lm))
@@ -262,8 +275,15 @@ class Vmf:
 
     def static(self, model, x, y, z, yaw=0, solid=6, fade=0, **keys):
         v = dict(origin="%d %d %d" % (x, y, z), angles="0 %d 0" % yaw, model=model, solid=solid, skin=0)
-        if not fade and ("props_interiors/" in model or "props_junk/" in model or "furniture" in model):
-            fade = 1800                                   # small things fade away at a distance
+        if not fade and "_skybox" not in model:
+            if "props_interiors/" in model or "props_junk/" in model or "furniture" in model:
+                fade = 1800                               # small things fade away at a distance
+            elif "gravestone" in model or "gaspump" in model or "hedge_" in model:
+                fade = 2800
+            elif "stopsign" in model or "traffic_light" in model:
+                fade = 4200
+            elif "tree_" in model or "fallentree" in model or "rockgranite" in model:
+                fade = 5200
         if fade:
             v.update(fademindist=fade, fademaxdist=fade + 1200)
         v.update(keys)

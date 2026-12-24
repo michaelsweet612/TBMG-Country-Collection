@@ -45,10 +45,12 @@ TURN = "tbmg/map/barrier_turn"                       # red and white, for the be
 def _solid_between(v, a, b, mat):
     """the barrier's solid between two cross sections"""
     k = len(PROFILE)
-    faces = [(a[:3], mat), (b[:3], mat)]
+    cap = CONCRETE if not isinstance(mat, str) else mat
+    faces = [(a[:3], cap), (b[:3], cap)]
     for i in range(k):
         j = (i + 1) % k
-        faces.append(((a[i], b[i], b[j]), mat))
+        face_mat = "tools/toolsnodraw" if i == 0 else (cap if i == 3 else mat)
+        faces.append(((a[i], b[i], b[j]), face_mat))
     v.solid(faces, True, 32)
 
 
@@ -136,7 +138,7 @@ def ring(v):
         for a in (-EDGE, MED):                                        # the two carriageways
             u = "[%g %g 0 %g] 1" % (rx, ry, -((ax + rx * a) * rx + (ay + ry * a) * ry))
             w = "[%g %g 0 %g] 1" % (dx, dy, -(ax * dx + ay * dy))
-            v.prism(band(a, a + LANES), 0, DECK, ("tbmg/map/highway", u, w), CONCRETE, lm=64)
+            v.prism(band(a, a + LANES), 0, DECK, ("tbmg/map/highway", u, w), CONCRETE, detail=True, lm=64)
         # grass banks: down into the ditch and up again, and down to the fields either side
         across = lambda x, y: (x - ax) * rx + (y - ay) * ry
         v.terrain(band(-MED, MED), 0, lambda x, y: DECK * min(1, abs(across(x, y)) / MED), "tbmg/map/yard", power=2)
@@ -192,7 +194,7 @@ def interchange(v, centre, o, a, out):
 
     def deck(u0, u1, z0=-8, z1=BRIDGE):
         r = rect(u0, -256, u1, 256)
-        v.box(r[0], r[1], z0, r[2], r[3], z1, {"top": top(r), "sides": CONCRETE, "bottom": CONCRETE}, lm=48)
+        v.box(r[0], r[1], z0, r[2], r[3], z1, {"top": top(r), "sides": CONCRETE, "bottom": CONCRETE}, detail=True, lm=48)
 
     def parapet(u0, u1):
         for w in (-264, 256):
@@ -202,7 +204,7 @@ def interchange(v, centre, o, a, out):
     # the road climbs, crosses the highway on a bridge and stops on the far side, where the slip roads meet it
     r = rect(start, -256, out - 1350, 256)
     corners = [(start, -256, 2), (out - 1350, -256, BRIDGE), (out - 1350, 256, BRIDGE), (start, 256, 2)]
-    v.slab([pt(u, w) + (z,) for u, w, z in corners], -8, top(r), CONCRETE, detail=False)
+    v.slab([pt(u, w) + (z,) for u, w, z in corners], -8, top(r), CONCRETE, detail=True)
     under0, under1 = out - FOOT - 20, out + FOOT + 20
     deck(out - 1350, under0)
     deck(under0, under1, BRIDGE - THICK)
@@ -222,7 +224,7 @@ def interchange(v, centre, o, a, out):
             barrier(v, pt(out + 1350, w) + (BRIDGE,), pt(out + 2740, w) + (10,))
     if out == SOUTH:                                    # it carries on down into the countryside
         down = [(out + 1350, -256, BRIDGE), (out + 2800, -256, 2), (out + 2800, 256, 2), (out + 1350, 256, BRIDGE)]
-        v.slab([pt(u, w) + (z,) for u, w, z in down], -8, strip("tbmg/map/lane_country", north, cx - 256 if north else cy - 256, 512), CONCRETE, detail=False)
+        v.slab([pt(u, w) + (z,) for u, w, z in down], -8, strip("tbmg/map/lane_country", north, cx - 256 if north else cy - 256, 512), CONCRETE, detail=True)
     else:
         barrier(v, pt(out + 1340, -256) + (BRIDGE,), pt(out + 1340, 256) + (BRIDGE,))      # the road ends here
 
@@ -237,7 +239,7 @@ def interchange(v, centre, o, a, out):
             # beside the highway, narrowing away to nothing
             merge = [(lo, side * 2200), (hi, side * 2200)] + ([(road, side * REACH), (road - 40, side * REACH)] if inner
                                                               else [(road + 40, side * REACH), (road, side * REACH)])
-            v.slab([pt(u, w) + (DECK,) for u, w in merge], -8, "tbmg/map/road_plain", CONCRETE, detail=False)
+            v.slab([pt(u, w) + (DECK,) for u, w in merge], -8, "tbmg/map/road_plain", CONCRETE, detail=True)
             # up (or down) between the highway and the crossing road
             slope = [(lo, side * 2200, DECK), (hi, side * 2200, DECK), (near1, side * 600, BRIDGE), (near0, side * 600, BRIDGE)]
             _axis_top(v, pt, slope, near0 - lo, side, o, a)
@@ -251,7 +253,7 @@ def interchange(v, centre, o, a, out):
             for u in (high0, high1):
                 barrier(v, pt(u, side * 600) + (BRIDGE,), pt(u, side * 264) + (BRIDGE,))
             flat = rect(near0, side * 256, near1, side * 600)
-            v.box(flat[0], flat[1], -8, flat[2], flat[3], BRIDGE, {"top": top(flat), "sides": CONCRETE}, lm=48)
+            v.box(flat[0], flat[1], -8, flat[2], flat[3], BRIDGE, {"top": top(flat), "sides": CONCRETE}, detail=True, lm=48)
             for t in (0.3, 0.75):
                 u = (lo + SLIP / 2) + (near0 - lo) * t
                 x, y = pt(u, side * (2200 - 1600 * t))
@@ -287,7 +289,7 @@ def _axis_top(v, pt, slope, shift, side, o, a):
     wide = abs((wx - qx) * rx + (wy - qy) * ry)
     s = wide / 512.0
     mat = ("tbmg/map/road_lane", "[%g %g 0 %g] %g" % (rx, ry, -edge / s, s), "[%g %g 0 0] 1" % (dx, dy))
-    v.slab([pt(u, w) + (z,) for u, w, z in slope], -8, mat, CONCRETE, detail=False)
+    v.slab([pt(u, w) + (z,) for u, w, z in slope], -8, mat, CONCRETE, detail=True)
 
 
 def build(v):
