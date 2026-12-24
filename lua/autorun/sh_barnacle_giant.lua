@@ -828,6 +828,18 @@ list.Set("NPC", "tbmg_venus_flytrap", {
     IconOverride = "entities/tbmg_venus_flytrap.png",
 })
 
+list.Set("NPC", "tbmg_giant_frog", {
+    Name         = "Giant Frog",
+    Class        = "ent_tbmg_giant_frog",
+    Category     = CONFIG.Category,
+    SubCategory  = "5. Wild Creatures & Anomalies",
+    OnFloor      = true,
+    NoDrop       = true,
+    Offset       = 0,
+    Health       = 550,
+    IconOverride = "entities/tbmg_giant_frog.png",
+})
+
 list.Set("NPC", "tbmg_carnivorous_plant", {
     Name         = "Carnivorous Plant",
     Class        = "ent_tbmg_carnivorous_plant",
@@ -955,6 +967,8 @@ if CLIENT then
     language.Add("ent_tbmg_suspicious_flower", "Suspicious Flower")
     language.Add("tbmg_venus_flytrap",         "Venus Flytrap")
     language.Add("ent_tbmg_venus_flytrap",     "Venus Flytrap")
+    language.Add("tbmg_giant_frog",            "Giant Frog")
+    language.Add("ent_tbmg_giant_frog",        "Giant Frog")
     language.Add("tbmg_carnivorous_plant",     "Carnivorous Plant")
     language.Add("ent_tbmg_carnivorous_plant", "Carnivorous Plant")
     language.Add("tbmg_stalk_plant",           "Carnivorous Stalk")

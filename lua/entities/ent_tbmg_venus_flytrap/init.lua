@@ -446,6 +446,7 @@ function ENT:FindNearestPrey(maxRange)
                     if isPly then
                         valid = (not ignorePly) and ent:Alive()
                             and not ent:GetNWBool("TBMG_VenusTrapped", false)
+                            and not ent:GetNWBool("TBMG_FrogTrapped", false)
                             and not ent:GetNWBool("TBMG_HiddenInBush", false)
                             and not (BARNACLE_GIANT and BARNACLE_GIANT.IsPlayerSwallowed(ent))
                             and not self:IsVictimSelfImmune(ent, now)
@@ -453,6 +454,7 @@ function ENT:FindNearestPrey(maxRange)
                         valid = ent:Health() > 0
                             and not ent.BG_BullseyeOwner
                             and not ent.TBMG_VenusCaptured
+                            and not ent.TBMG_FrogCaptured
                             and ent:GetClass() ~= "npc_barnacle"
                             and ent:GetClass() ~= "npc_bullseye"
                             and not (BARNACLE_GIANT and BARNACLE_GIANT.IsNPCSwallowed(ent))
@@ -513,12 +515,14 @@ function ENT:FindBiteVictimAt(centerPos, radius, now)
         if IsValid(ent) and ent ~= self and ent ~= self.Bullseye then
             local okPly = ent:IsPlayer() and (not ignorePly) and ent:Alive()
                 and not ent:GetNWBool("TBMG_VenusTrapped", false)
+                and not ent:GetNWBool("TBMG_FrogTrapped", false)
                 and not ent:GetNWBool("TBMG_HiddenInBush", false)
                 and not (BARNACLE_GIANT and BARNACLE_GIANT.IsPlayerSwallowed(ent))
                 and not self:IsVictimSelfImmune(ent, now)
             local okNpc = (not ent:IsPlayer()) and TBMG_IsNPC(ent) and ent:Health() > 0
                 and not ent.BG_BullseyeOwner
                 and not ent.TBMG_VenusCaptured
+                and not ent.TBMG_FrogCaptured
                 and ent:GetClass() ~= "npc_barnacle"
                 and ent:GetClass() ~= "npc_bullseye"
                 and not (BARNACLE_GIANT and BARNACLE_GIANT.IsNPCSwallowed(ent))
