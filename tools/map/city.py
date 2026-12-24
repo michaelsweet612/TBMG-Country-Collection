@@ -537,7 +537,7 @@ def make(night):
     canals.build(v, rng, night, strip("tbmg/map/road_lane", True, canals.ROAD_X - 256, 512))
     # Rich Mansion now occupies the old corrupted woods plot (President's House & Corrupted Woods removed)
     mansion.build(v, rng, *extras.ROT, night, drive_from_y=2456)
-    extras.skyline(v, rng, night, HALF)
+    extras.skyline(v, rng, night, HALF, west_half=-tunnel.WEST)
     v.ent("env_fog_controller", origin="0 0 1000", fogenable=1, fogcolor="26 32 48" if night else "164 172 180",
           fogcolor2="0 0 0", fogdir="1 0 0", fogstart=3000, fogend=13000, fogmaxdensity="0.90", farz=14000)
     v.ent("water_lod_control", origin="0 0 500", cheapwaterstartdistance=2000, cheapwaterenddistance=3000)
