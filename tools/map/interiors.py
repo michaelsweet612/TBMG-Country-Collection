@@ -457,9 +457,9 @@ def market(v, rng, cx, iy0, night):
         node(v, px, y0 + 180, g)
 
 
-# ------------------------------------------------------------------ hot dog shop: counter, stools and tables
-def hotdog(v, rng, cx, iy0, night):
-    y = iy0 + 520
+# ------------------------------------------------------------------ hot dog stand: moved into Town Square at spawn
+def hotdog(v, rng, cx, iy0, night, y=None):
+    y = iy0 + 520 if y is None else y
     red, white = "tbmg/map/barn", "tbmg/map/trim"
     v.box(cx - 40, y, CURB, cx + 40, y + 36, CURB + 96, red, detail=True, lm=16)                        # the machine
     v.box(cx - 46, y - 14, CURB + 96, cx + 46, y + 40, CURB + 104, white, detail=True, lm=16)           # its little roof
@@ -470,7 +470,7 @@ def hotdog(v, rng, cx, iy0, night):
     v.ent("info_target", targetname="tbmg_hotdog_tray", origin="%d %d %d" % (cx - 6, y - 8, CURB + 46), angles="0 0 0", spawnflags=1)
     if night:
         light(v, cx, y - 60, CURB + 130, night, 160)
-    node(v, cx, iy0 + 200, CURB)
+    node(v, cx, y - 90, CURB)
 
 
 # ------------------------------------------------------------------ hotel: lobby, back room with the stairs, rooms upstairs

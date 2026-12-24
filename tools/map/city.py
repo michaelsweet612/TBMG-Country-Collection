@@ -178,7 +178,7 @@ def column_row(block):
 
 
 # which block (column from the west, row from the south) holds what
-SPECIAL = {(1, 1): "hotel", (2, 1): "square", (3, 1): "market", (1, 2): "hospital", (2, 2): "bank", (3, 2): "hotdog",
+SPECIAL = {(1, 1): "hotel", (2, 1): "square", (3, 1): "market", (1, 2): "hospital", (2, 2): "bank",
            (1, 0): "plaza", (2, 0): "park", (3, 0): "lot", (4, 3): "mansion", (0, 3): "haunted", (2, 3): "president",
            (4, 1): "parking"}
 
@@ -210,6 +210,7 @@ def city_blocks(v, rng, blocks, night, interiors):
             town.parking(v, rng, ix0, iy0, ix1, iy1, night, street_lamp)
         elif kind == "square":
             town.square(v, rng, ix0, iy0, ix1, iy1, night, tree, street_lamp)
+            interiors.hotdog(v, rng, cx + 420, iy0, night, y=420)         # hot dog stand right at spawn
             for a, b in split(ix0 + 100, ix1 - 100, 560):                 # shops along the north side
                 building(v, rng, a, iy1 - 420, b - 60, iy1 - 40, night, floors=rng.randint(1, 2))
         elif kind in interiors.BUILDERS:
