@@ -6,11 +6,11 @@
     100% untouched).
 
     Ranks (Regular HL2 Metrocop uniform + 1 / 2 / 3 gold rank stripes on arms,
-           Rank 4 Bulletproof Juggernaut, & Rank 5 Custom Tactical MCPD SWAT):
+           Rank 4 Minigun Juggernaut, & Rank 5 Custom Tactical MCPD SWAT):
       1. MCPD Officer    (100 HP, 1 stripe)
       2. MCPD Corporal   (100 HP, 2 stripes)
       3. MCPD Sergeant   (100 HP, 3 stripes)
-      4. MCPD Juggernaut (450 HP, Explosives-Only Bulletproof)
+      4. MCPD Juggernaut (200 HP, Killable, Ultra Minigun)
       5. MCPD SWAT Officer (180 HP, Tactical Armor Vest, Assault Rifle + Pistol)
 ===========================================================================--]]
 
@@ -164,14 +164,14 @@ local CONFIG = {
             key          = "mcpd_juggernaut",
             name         = "MCPD Juggernaut",
             rank         = 4,
-            health       = 450,
+            health       = 200,
             stripes      = 3,
             isJuggernaut = true,
             class        = "npc_combine_s",
             model        = "models/combine_super_soldier.mdl",
-            patrolWep    = "weapon_ar2",
-            combatWep    = "weapon_ar2",
-            weapons      = { "weapon_ar2", "weapon_shotgun" },
+            patrolWep    = "weapon_tbmg_ultra_minigun",
+            combatWep    = "weapon_tbmg_ultra_minigun",
+            weapons      = { "weapon_tbmg_ultra_minigun", "weapon_ar2", "weapon_shotgun" },
             icon         = "entities/tbmg_mcpd_juggernaut.png",
         },
         [5] = {

@@ -193,9 +193,9 @@ function ENT:DeploySquad(target, wasHijacked)
         })
         local spawnPos = tr.Hit and (tr.HitPos - off:GetNormalized() * 14) or cand
         local unit = nil
-        if (not self.IsPoliceVan) and isMil and MCPD_POLICE and MCPD_POLICE.SpawnCombineSoldierAt then
-            local tgtStars = IsValid(target) and target:GetNWInt("MCPD_WantedStars", 6) or 6
-            unit = MCPD_POLICE.SpawnCombineSoldierAt(spawnPos, target, tgtStars >= 8)
+        local tgtStars = IsValid(target) and target:GetNWInt("MCPD_WantedStars", 0) or 0
+        if (not self.IsPoliceVan) and isMil and tgtStars >= 8 and MCPD_POLICE and MCPD_POLICE.SpawnCombineSoldierAt then
+            unit = MCPD_POLICE.SpawnCombineSoldierAt(spawnPos, target, true)
         elseif MCPD_POLICE and MCPD_POLICE.SpawnArmedOfficerAt then
             local deployRank = self.IsPoliceVan and math.random(1, 3) or 5
             unit = MCPD_POLICE.SpawnArmedOfficerAt(spawnPos, deployRank, target)
