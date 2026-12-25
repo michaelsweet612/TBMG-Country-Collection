@@ -64,6 +64,11 @@ V.STYLES = {
         front = "ARMOR", back = "ARMOR", ink = Color(196, 199, 204), frontScale = 0.05, backScale = 0.12, frontZ = 3.9,
         tactical = true,
     },
+    juggernaut = {                                   -- Juggernaut Armor: ballistic-steel heavy suit, extra-thick plates & collar
+        body = { 28, 32, 38 }, trim = { 54, 60, 70 }, stripe = { 42, 46, 54 }, strap = { 22, 25, 30 }, thick = 1.35, plain = true,
+        front = "JUGG", back = "JUGG", ink = Color(248, 206, 72), frontScale = 0.068, backScale = 0.14, frontZ = 4.0,
+        tactical = true, jugg = true,
+    },
     fire = {
         coat = true, helmet = { 240, 190, 22 }, shield = { 176, 26, 30 }, strap = { 26, 26, 30 }, tank = { 186, 192, 202 },
         ink = WHITE_INK,
@@ -519,6 +524,23 @@ function V.Build(style, shape)
         TBMG_SWATGEAR.Build({ Vert = Vert, Quad = Quad, Blob = Blob, Tape = Tape, RingAt = RingAt, SurfaceX = SurfaceX, Norm = Norm },
                             fit, grow, Part, verts)
     end
+    if st.jugg then
+        -- Heavy ballistic collar, layered chest armor plate, and steel shoulder pauldrons
+        local steel, dark = { 52, 58, 68 }, { 24, 27, 32 }
+        local colLo, cc0 = RingAt(fit, 7.6, grow + 0.55)
+        local colHi, cc1 = RingAt(fit, 10.6, grow + 0.85)
+        Band(verts, colLo, colHi, cc0, 0, cc1, 0, steel)
+        local fx = SurfaceX(fit, 2.2, 0, 1, grow)
+        Blob(verts, { fx + 0.85, 0, 2.5 }, { 0.85, 5.2, 3.6 }, steel, 0.22, 6, 10)
+        Blob(verts, { fx + 1.15, 0, -2.6 }, { 0.75, 4.6, 2.2 }, dark, 0.22, 6, 10)
+        local bx = SurfaceX(fit, 2.2, 0, -1, grow)
+        Blob(verts, { bx - 0.85, 0, 2.2 }, { 0.85, 5.0, 4.0 }, steel, 0.22, 6, 10)
+        for _, side in ipairs({ -1, 1 }) do
+            local py = side * (fit.strapY + 3.4)
+            Blob(verts, { 0.4, py, 6.2 }, { 3.4, 2.1, 2.4 }, steel, 0.35, 6, 10)
+            Blob(verts, { 0.4, py + side * 0.65, 4.6 }, { 2.9, 1.5, 1.8 }, dark, 0.35, 6, 10)
+        end
+    end
     if st.backpack then
         local back = SurfaceX(fit, 2, 0, -1, grow) + 0.6              -- snug against the vest
         local red = st.backpack
@@ -539,7 +561,7 @@ function V.Build(style, shape)
                 if not best or x * sign > best * sign then best = x end
             end
         end
-        return best + 0.25 * sign
+        return best + (st.jugg and 1.80 or 0.25) * sign
     end
     if tankText then texts[#texts + 1] = { text = "MCFD", pos = Vector(tankText, 0, 2.4), ang = Angle(0, -90, 90), scale = 0.052 } end
     if st.front then texts[#texts + 1] = { text = st.front, pos = Vector(Flat(1), 0, st.frontZ or 2.8), ang = Angle(0, 90, 90), scale = st.frontScale } end
@@ -703,7 +725,7 @@ end)
 -- So it is done quietly a little while after the map loads, one set at a time.
 local WARM = {
     { "swat", "police" },
-    { "officer", "male" }, { "civilian", "male" }, { "plate", "male" }, { "heavy", "male" }, { "swat", "male" }, { "ems", "male" }, { "fire", "male" }, { "dot", "male" }, { "builder", "male" },
+    { "officer", "male" }, { "civilian", "male" }, { "plate", "male" }, { "heavy", "male" }, { "juggernaut", "male" }, { "swat", "male" }, { "ems", "male" }, { "fire", "male" }, { "dot", "male" }, { "builder", "male" },
 }
 for n, set in ipairs(WARM) do
     timer.Simple(5 + n * 0.8, function()
