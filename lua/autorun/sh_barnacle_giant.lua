@@ -331,6 +331,7 @@ TBMG_SAVED_CONVARS = {
     mcpd_wanted_spawn_cars        = true,
     tbmg_minigun_player_damage    = true,
     tbmg_minigun_npc_damage       = true,
+    tbmg_lockpick_minigame        = true,
     mcpd_max_cop_cars             = true,
     mcpd_max_swat_vans            = true,
     mcpd_max_police_vans          = true,

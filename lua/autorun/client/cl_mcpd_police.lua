@@ -259,6 +259,8 @@ local function PopulateTBMGSettings(parentScroll)
 
     OwnerNumSlider(mcpdForm, "Ultra Minigun Player Damage (Default 30, Max 50)", "tbmg_minigun_player_damage", 1, 50, 0)
     OwnerNumSlider(mcpdForm, "Ultra Minigun NPC / Juggernaut Damage (Default 15)", "tbmg_minigun_npc_damage", 1, 50, 0)
+    OwnerCheckBox(mcpdForm, "Lockpick Pin Minigame (Default OFF = Auto-Unlock)", "tbmg_lockpick_minigame")
+    mcpdForm:ControlHelp("When OFF (default), the Lockpick automatically picks & unlocks doors with hand animation. When ON, opens a 5-pin tumbler minigame. The Pick Lock Gun is always automatic with no minigame.")
 
     OwnerComboBox(mcpdForm, "Guard Tic-Tac-Toe Difficulty", "mcpd_ttt_difficulty", {
         { "Easy (Officer is clueless)", "easy" },
