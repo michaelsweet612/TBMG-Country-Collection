@@ -161,8 +161,23 @@ def vault(v, night, x0, x1, y0, y1, g):
     v.box(hx0 - 4, hy0 - 4, g, hx1, hy0, g + 40, METAL, detail=True, lm=16)           # rails round the opening
     v.box(hx0 - 4, hy0, g, hx0, hy1, g + 40, METAL, detail=True, lm=16)
     v.box(x0, y0, floor - 16, x1, y1, floor, {"top": STONE, "sides": concrete}, detail=True, lm=32)
-    for r in ((x0 - 16, y0, x0, y1), (x1, y0, x1 + 16, y1), (x0 - 16, y0 - 16, x1 + 16, y0), (x0 - 16, y1, x1 + 16, y1 + 16)):
+    for r in ((x0 - 16, y0, x0, y1), (x1, y0, x1 + 16, y1), (x0 - 16, y1, x1 + 16, y1 + 16)):
         v.box(r[0], r[1], floor - 16, r[2], r[3], ceil, concrete, detail=True, lm=32)
+    # South wall of vault: split cleanly around the 56x52 Ventilation Shaft connecting to the bank road ditch!
+    vx0, vx1, vz0, vz1 = 308, 364, -136, -84
+    v.box(x0 - 16, y0 - 16, floor - 16, vx0, y0, ceil, concrete, detail=True, lm=32)
+    v.box(vx1, y0 - 16, floor - 16, x1 + 16, y0, ceil, concrete, detail=True, lm=32)
+    v.box(vx0, y0 - 16, floor - 16, vx1, y0, vz0, concrete, detail=True, lm=16)
+    v.box(vx0, y0 - 16, vz1, vx1, y0, ceil, concrete, detail=True, lm=16)
+    # Vent frame trim, steel service landing & climbable ladder down to the vault floor so players climb both ways!
+    v.box(vx0, y0, vz0 - 6, vx1, y0 + 28, vz0, METAL, detail=True, lm=16)
+    v.box(vx0 + 8, y0 + 28, floor, vx1 - 8, y0 + 32, vz0 + 4, "tools/toolsinvisibleladder", detail=False)
+    for lx in (vx0 + 8, vx1 - 12):
+        v.box(lx, y0 + 26, floor, lx + 4, y0 + 29, vz0 + 2, "metal/metalwall048a", detail=True, lm=32)
+    for rz in range(floor + 14, vz0 - 4, 16):
+        v.box(vx0 + 10, y0 + 26, rz, vx1 - 10, y0 + 29, rz + 3, "metal/metalwall048a", detail=True, lm=32)
+    v.ent("prop_physics", origin="%d %d %d" % ((vx0 + vx1) // 2, y0 - 4, (vz0 + vz1) // 2), angles="0 90 0",
+          model="models/props_junk/vent001.mdl", spawnflags=8, health=25)
     mid, wy, cz = x0 + 508, y0 + 350, floor + 84                      # the vault wall and its door
     for a, b, lo, hi in ((x0, mid - 76, floor, ceil), (mid + 76, x1, floor, ceil), (mid - 76, mid + 76, floor + 152, ceil)):
         v.box(a, wy, lo, b, wy + 32, hi, {"sides": METAL, "top": METAL, "bottom": METAL}, detail=True, lm=16)
@@ -193,7 +208,7 @@ def vault(v, night, x0, x1, y0, y1, g):
 
 
 def shell(v, x0, y0, x1, y1, floors, style, night, inner=PLASTER, floor_mat=TILE, doors=1, stairs=None, vent=None, awning=True,
-          glass=True):
+          glass=True, back_door=None):
     """outer walls, floors and roof; glass along the front; `doors` front doors in the middle.
     stairs = (x0, y0, x1, y1) opening in every upper floor. Returns the floor heights."""
     v.walls.append((x0, y0, x1, y1))
@@ -211,7 +226,16 @@ def shell(v, x0, y0, x1, y1, floors, style, night, inner=PLASTER, floor_mat=TILE
              front_doors + windows)
         if glass:
             glaze(v, windows, y0)
-        wall(v, x0, y1 - WALL, x1, y1, -40 if i == 0 else base, top, {"back": ext, "front": inner, "left": ext, "right": ext, "top": inner, "bottom": inner}, detail=False)
+        back_holes = []
+        if i == 0 and back_door:
+            bx, bname = back_door
+            back_holes = [(int(bx - DOOR_W // 2), int(bx + DOOR_W // 2), floor, floor + DOOR_H)]
+        wall(v, x0, y1 - WALL, x1, y1, (-40 if (i == 0 and not back_holes) else base), top, {"back": ext, "front": inner, "left": ext, "right": ext, "top": inner, "bottom": inner}, back_holes, detail=bool(back_holes))
+        if back_holes:
+            bx, bname = back_door
+            door(v, bx, y1 - WALL // 2, floor, name=bname)
+            frame(v, bx - DOOR_W // 2, bx + DOOR_W // 2, y1 - WALL // 2, floor)
+            through(v, bx, y1 - WALL // 2, floor)
         west, east = [], []
         if i == 0 and vent:
             (west if vent[0] == "w" else east).append((vent[1] - 20, vent[1] + 20, floor, floor + 40))
@@ -239,7 +263,8 @@ def shell(v, x0, y0, x1, y1, floors, style, night, inner=PLASTER, floor_mat=TILE
     v.box(x0, y0, roof, x1, y1, roof + 16, {"top": "tbmg/map/roof_top", "bottom": inner, "sides": ext}, lm=32)
     # dynamic occluders inside solid outer walls (back wall + any side wall without a vent)
     with v.group("func_occluder", StartActive=1):
-        v.box(x0 + 4, y1 - WALL + 2, CURB + 2, x1 - 4, y1 - 2, roof - 4, "tools/toolsoccluder")
+        if not back_door:
+            v.box(x0 + 4, y1 - WALL + 2, CURB + 2, x1 - 4, y1 - 2, roof - 4, "tools/toolsoccluder")
         if not vent or vent[0] != "w":
             v.box(x0 + 2, y0 + WALL + 4, CURB + 2, x0 + WALL - 2, y1 - WALL - 4, roof - 4, "tools/toolsoccluder")
         if not vent or vent[0] != "e":
@@ -515,13 +540,17 @@ def hospital(v, rng, cx, iy0, night):
 def bank(v, rng, cx, iy0, night):
     x0, x1, y0 = cx - 480, cx + 480, iy0 + 420
     y1 = y0 + 800
-    g, = shell(v, x0, y0, x1, y1, 1, "stone", night, floor_mat=STONE, doors=2, vent=("e", y0 + 520))
+    g, = shell(v, x0, y0, x1, y1, 1, "stone", night, floor_mat=STONE, doors=2, vent=("e", y0 + 520), back_door=(cx, "tbmg_bank_back_door"))
     sign_front(v, "bank", night, cx, y0 - 8, g + 180)
+    # Keycard reader wall markers on outside & inside of the locked Bank Back Door
+    v.ent("info_target", targetname="tbmg_bank_back_reader_out", origin="%d %d %d" % (cx + 38, y1 + 1, g + 50), angles="0 90 0", spawnflags=1)
+    v.ent("info_target", targetname="tbmg_bank_back_reader_in",  origin="%d %d %d" % (cx + 38, y1 - WALL - 1, g + 50), angles="0 270 0", spawnflags=1)
     cy = y0 + 430
     wall(v, x0 + WALL, cy, x1 - WALL, cy + 24, g, g + STOREY - 16, {"sides": WOODWALL, "top": WOODWALL, "bottom": WOODWALL},
          [(cx - 240, cx - 120, g + 44, g + 100), (cx - 60, cx + 60, g + 44, g + 100), (cx + 120, cx + 240, g + 44, g + 100),
           (x1 - 138, x1 - 90, g, g + DOOR_H)])
-    door(v, x1 - 114, cy + 12, g)
+    door(v, x1 - 114, cy + 12, g, name="tbmg_bank_staff_door")
+    v.ent("info_target", targetname="tbmg_bank_staff_reader", origin="%d %d %d" % (x1 - 150, cy - 1, g + 50), angles="0 270 0", spawnflags=1)
     frame(v, x1 - 138, x1 - 90, cy + 12, g)
     far = through(v, x1 - 114, cy + 12, g)[1]
     for i in range(3):

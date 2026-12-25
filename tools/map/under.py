@@ -97,8 +97,33 @@ def breaking_road(v, rng):
             v.box(r[0], r[1], CEIL, r[2], r[3], 0, top, lm=32)
     # the hollow under it, and what was down there
     v.box(x0 - 16, y0 - 16, -152, x1 + 16, y1 + 16, -136, "concrete/concretefloor028a", detail=True)
-    for r in ((x0 - 16, y0 - 16, x0, y1 + 16), (x1, y0 - 16, x1 + 16, y1 + 16), (x0, y0 - 16, x1, y0), (x0, y1, x1, y1 + 16)):
+    for r in ((x0 - 16, y0 - 16, x0, y1 + 16), (x1, y0 - 16, x1 + 16, y1 + 16), (x0, y0 - 16, x1, y0)):
         v.box(r[0], r[1], -136, r[2], r[3], CEIL, "concrete/concretefloor028a", detail=True)
+    # Ditch north wall: split around the 56x52 Ventilation Shaft leading straight into the Bank Vault!
+    vx0, vx1, vz0, vz1 = 308, 364, -136, -84
+    v.box(x0, y1, -136, vx0, y1 + 16, CEIL, "concrete/concretefloor028a", detail=True)
+    v.box(vx1, y1, -136, x1, y1 + 16, CEIL, "concrete/concretefloor028a", detail=True)
+    v.box(vx0, y1, vz1, vx1, y1 + 16, CEIL, "concrete/concretefloor028a", detail=True)
+    # Escape ladder inside the ditch (west wall) climbing all the way out to street level (z = +4)!
+    v.box(x0 + 1, y0 + 80, -136, x0 + 5, y0 + 120, 4, "tools/toolsinvisibleladder", detail=False)
+    for ly in (y0 + 80, y0 + 116):
+        v.box(x0, ly, -136, x0 + 3, ly + 4, 2, RUNG, detail=True, lm=64)
+    for rung in range(-124, -4, 16):
+        v.box(x0, y0 + 84, rung, x0 + 3, y0 + 116, rung + 3, RUNG, detail=True, lm=64)
+    # Connected Corrugated Sheet-Metal Ventilation Shaft Tunnel from Ditch (y=2536) into Bank Vault (y=3052)!
+    duct_mat = "tbmg/map/duct"
+    sy0, sy1 = y1 + 16, 3052
+    v.box(vx0 - 8, sy0, vz0 - 8, vx1 + 8, sy1, vz0, duct_mat, detail=True, lm=16)       # shaft floor
+    v.box(vx0 - 8, sy0, vz1, vx1 + 8, sy1, vz1 + 8, duct_mat, detail=True, lm=16)       # shaft ceiling
+    v.box(vx0 - 8, sy0, vz0, vx0, sy1, vz1, duct_mat, detail=True, lm=16)               # shaft west wall
+    v.box(vx1, sy0, vz0, vx1 + 8, sy1, vz1, duct_mat, detail=True, lm=16)               # shaft east wall
+    for ry in range(sy0 + 72, sy1 - 40, 96):                                            # metallic duct joint ribs
+        v.box(vx0, ry, vz1 - 3, vx1, ry + 6, vz1, RUNG, detail=True, lm=32)
+    for ly in (2660, 2830, 2990):
+        v.ent("light", origin="%d %d %d" % ((vx0 + vx1) // 2, ly, vz1 - 8), _light="220 236 185 85",
+              _quadratic_attn=1, _fifty_percent_distance=120, _zero_percent_distance=320)
+    v.ent("prop_physics", origin="%d %d %d" % ((vx0 + vx1) // 2, y1 + 8, (vz0 + vz1) // 2), angles="0 90 0",
+          model="models/props_junk/vent001.mdl", spawnflags=8, health=25)
     v.pipe(y0 + 70, x0, x1, -120, 18, 26, "metal/metalwall048a", parts=8, along="x")
     for _ in range(8):
         px, py, s = rng.randint(x0 + 40, x1 - 40), rng.randint(y0 + 40, y1 - 40), rng.randint(16, 40)

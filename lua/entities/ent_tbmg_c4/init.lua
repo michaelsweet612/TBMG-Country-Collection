@@ -68,15 +68,23 @@ end
 
 function ENT:BlastDoor(door, attacker)
     if not IsValid(door) then return end
-    door.TBMG_PlayerLocked = false
-    door.TBMG_SiegeBreachedUntil = CurTime() + 50
-    door.TBMG_BreachedUntil = CurTime() + 50
-    door:Fire("Unlock")
 
     local c4Pos = self:GetPos()
     local inward = self.SurfaceNormal and (-self.SurfaceNormal) or (door:WorldSpaceCenter() - c4Pos):GetNormalized()
     inward.z = 0
     if inward:LengthSqr() < 0.01 then inward = Vector(1, 0, 0) else inward:Normalize() end
+
+    -- Bank Security / Vault Doors: physically BLOW THE DOOR OFF its hinges + instant Bank Alarm + instant 5 Stars!
+    if TBMG_BANK_HEIST and TBMG_BANK_HEIST.IsBankSecurityDoor and TBMG_BANK_HEIST.IsBankSecurityDoor(door) then
+        TBMG_BANK_HEIST.OnBankDoorBlown(door, attacker, c4Pos, inward)
+        ShoveBarricadeProps(door:WorldSpaceCenter(), inward, 620)
+        return
+    end
+
+    door.TBMG_PlayerLocked = false
+    door.TBMG_SiegeBreachedUntil = CurTime() + 50
+    door.TBMG_BreachedUntil = CurTime() + 50
+    door:Fire("Unlock")
 
     -- Create brief activator reference on the C4 side so OpenAwayFrom always swings inward!
     local refEnt = self
