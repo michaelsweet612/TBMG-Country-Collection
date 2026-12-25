@@ -3,7 +3,26 @@ include("shared.lua")
 local MatGlow = Material("sprites/light_glow02_add")
 
 function ENT:Draw()
-    self:DrawModel()
+    -- Render our studio-shaded 3D Military M112 C4 Demolition Charge directly onto the planted surface!
+    if TBMG_GetC4Meshes then
+        local meshes, mat = TBMG_GetC4Meshes()
+        if meshes and meshes.brick and mat then
+            local m = Matrix()
+            m:Translate(self:GetPos())
+            m:Rotate(self:GetAngles())
+            m:Scale(Vector(0.95, 0.95, 0.95))
+            render.SetMaterial(mat)
+            render.SetColorModulation(1, 1, 1)
+            cam.PushModelMatrix(m)
+                meshes.brick:Draw()
+            cam.PopModelMatrix()
+        else
+            self:DrawModel()
+        end
+    else
+        self:DrawModel()
+    end
+
     if not self:GetNWBool("TBMG_C4Armed", false) then return end
 
     local now = CurTime()
@@ -11,7 +30,7 @@ function ENT:Draw()
     local blink = trig and (math.sin(now * 36) > 0) or (math.sin(now * 4.5) > 0.65)
     if not blink then return end
 
-    local ledPos = self:GetPos() + self:GetUp() * 2.4 + self:GetForward() * 1.2
+    local ledPos = self:LocalToWorld(Vector(2.05, 1.06, 3.15))
     render.SetMaterial(MatGlow)
     render.DrawSprite(ledPos, trig and 22 or 14, trig and 22 or 14, Color(255, 35, 25, 240))
     render.DrawSprite(ledPos, 6, 6, Color(255, 235, 210, 255))
