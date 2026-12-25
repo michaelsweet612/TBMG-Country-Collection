@@ -18,6 +18,16 @@
 
 AddCSLuaFile()
 
+game.AddAmmoType({
+    name     = "TBMG_4BlasterRocket",
+    dmgtype  = DMG_BLAST,
+    tracer   = TRACER_NONE,
+    plydmg   = 200,
+    npcdmg   = 200,
+    force    = 2000,
+    maxcarry = 48,
+})
+
 SWEP.PrintName       = "4 Blaster"
 SWEP.Author          = "TbMg's Country Collection"
 SWEP.Category        = "TbMg's Country Collection"
@@ -46,9 +56,9 @@ local ROCKET_DAMAGE  = 200
 local ROCKET_RADIUS  = 350
 
 SWEP.Primary.ClipSize      = CLIP_SIZE
-SWEP.Primary.DefaultClip   = CLIP_SIZE * 4
+SWEP.Primary.DefaultClip   = CLIP_SIZE * 5
 SWEP.Primary.Automatic     = false
-SWEP.Primary.Ammo          = "RPG_Round"
+SWEP.Primary.Ammo          = "TBMG_4BlasterRocket"
 
 SWEP.Secondary.ClipSize    = -1
 SWEP.Secondary.DefaultClip = -1
@@ -142,6 +152,7 @@ function SWEP:Deploy()
 end
 
 function SWEP:Holster()
+    self._ReloadToken = (self._ReloadToken or 0) + 1
     if self.SetReloadStartTime then self:SetReloadStartTime(0) end
     if self.SetReloadFinishTime then self:SetReloadFinishTime(0) end
     return true
@@ -167,37 +178,39 @@ function SWEP:StartQuadRackReload()
 
     -- Synchronized mechanical sound cues matching every step of the custom animation!
     if SERVER then
+        self._ReloadToken = (self._ReloadToken or 0) + 1
+        local tok    = self._ReloadToken
         local wepRef = self
         local ownRef = owner
         -- 1. Open rear chamber door (u = 0.16)
         timer.Simple(RELOAD_DUR * 0.16, function()
             if not IsValid(wepRef) or not IsValid(ownRef) or wepRef:GetOwner() ~= ownRef then return end
-            if ((wepRef.GetReloadStartTime and wepRef:GetReloadStartTime()) or 0) ~= now then return end
+            if wepRef._ReloadToken ~= tok then return end
             wepRef:EmitSound("doors/door_metal_thin_open1.wav", 76, 118, 0.85, CHAN_ITEM)
         end)
         -- 2. Pull empty 4-tube rack out (u = 0.34)
         timer.Simple(RELOAD_DUR * 0.34, function()
             if not IsValid(wepRef) or not IsValid(ownRef) or wepRef:GetOwner() ~= ownRef then return end
-            if ((wepRef.GetReloadStartTime and wepRef:GetReloadStartTime()) or 0) ~= now then return end
+            if wepRef._ReloadToken ~= tok then return end
             wepRef:EmitSound("weapons/ar2/ar2_reload_rotate.wav", 78, 82, 0.90, CHAN_WEAPON)
         end)
         -- 3. Slide fresh loaded 4-rocket rack in (u = 0.62)
         timer.Simple(RELOAD_DUR * 0.62, function()
             if not IsValid(wepRef) or not IsValid(ownRef) or wepRef:GetOwner() ~= ownRef then return end
-            if ((wepRef.GetReloadStartTime and wepRef:GetReloadStartTime()) or 0) ~= now then return end
+            if wepRef._ReloadToken ~= tok then return end
             wepRef:EmitSound("weapons/ar2/ar2_reload_push.wav", 82, 74, 0.95, CHAN_WEAPON)
         end)
         -- 4. Slam rear chamber door closed & lock! (u = 0.84)
         timer.Simple(RELOAD_DUR * 0.84, function()
             if not IsValid(wepRef) or not IsValid(ownRef) or wepRef:GetOwner() ~= ownRef then return end
-            if ((wepRef.GetReloadStartTime and wepRef:GetReloadStartTime()) or 0) ~= now then return end
+            if wepRef._ReloadToken ~= tok then return end
             wepRef:EmitSound("doors/door_metal_thin_close2.wav", 80, 115, 0.92, CHAN_ITEM)
             wepRef:EmitSound("weapons/smg1/switch_single.wav", 78, 80, 0.95, CHAN_AUTO)
         end)
         -- 5. Complete reload & fill all 4 tubes!
         timer.Simple(RELOAD_DUR - 0.10, function()
             if not IsValid(wepRef) or not IsValid(ownRef) or wepRef:GetOwner() ~= ownRef then return end
-            if ((wepRef.GetReloadStartTime and wepRef:GetReloadStartTime()) or 0) ~= now then return end
+            if wepRef._ReloadToken ~= tok then return end
             if isPly then
                 local cur  = wepRef:Clip1()
                 local res  = ownRef:GetAmmoCount(wepRef.Primary.Ammo)

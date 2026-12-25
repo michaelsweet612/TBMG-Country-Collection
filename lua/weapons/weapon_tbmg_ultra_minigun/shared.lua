@@ -139,6 +139,7 @@ function SWEP:Deploy()
 end
 
 function SWEP:Holster()
+    self._ReloadToken = (self._ReloadToken or 0) + 1
     if self.SetReloadStartTime then self:SetReloadStartTime(0) end
     if self.SetReloadFinishTime then self:SetReloadFinishTime(0) end
     return true
@@ -163,7 +164,9 @@ function SWEP:StartBoxReload()
     if owner:GetAmmoCount(self.Primary.Ammo) <= 0 then return end
 
     owner:SetAnimation(PLAYER_RELOAD)
-    self:EmitSound("weapons/ar2/ar2_reload_rotate.wav", 80, 76, 0.95, CHAN_WEAPON)
+    if IsFirstTimePredicted() then
+        self:EmitSound("weapons/ar2/ar2_reload_rotate.wav", 80, 76, 0.95, CHAN_WEAPON)
+    end
 
     local finish = now + RELOAD_DUR
     if self.SetReloadStartTime then self:SetReloadStartTime(now) end
@@ -171,25 +174,27 @@ function SWEP:StartBoxReload()
     self:SetNextPrimaryFire(finish)
 
     if SERVER then
+        self._ReloadToken = (self._ReloadToken or 0) + 1
+        local tok    = self._ReloadToken
         local wepRef = self
         local plyRef = owner
         -- Unlatch & pull green box off bottom
         timer.Simple(0.55, function()
             if not IsValid(wepRef) or not IsValid(plyRef) or wepRef:GetOwner() ~= plyRef then return end
-            if ((wepRef.GetReloadStartTime and wepRef:GetReloadStartTime()) or 0) ~= now then return end
+            if wepRef._ReloadToken ~= tok then return end
             wepRef:EmitSound("physics/metal/weapon_impact_soft2.wav", 76, 88, 0.85, CHAN_ITEM)
         end)
         -- Slam fresh green box back onto bottom rail!
         timer.Simple(1.68, function()
             if not IsValid(wepRef) or not IsValid(plyRef) or wepRef:GetOwner() ~= plyRef then return end
-            if ((wepRef.GetReloadStartTime and wepRef:GetReloadStartTime()) or 0) ~= now then return end
+            if wepRef._ReloadToken ~= tok then return end
             wepRef:EmitSound("weapons/ar2/ar2_reload_push.wav", 82, 72, 0.98, CHAN_WEAPON)
             wepRef:EmitSound("weapons/smg1/switch_single.wav", 76, 84, 0.90, CHAN_ITEM)
         end)
         -- Refill 200-round magazine cleanly at completion
         timer.Simple(RELOAD_DUR - 0.12, function()
             if not IsValid(wepRef) or not IsValid(plyRef) or wepRef:GetOwner() ~= plyRef then return end
-            if ((wepRef.GetReloadStartTime and wepRef:GetReloadStartTime()) or 0) ~= now then return end
+            if wepRef._ReloadToken ~= tok then return end
             local cur  = wepRef:Clip1()
             local res  = plyRef:GetAmmoCount(wepRef.Primary.Ammo)
             local take = math.min(math.max(0, MAG_SIZE - cur), res)

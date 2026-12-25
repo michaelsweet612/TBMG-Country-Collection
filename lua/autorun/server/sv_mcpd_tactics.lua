@@ -232,7 +232,7 @@ end
 T.Release = Release
 
 local function Available(state)
-    return state.isSWAT and not state.standoffLocked and not state.nonLethalLocked and not state.batonBeatdown and not state.isParking
+    return state.isSWAT and not state.standoffLocked and not state.nonLethalLocked and not state.batonBeatdown and not state.isParking and not state.siegeLocked and not state.searchOwner
 end
 
 local function Gather(active, hunt, ply)
@@ -261,6 +261,7 @@ local function Huntable(ply)
     if not (IsValid(ply) and ply:IsPlayer() and ply:Alive()) then return false end
     if ply:InVehicle() or ply:GetMoveType() == MOVETYPE_NOCLIP then return false end
     if ply:GetNWBool("MCPD_PlayerSurrendering", false) or ply:GetNWBool("TBMG_Cuffed", false) then return false end
+    if MCPD_SIEGE and MCPD_SIEGE.IsActive and MCPD_SIEGE.IsActive(ply) then return false end
     if MCPD_POLICE.ShouldUseNonLethalOn and MCPD_POLICE.ShouldUseNonLethalOn(ply) then return false end   -- the arrest has its own moves
     return MCPD_POLICE.GetEntityStars(ply) >= 3
 end
