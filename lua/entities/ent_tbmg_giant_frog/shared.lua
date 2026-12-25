@@ -20,6 +20,7 @@ function ENT:SetupDataTables()
     -- 6 = Swallowed (mouth closed, belly swollen — HEAVY digestion damage starts! Punch & kick from inside!)
     -- 7 = SpitOut (gagging recovery after victim escapes)
     -- 8 = Dead
+    -- 9 = Hopping (athletic frog crouch & parabolic leap toward prey!)
     self:NetworkVar("Int",    0, "FrogState")
     self:NetworkVar("Int",    1, "StruggleCount")
     self:NetworkVar("Int",    2, "StruggleNeeded")
@@ -34,6 +35,8 @@ function ENT:SetupDataTables()
     self:NetworkVar("Entity", 0, "TrappedVictim")
     self:NetworkVar("Entity", 1, "StareTarget")
     self:NetworkVar("Vector", 0, "TongueTarget")
+    self:NetworkVar("Vector", 1, "HopStart")
+    self:NetworkVar("Vector", 2, "HopEnd")
 end
 
 -- Lock player movement while hooked by the Giant Frog's tongue or held inside its mouth/belly

@@ -2,9 +2,13 @@
     Ultra Minigun (Custom Sculpted 3D 6-Barrel Rotary Gatling Gun)
     ---------------------------------------------------------------------------
     Part of "TbMg's Country Collection" (Q -> Weapons -> TbMg's Country Collection).
-      • 200-round drum magazine, high-RPM rotating 6-barrel cluster, arched top
-        chainsaw handle, underslung 200-round ammo drum with brass feed chute,
-        muzzle heat glow, and full NPC compatibility (used by MCPD Juggernauts!).
+      • 200-round olive-green box magazine at the bottom with full detach/insert
+        reload animation (tilts to reveal the bottom box, pulls old green box
+        off, slams fresh green box back on!).
+      • Dead-straight aiming aligned to ValveBiped.Gun (first-person) and
+        ValveBiped.Bip01_R_Hand (third-person / NPCs).
+      • Rotating 6-barrel Gatling cluster, muzzle heat glow, top chainsaw carry
+        handle, and full NPC compatibility (used by MCPD Juggernauts!).
       • Separate Player & NPC damage ConVars (editable in Hold-C -> TBMG Settings):
           - tbmg_minigun_player_damage : default 30, max 50 (adjustable 1-50)
           - tbmg_minigun_npc_damage    : default 15 (adjustable 1-50)
@@ -18,8 +22,8 @@ CreateConVar("tbmg_minigun_npc_damage",    "15", bit.bor(FCVAR_ARCHIVE, FCVAR_RE
 SWEP.PrintName       = "Ultra Minigun"
 SWEP.Author          = "TbMg's Country Collection"
 SWEP.Category        = "TbMg's Country Collection"
-SWEP.Instructions    = "[LMB] Fire 6-Barrel Rotary Minigun • [R] Reload 200-Round Drum • Adjust damage in Hold-C -> TBMG Settings"
-SWEP.Purpose         = "Heavy 6-barrel rotary minigun with a 200-round drum magazine. Player damage defaults to 30 (max 50); NPC damage defaults to 15."
+SWEP.Instructions    = "[LMB] Fire 6-Barrel Rotary Minigun • [R] Reload 200-Round Green Box Mag • Adjust damage in Hold-C -> TBMG Settings"
+SWEP.Purpose         = "Heavy 6-barrel rotary minigun with a 200-round green ammo box. Player damage defaults to 30 (max 50); NPC damage defaults to 15."
 
 SWEP.Spawnable       = true
 SWEP.AdminOnly       = false
@@ -31,13 +35,14 @@ SWEP.DrawCrosshair   = true
 SWEP.AutoSwitchTo    = false
 SWEP.AutoSwitchFrom  = false
 
-SWEP.ViewModel       = "models/weapons/c_irifle.mdl"
-SWEP.WorldModel      = "models/weapons/w_irifle.mdl"
+SWEP.ViewModel       = "models/weapons/c_shotgun.mdl"
+SWEP.WorldModel      = "models/weapons/w_shotgun.mdl"
 SWEP.ViewModelFOV    = 60
 SWEP.UseHands        = true
 SWEP.HoldType        = "crossbow"
 
 local MAG_SIZE       = 200
+local RELOAD_DUR     = 2.20
 local FIRE_DELAY_PLY = 0.068
 local FIRE_DELAY_NPC = 0.095
 local HEAT_COOL      = 1.15
@@ -70,9 +75,10 @@ end
 RegisterUltraMinigunForNPCs()
 
 function SWEP:SetupDataTables()
-    self:NetworkVar("Float", 0, "ReloadFinishTime")
-    self:NetworkVar("Float", 1, "LastShotTime")
-    self:NetworkVar("Float", 2, "BarrelHeat")
+    self:NetworkVar("Float", 0, "ReloadStartTime")
+    self:NetworkVar("Float", 1, "ReloadFinishTime")
+    self:NetworkVar("Float", 2, "LastShotTime")
+    self:NetworkVar("Float", 3, "BarrelHeat")
 end
 
 function SWEP:CanBePickedUpByNPCs()
@@ -98,7 +104,6 @@ end
 function SWEP:ApplyOwnerHoldType()
     local owner = self:GetOwner()
     if IsValid(owner) and owner:IsNPC() then
-        -- npc_combine_s / npc_metropolice / npc_citizen all have clean ar2 / shotgun hip-fire animations
         self:SetHoldType("ar2")
     else
         self:SetHoldType("crossbow")
@@ -115,6 +120,7 @@ end
 
 function SWEP:Initialize()
     self:ApplyOwnerHoldType()
+    self:SetReloadStartTime(0)
     self:SetReloadFinishTime(0)
     self:SetLastShotTime(0)
     self:SetBarrelHeat(0)
@@ -133,6 +139,8 @@ function SWEP:Deploy()
 end
 
 function SWEP:Holster()
+    self:SetReloadStartTime(0)
+    self:SetReloadFinishTime(0)
     return true
 end
 
@@ -145,7 +153,7 @@ function SWEP:GetConfiguredDamage(isPlayer)
     return math.Clamp(cv and cv:GetInt() or 15, 1, 50)
 end
 
-function SWEP:StartDrumReload()
+function SWEP:StartBoxReload()
     local owner = self:GetOwner()
     if not IsValid(owner) or not owner:IsPlayer() then return end
     local now = CurTime()
@@ -153,23 +161,34 @@ function SWEP:StartDrumReload()
     if self:Clip1() >= MAG_SIZE then return end
     if owner:GetAmmoCount(self.Primary.Ammo) <= 0 then return end
 
-    self:SendWeaponAnim(ACT_VM_RELOAD)
     owner:SetAnimation(PLAYER_RELOAD)
     self:EmitSound("weapons/ar2/ar2_reload_rotate.wav", 80, 76, 0.95, CHAN_WEAPON)
 
-    local finish = now + 2.15
+    local finish = now + RELOAD_DUR
+    self:SetReloadStartTime(now)
     self:SetReloadFinishTime(finish)
     self:SetNextPrimaryFire(finish)
 
     if SERVER then
         local wepRef = self
         local plyRef = owner
-        timer.Simple(1.20, function()
+        -- Unlatch & pull green box off bottom
+        timer.Simple(0.55, function()
             if not IsValid(wepRef) or not IsValid(plyRef) or wepRef:GetOwner() ~= plyRef then return end
-            wepRef:EmitSound("weapons/ar2/ar2_reload_push.wav", 80, 72, 0.95, CHAN_WEAPON)
+            if wepRef:GetReloadStartTime() ~= now then return end
+            wepRef:EmitSound("physics/metal/weapon_impact_soft2.wav", 76, 88, 0.85, CHAN_ITEM)
         end)
-        timer.Simple(2.05, function()
+        -- Slam fresh green box back onto bottom rail!
+        timer.Simple(1.68, function()
             if not IsValid(wepRef) or not IsValid(plyRef) or wepRef:GetOwner() ~= plyRef then return end
+            if wepRef:GetReloadStartTime() ~= now then return end
+            wepRef:EmitSound("weapons/ar2/ar2_reload_push.wav", 82, 72, 0.98, CHAN_WEAPON)
+            wepRef:EmitSound("weapons/smg1/switch_single.wav", 76, 84, 0.90, CHAN_ITEM)
+        end)
+        -- Refill 200-round magazine cleanly at completion
+        timer.Simple(RELOAD_DUR - 0.12, function()
+            if not IsValid(wepRef) or not IsValid(plyRef) or wepRef:GetOwner() ~= plyRef then return end
+            if wepRef:GetReloadStartTime() ~= now then return end
             local cur  = wepRef:Clip1()
             local res  = plyRef:GetAmmoCount(wepRef.Primary.Ammo)
             local take = math.min(math.max(0, MAG_SIZE - cur), res)
@@ -182,7 +201,7 @@ function SWEP:StartDrumReload()
 end
 
 function SWEP:Reload()
-    self:StartDrumReload()
+    self:StartBoxReload()
 end
 
 function SWEP:PrimaryAttack(npcShootPos, npcShootDir)
@@ -196,16 +215,16 @@ function SWEP:PrimaryAttack(npcShootPos, npcShootDir)
 
     if self:Clip1() <= 0 then
         if not isPly then
-            -- NPCs smoothly reload their 200-round drum automatically
             self:EmitSound("weapons/ar2/ar2_reload_rotate.wav", 78, 76, 0.9, CHAN_WEAPON)
             self:SetClip1(MAG_SIZE)
-            self:SetReloadFinishTime(now + 2.0)
-            self:SetNextPrimaryFire(now + 2.0)
+            self:SetReloadStartTime(now)
+            self:SetReloadFinishTime(now + RELOAD_DUR)
+            self:SetNextPrimaryFire(now + RELOAD_DUR)
             return
         end
         self:EmitSound("weapons/ar2/ar2_empty.wav", 74, 86, 0.9, CHAN_WEAPON)
         self:SetNextPrimaryFire(now + 0.30)
-        self:StartDrumReload()
+        self:StartBoxReload()
         return
     end
 
@@ -252,9 +271,8 @@ function SWEP:PrimaryAttack(npcShootPos, npcShootDir)
     self:SetBarrelHeat(nextHeat)
 
     if isPly then
-        self:SendWeaponAnim(ACT_VM_PRIMARYATTACK)
         owner:SetAnimation(PLAYER_ATTACK1)
-        owner:ViewPunch(Angle(-0.48, math.Rand(-0.22, 0.22), 0))
+        owner:ViewPunch(Angle(-0.46, math.Rand(-0.20, 0.20), 0))
     end
     owner:MuzzleFlash()
 
@@ -264,7 +282,6 @@ function SWEP:PrimaryAttack(npcShootPos, npcShootDir)
 end
 
 function SWEP:SecondaryAttack()
-    -- Spin barrels cleanly without firing for dramatic intimidation
     local now = CurTime()
     self:SetNextSecondaryFire(now + 0.14)
     self:SetLastShotTime(now)
@@ -289,24 +306,23 @@ function SWEP:Think()
 end
 
 -- ============================================================================
--- CLIENT: CUSTOM SCULPTED 3D ROTARY 6-BARREL MINIGUN (VIEWMODEL & WORLDMODEL)
+-- CLIENT: CUSTOM SCULPTED 3D ROTARY 6-BARREL MINIGUN + GREEN BOX MAG RELOAD
 -- ============================================================================
 if CLIENT then
-    local InvisMat = CreateMaterial("tbmg_ultra_minigun_invis_v1", "UnlitGeneric", {
+    local InvisMat = CreateMaterial("tbmg_ultra_minigun_invis_v2", "UnlitGeneric", {
         ["$basetexture"] = "color/white",
         ["$alpha"]       = "0",
         ["$translucent"] = "1",
         ["$no_draw"]     = "1",
     })
 
-    local GunMat = CreateMaterial("tbmg_ultra_minigun_mat_v1", "UnlitGeneric", {
+    local GunMat = CreateMaterial("tbmg_ultra_minigun_mat_v2", "UnlitGeneric", {
         ["$basetexture"] = "color/white",
         ["$vertexcolor"] = "1",
         ["$nocull"]      = "1",
     })
 
     local IconMat = Material("entities/weapon_tbmg_ultra_minigun.png", "smooth mips")
-
     local MinigunMeshes = nil
 
     local function BuildMinigunMeshes()
@@ -319,10 +335,11 @@ if CLIENT then
             bore         = {   7,   8,  10 }, -- Deep dark bore interior
             motor        = {  30,  34,  42 }, -- Electric rotary drive motor pod
             handle       = {  28,  30,  35 }, -- Rubberized steel chainsaw grip bar
-            drum         = {  42,  48,  40 }, -- Olive-charcoal 200-round ammo drum
-            drumRim      = {  70,  76,  84 }, -- Heavy reinforced drum endcaps
+            greenBox     = {  54, 114,  48 }, -- Military olive-green 200-round ammo box
+            greenBoxDark = {  34,  76,  32 }, -- Reinforced green box ribs & recessed panels
+            boxLatch     = {  84,  92, 102 }, -- Steel quick-release latches on ammo box
             chute        = {  62,  66,  74 }, -- Articulated steel ammo feed chute
-            brass        = { 216, 174,  68 }, -- Visible 7.62mm brass cartridges & accent rivets
+            brass        = { 226, 184,  68 }, -- Visible 7.62mm brass cartridges & stencil accent
             ledGreen     = {  72, 245, 130 }, -- Armed / ready status LED
             ledHot       = { 255, 110,  28 }, -- Heated muzzle ring glow
         }
@@ -391,7 +408,6 @@ if CLIENT then
             PushQuad(tris, p100, p101, p001, p000, Vector( 0, -1,  0), col, spec, emissive)
         end
 
-        -- Cylinder along X axis (center at y=cy, z=cz, from x0 to x1)
         local function AddCylX(tris, x0, x1, cy, cz, r0, r1, segs, col, spec, capBack, capFront, emissive)
             r1 = r1 or r0
             local c0 = Vector(x0, cy, cz)
@@ -418,31 +434,9 @@ if CLIENT then
             end
         end
 
-        -- Cylinder along Y axis (for horizontal ammo drum underneath!)
-        local function AddCylY(tris, cx, cz, y0, y1, r, segs, col, spec)
-            local c0 = Vector(cx, y0, cz)
-            local c1 = Vector(cx, y1, cz)
-            for i = 0, segs - 1 do
-                local a0 = (i / segs) * math.pi * 2
-                local a1 = ((i + 1) / segs) * math.pi * 2
-                local nx0, nz0 = math.cos(a0), math.sin(a0)
-                local nx1, nz1 = math.cos(a1), math.sin(a1)
-                local p00 = Vector(cx + nx0 * r, y0, cz + nz0 * r)
-                local p01 = Vector(cx + nx1 * r, y0, cz + nz1 * r)
-                local p10 = Vector(cx + nx0 * r, y1, cz + nz0 * r)
-                local p11 = Vector(cx + nx1 * r, y1, cz + nz1 * r)
-                local n0 = Vector(nx0, 0, nz0)
-                local n1 = Vector(nx1, 0, nz1)
-                PushTri(tris, p00, n0, p01, n1, p11, n1, col, spec)
-                PushTri(tris, p00, n0, p11, n1, p10, n0, col, spec)
-                PushTri(tris, c0, Vector(0, -1, 0), p00, Vector(0, -1, 0), p01, Vector(0, -1, 0), col, spec)
-                PushTri(tris, c1, Vector(0,  1, 0), p11, Vector(0,  1, 0), p10, Vector(0,  1, 0), col, spec)
-            end
-        end
-
         -- ====================================================================
-        -- 1. STATIC BODY MESH (Receiver, Drive Motor, Chainsaw Handle, 200-Rd Drum, Brass Feed Chute)
-        -- Local space: +X = forward toward muzzle, +Y = left, +Z = up; barrel cluster centerline = (Y=0, Z=0)
+        -- 1. STATIC BODY MESH (Receiver, Motor, Chainsaw Handle, Bottom Mag Cradle)
+        -- Local space: +X = muzzle forward, +Y = gun left, +Z = up
         -- ====================================================================
         local bodyTris = {}
 
@@ -456,55 +450,74 @@ if CLIENT then
         AddBox(bodyTris, -15.4, -12.6, -2.5, 2.5, -1.6, 2.0, PAL.receiverDark, 0.18)
         AddBox(bodyTris, -16.8, -14.8, -2.2, -1.3, -2.4, 1.8, PAL.handle, 0.10)
         AddBox(bodyTris, -16.8, -14.8,  1.3,  2.2, -2.4, 1.8, PAL.handle, 0.10)
-        AddBox(bodyTris, -16.2, -15.2, -1.4,  1.4,  0.9, 1.6, PAL.brass, 0.45) -- trigger bar
+        AddBox(bodyTris, -16.2, -15.2, -1.4,  1.4,  0.9, 1.6, PAL.brass, 0.45)
 
         -- Electric rotary drive motor pod mounted on top-left
         AddCylX(bodyTris, -10.0, 2.8, 1.4, 3.4, 1.45, 1.45, 12, PAL.motor, 0.28, true, true)
         AddCylX(bodyTris, 2.6, 3.9, 1.4, 3.4, 1.55, 1.25, 12, PAL.steelLight, 0.45, false, true)
-        -- Cooling ribs along motor
         for rx = -8.8, 1.4, 1.7 do
             AddCylX(bodyTris, rx, rx + 0.42, 1.4, 3.4, 1.62, 1.62, 12, PAL.steelLight, 0.35, true, true)
         end
 
         -- Top tactical rail & arched heavy chainsaw carry handle
         AddBox(bodyTris, -9.5, 5.2, -1.0, 1.0, 3.1, 4.1, PAL.receiverDark, 0.20)
-        AddBox(bodyTris, -8.8, -7.2, -0.7, 0.7, 3.9, 7.6, PAL.steelLight, 0.35) -- rear upright
-        AddBox(bodyTris,  3.2,  4.8, -0.7, 0.7, 3.9, 7.6, PAL.steelLight, 0.35) -- front upright
-        AddBox(bodyTris, -8.8,  4.8, -0.85, 0.85, 7.2, 8.5, PAL.handle, 0.15)   -- main top grip bar
-        AddBox(bodyTris, -5.0,  1.0, -0.95, 0.95, 7.1, 8.6, PAL.receiverDark, 0.10) -- ribbed grip sleeve
+        AddBox(bodyTris, -8.8, -7.2, -0.7, 0.7, 3.9, 7.6, PAL.steelLight, 0.35)
+        AddBox(bodyTris,  3.2,  4.8, -0.7, 0.7, 3.9, 7.6, PAL.steelLight, 0.35)
+        AddBox(bodyTris, -8.8,  4.8, -0.85, 0.85, 7.2, 8.5, PAL.handle, 0.15)
+        AddBox(bodyTris, -5.0,  1.0, -0.95, 0.95, 7.1, 8.6, PAL.receiverDark, 0.10)
 
-        -- Side reinforcement rails & gold status accents
+        -- Side reinforcement rails & gold accents
         for _, side in ipairs({ -1, 1 }) do
             AddBox(bodyTris, -9.6, 4.4, side * 3.1, side * 3.85, -1.1, 1.1, PAL.receiverDark, 0.24)
             AddBox(bodyTris, -7.5, 2.5, side * 3.7, side * 4.0, -0.4, 0.4, PAL.brass, 0.50)
         end
-        -- Glowing armed indicator LED on rear left
         AddBox(bodyTris, -11.4, -10.2, 2.6, 3.6, 1.6, 2.4, PAL.ledGreen, 0, true)
 
-        -- Underslung 200-round heavy cylindrical ammo drum + articulated brass feed chute
-        AddBox(bodyTris, -7.8, -0.8, -1.8, 1.8, -4.4, -2.8, PAL.receiverDark, 0.20) -- drum cradle
-        AddCylY(bodyTris, -4.4, -7.6, -5.2, 5.2, 3.55, 16, PAL.drum, 0.18)          -- 200-rd drum body
-        AddCylY(bodyTris, -4.4, -7.6, -5.5, -4.9, 3.78, 16, PAL.drumRim, 0.35)      -- right cap
-        AddCylY(bodyTris, -4.4, -7.6,  4.9,  5.5, 3.78, 16, PAL.drumRim, 0.35)      -- left cap
-        AddCylY(bodyTris, -4.4, -7.6, -0.6,  0.6, 3.72, 16, PAL.steelLight, 0.40)   -- center strap
-        -- Brass ammunition belt feeding up left side into receiver
-        for k = 0, 5 do
-            local zStep = -5.6 + k * 0.95
-            local yStep = 3.95 - k * 0.14
-            AddBox(bodyTris, -6.2, -2.4, yStep - 0.55, yStep + 0.55, zStep - 0.35, zStep + 0.35, PAL.chute, 0.28)
-            AddBox(bodyTris, -5.7, -2.9, yStep + 0.45, yStep + 0.72, zStep - 0.18, zStep + 0.18, PAL.brass, 0.55)
+        -- Fixed under-receiver magazine cradle & guide rails (where the green box locks in!)
+        AddBox(bodyTris, -8.6, 0.2, -2.6, 2.6, -4.0, -2.7, PAL.receiverDark, 0.22)
+        AddBox(bodyTris, -8.4, 0.0,  2.3, 2.9, -4.4, -3.2, PAL.steelLight, 0.42)
+        AddBox(bodyTris, -8.4, 0.0, -2.9, -2.3, -4.4, -3.2, PAL.steelLight, 0.42)
+
+        -- ====================================================================
+        -- 2. DETACHABLE GREEN 200-ROUND AMMO BOX MAGAZINE MESH (Animates on Reload!)
+        -- ====================================================================
+        local magTris = {}
+
+        -- Main olive-green rectangular 200-round military ammo box hanging underneath
+        AddBox(magTris, -8.2, -0.2, -4.4, 4.4, -10.4, -4.0, PAL.greenBox, 0.18)
+        -- Recessed side panels & heavy vertical steel structural ribs
+        AddBox(magTris, -7.6, -0.8, -4.65, -4.35, -9.6, -4.7, PAL.greenBoxDark, 0.14)
+        AddBox(magTris, -7.6, -0.8,  4.35,  4.65, -9.6, -4.7, PAL.greenBoxDark, 0.14)
+        AddBox(magTris, -8.45, -7.75, -4.6, 4.6, -10.55, -3.95, PAL.greenBoxDark, 0.20)
+        AddBox(magTris, -0.65,  0.05, -4.6, 4.6, -10.55, -3.95, PAL.greenBoxDark, 0.20)
+        -- Bottom reinforced steel skid plate & carry lip
+        AddBox(magTris, -8.4, 0.0, -4.6, 4.6, -10.95, -10.35, PAL.boxLatch, 0.35)
+        -- Top quick-release metal latches + bright yellow military ammo stripe
+        AddBox(magTris, -5.2, -3.2,  4.3, 4.85, -5.4, -3.8, PAL.boxLatch, 0.45)
+        AddBox(magTris, -5.2, -3.2, -4.85, -4.3, -5.4, -3.8, PAL.boxLatch, 0.45)
+        AddBox(magTris, -7.2, -1.2,  4.5, 4.75, -8.1, -7.1, PAL.brass, 0.35)
+        AddBox(magTris, -7.2, -1.2, -4.75, -4.5, -8.1, -7.1, PAL.brass, 0.35)
+        -- Visible brass 7.62mm cartridges & feed lip at the top of the green box!
+        for k = 0, 4 do
+            local bx = -6.8 + k * 1.35
+            AddBox(magTris, bx, bx + 0.85, -2.2, 2.2, -4.1, -3.1, PAL.brass, 0.55)
+        end
+        -- Short articulated feed belt rising on left side from green box into receiver
+        for k = 0, 3 do
+            local zStep = -4.2 + k * 0.92
+            local yStep = 4.05 - k * 0.16
+            AddBox(magTris, -6.0, -2.4, yStep - 0.48, yStep + 0.48, zStep - 0.32, zStep + 0.32, PAL.chute, 0.28)
+            AddBox(magTris, -5.5, -2.9, yStep + 0.38, yStep + 0.65, zStep - 0.16, zStep + 0.16, PAL.brass, 0.55)
         end
 
         -- ====================================================================
-        -- 2. SPINNING 6-BARREL GATLING CLUSTER MESH (Rotates live around X!)
+        -- 3. SPINNING 6-BARREL GATLING CLUSTER MESH (Rotates live around X!)
         -- ====================================================================
         local barrelTris = {}
         local hotTris    = {}
 
-        -- Central rotary drive shaft
         AddCylX(barrelTris, 4.0, 27.2, 0, 0, 0.72, 0.72, 10, PAL.steelLight, 0.40, false, true)
 
-        -- 6 heavy cylindrical barrels arranged in an exact hex ring (radius 1.88 around center)
         local RING_R = 1.88
         for i = 0, 5 do
             local ang = (i / 6) * math.pi * 2
@@ -513,11 +526,9 @@ if CLIENT then
             AddCylX(barrelTris, 4.2, 29.0, by, bz, 0.56, 0.54, 10, PAL.barrel, 0.38, false, false)
             AddCylX(barrelTris, 29.0, 30.6, by, bz, 0.62, 0.58, 10, PAL.barrelTip, 0.55, false, true)
             AddCylX(barrelTris, 30.55, 30.68, by, bz, 0.36, 0.36, 8, PAL.bore, 0, false, true)
-            -- Heated orange glow sleeve near each muzzle tip (blended by BarrelHeat)
             AddCylX(hotTris, 26.5, 30.4, by, bz, 0.65, 0.62, 10, PAL.ledHot, 0, false, false, true)
         end
 
-        -- 3 heavy machined barrel clamp rings (rotate with the 6 barrels!)
         for _, cx in ipairs({ 11.2, 19.6, 27.6 }) do
             AddCylX(barrelTris, cx, cx + 1.35, 0, 0, 2.72, 2.72, 16, PAL.steelLight, 0.48, true, true)
             AddCylX(barrelTris, cx + 0.25, cx + 1.10, 0, 0, 2.86, 2.86, 16, PAL.receiverDark, 0.30, true, true)
@@ -525,6 +536,7 @@ if CLIENT then
 
         return {
             body   = Compile(bodyTris),
+            mag    = Compile(magTris),
             barrel = Compile(barrelTris),
             hot    = Compile(hotTris),
         }
@@ -535,6 +547,75 @@ if CLIENT then
             MinigunMeshes = BuildMinigunMeshes()
         end
         return MinigunMeshes
+    end
+
+    local function SmoothStep(t)
+        t = math.Clamp(t, 0, 1)
+        return t * t * (3 - 2 * t)
+    end
+
+    -- Computes live reload pose:
+    --   gunMatOffset : slight tilt/lift of the minigun so you clearly watch the green box come off & go back on!
+    --   magMatOffset : green box sliding straight down & away, then lifting back up & slamming onto the bottom!
+    --   magVisible   : false briefly while swapping the empty box for a fresh box off-screen
+    local function ComputeReloadAnim(wep)
+        local now = CurTime()
+        local t0 = wep:GetReloadStartTime()
+        local t1 = wep:GetReloadFinishTime()
+        if t1 <= t0 or now >= t1 or now < t0 then
+            return nil, nil, true
+        end
+
+        local u = math.Clamp((now - t0) / (t1 - t0), 0, 1)
+
+        -- Gun tilt envelope: lifts & rolls right so bottom green box is clearly visible in viewmodel
+        local tiltEnv
+        if u < 0.18 then
+            tiltEnv = SmoothStep(u / 0.18)
+        elseif u < 0.84 then
+            tiltEnv = 1.0
+        else
+            tiltEnv = 1.0 - SmoothStep((u - 0.84) / 0.16)
+        end
+
+        -- Punchy lock bump right when the new green box slams home (u = 0.78..0.88)
+        local slamBump = 0
+        if u >= 0.78 and u <= 0.88 then
+            slamBump = math.sin(((u - 0.78) / 0.10) * math.pi)
+        end
+
+        local gunOff = Matrix()
+        gunOff:Translate(Vector(-1.2 * tiltEnv, 1.4 * tiltEnv, 2.6 * tiltEnv + slamBump * 0.9))
+        gunOff:Rotate(Angle(-7.5 * tiltEnv - slamBump * 2.5, 4.0 * tiltEnv, -22.0 * tiltEnv))
+
+        -- Green box motion:
+        --   0.00..0.18 : locked in place while gun tilts
+        --   0.18..0.46 : pulls straight down off bottom rail, then swings down-left out of view
+        --   0.46..0.56 : hidden off-screen swapping for fresh green box
+        --   0.56..0.80 : fresh green box lifts from below and slides straight up onto bottom cradle
+        --   0.80..1.00 : locked firmly back on the bottom!
+        if u >= 0.46 and u < 0.56 then
+            return gunOff, nil, false
+        end
+
+        local magOff = Matrix()
+        if u >= 0.18 and u < 0.46 then
+            local p = SmoothStep((u - 0.18) / 0.28)
+            local dropZ = -19.0 * p
+            local driftY = 5.5 * math.max(0, (p - 0.25) / 0.75)
+            local driftX = -2.2 * p
+            magOff:Translate(Vector(driftX, driftY, dropZ))
+            magOff:Rotate(Angle(10 * p, 0, 14 * p))
+        elseif u >= 0.56 and u < 0.80 then
+            local p = 1.0 - SmoothStep((u - 0.56) / 0.24)
+            local dropZ = -19.0 * p
+            local driftY = 4.5 * math.max(0, (p - 0.20) / 0.80)
+            local driftX = -1.6 * p
+            magOff:Translate(Vector(driftX, driftY, dropZ))
+            magOff:Rotate(Angle(8 * p, 0, 10 * p))
+        end
+
+        return gunOff, magOff, true
     end
 
     local function UpdateBarrelSpin(wep)
@@ -549,17 +630,29 @@ if CLIENT then
         return wep._SpinAngle
     end
 
-    local function DrawCustomMinigun(wep, gunMatrix, isVM)
+    local function DrawCustomMinigun(wep, baseMatrix, isVM)
         local meshes = GetMinigunMeshes()
         if not meshes then return end
+
+        local gunOff, magOff, magVisible = ComputeReloadAnim(wep)
+        local gunMatrix = gunOff and (baseMatrix * gunOff) or baseMatrix
+
+        -- Crisp backward recoil kick along -X when firing
+        local shotAge = CurTime() - wep:GetLastShotTime()
+        if shotAge >= 0 and shotAge < 0.065 then
+            local k = math.sin((shotAge / 0.065) * math.pi)
+            local kick = Matrix()
+            kick:Translate(Vector(-0.75 * k, 0, 0))
+            gunMatrix = gunMatrix * kick
+        end
 
         local spin = UpdateBarrelSpin(wep)
         local owner = wep:GetOwner()
         local lightPos = IsValid(owner) and (owner:GetPos() + Vector(0, 0, 46)) or wep:GetPos()
         local lit = render.GetLightColor(lightPos)
-        local lr = math.Clamp(0.45 + lit.x * 0.72, 0.35, 1.15)
-        local lg = math.Clamp(0.45 + lit.y * 0.72, 0.35, 1.15)
-        local lb = math.Clamp(0.46 + lit.z * 0.72, 0.35, 1.15)
+        local lr = math.Clamp(0.46 + lit.x * 0.72, 0.36, 1.15)
+        local lg = math.Clamp(0.46 + lit.y * 0.72, 0.36, 1.15)
+        local lb = math.Clamp(0.47 + lit.z * 0.72, 0.36, 1.15)
 
         render.SetMaterial(GunMat)
         render.SetColorModulation(lr, lg, lb)
@@ -567,6 +660,13 @@ if CLIENT then
         cam.PushModelMatrix(gunMatrix)
             meshes.body:Draw()
         cam.PopModelMatrix()
+
+        if magVisible then
+            local magMat = magOff and (gunMatrix * magOff) or gunMatrix
+            cam.PushModelMatrix(magMat)
+                meshes.mag:Draw()
+            cam.PopModelMatrix()
+        end
 
         local spinMat = Matrix()
         spinMat:Rotate(Angle(0, 0, spin))
@@ -589,21 +689,27 @@ if CLIENT then
         render.SetColorModulation(1, 1, 1)
     end
 
-    -- Viewmodel placement: sits comfortably low-right like a true hip-fired rotary minigun
-    local VM_OFFSET = Matrix()
-    VM_OFFSET:Translate(Vector(10.5, -1.6, -4.8))
-    VM_OFFSET:Rotate(Angle(4, -3, 180))
-    VM_OFFSET:Scale(Vector(0.78, 0.78, 0.78))
+    -- Exact dead-straight ValveBiped.Gun basis from c_shotgun.mdl (+X = dead-straight forward, +Y = left, +Z = up)
+    local VM_GUN_BASIS = Matrix({
+        { 0, 1, 0, 0 },
+        { 0, 0, 1, 0 },
+        { 1, 0, 0, 0 },
+        { 0, 0, 0, 1 },
+    })
+    local VM_LOCAL_OFFSET = Matrix()
+    VM_LOCAL_OFFSET:Translate(Vector(4.2, -0.6, -2.6))
+    VM_LOCAL_OFFSET:Scale(Vector(0.76, 0.76, 0.76))
+    local VM_COMBINED = VM_GUN_BASIS * VM_LOCAL_OFFSET
 
-    -- Worldmodel placement on Player / NPC right hand (held low & forward)
+    -- Worldmodel dead-straight alignment on ValveBiped.Bip01_R_Hand (matches weapon_mcpd_rifle & weapon_mcpd_beanbag!)
     local WM_HAND_OFFSET = Matrix()
-    WM_HAND_OFFSET:Translate(Vector(8.5, -1.2, -3.2))
-    WM_HAND_OFFSET:Rotate(Angle(8, -2, 180))
-    WM_HAND_OFFSET:Scale(Vector(0.88, 0.88, 0.88))
+    WM_HAND_OFFSET:Translate(Vector(12.0, -1.15, -2.30))
+    WM_HAND_OFFSET:Rotate(Angle(-11, 2, 180))
+    WM_HAND_OFFSET:Scale(Vector(0.86, 0.86, 0.86))
 
     -- Dropped on the floor
     local WM_DROP_OFFSET = Matrix()
-    WM_DROP_OFFSET:Translate(Vector(-6.0, 0, 7.5))
+    WM_DROP_OFFSET:Translate(Vector(-6.0, 0, 9.5))
     WM_DROP_OFFSET:Scale(Vector(0.85, 0.85, 0.85))
 
     function SWEP:PreDrawViewModel(vm, wep, ply)
@@ -628,12 +734,11 @@ if CLIENT then
         render.SetColorModulation(1, 1, 1)
 
         if not IsValid(vm) then return end
-        local handBone = vm:LookupBone("ValveBiped.Bip01_R_Hand")
-        if not handBone then return end
-        local handMat = vm:GetBoneMatrix(handBone)
-        if not handMat then return end
+        local gunBone = vm:LookupBone("ValveBiped.Gun")
+        local gunBoneMat = gunBone and vm:GetBoneMatrix(gunBone)
+        if not gunBoneMat then return end
 
-        local gunMatrix = handMat * VM_OFFSET
+        local gunMatrix = gunBoneMat * VM_COMBINED
         DrawCustomMinigun(self, gunMatrix, true)
     end
 

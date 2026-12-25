@@ -31,9 +31,12 @@ local FSTATE_SWALLOWING = 5
 local FSTATE_SWALLOWED  = 6
 local FSTATE_SPITOUT    = 7
 local FSTATE_DEAD       = 8
+local FSTATE_HOPPING    = 9
 
-local DETECT_RANGE      = 540
+local DETECT_RANGE      = 980
 local TONGUE_RANGE      = 440
+local HOP_DURATION      = 0.72   -- 0.20s crouch + 0.52s parabolic leap!
+local HOP_COOLDOWN      = 1.15
 local STARE_DURATION    = 2.20   -- Waits a couple seconds staring directly at the target
 local TONGUE_OUT_DUR    = 0.12   -- Blistering fast red tongue strike!
 local TONGUE_REEL_DUR   = 0.18   -- Instant whip-reel straight into the frog's mouth!
@@ -114,7 +117,7 @@ function ENT:Initialize()
     self:SetModel("models/hunter/misc/sphere075x075.mdl")
     self:SetSolid(SOLID_BBOX)
     self:SetMoveType(MOVETYPE_NONE)
-    self:SetCollisionBounds(Vector(-48, -48, 0), Vector(48, 48, 86))
+    self:SetCollisionBounds(Vector(-56, -56, 0), Vector(56, 56, 84))
     self:SetCollisionGroup(COLLISION_GROUP_NONE)
     self:DrawShadow(false)
     self:SetMaxHealth(550)
@@ -134,6 +137,9 @@ function ENT:Initialize()
     self:SetTrappedVictim(NULL)
     self:SetStareTarget(NULL)
     self:SetTongueTarget(self:GetPos() + self:GetForward() * 140 + Vector(0, 0, 48))
+    self:SetHopStart(self:GetPos())
+    self:SetHopEnd(self:GetPos())
+    self.NextHopAt = CurTime() + 1.5
 
     self:SnapToFloor()
     timer.Simple(0, function()
@@ -285,7 +291,8 @@ function ENT:HookVictimOnTongue(ent, now)
     if ent:IsPlayer() then
         self.SavedMoveType = ent:GetMoveType()
         ent:SetMoveType(MOVETYPE_NONE)
-        ent:SetNoDraw(true)
+        -- Keep player visible during the fast whip-reel into the mouth; hide once inside EnterMouthStage!
+        ent:SetNoDraw(false)
         ent:SetNotSolid(true)
         ent:SetNWBool("TBMG_FrogTrapped", true)
         ent:SetNWEntity("TBMG_FrogEnt", self)
@@ -428,9 +435,11 @@ function ENT:ReleaseVictim(escapedByStruggle)
             end
             ent:SetNoDraw(false)
             ent:SetNotSolid(false)
-            ent:SetMoveType(MOVETYPE_WALK)
-            ent:SetPos(exitPos)
-            ent:SetVelocity(fwd * 360 + Vector(0, 0, 225))
+            if ent:Alive() then
+                ent:SetMoveType(MOVETYPE_WALK)
+                ent:SetPos(exitPos)
+                ent:SetVelocity(fwd * 360 + Vector(0, 0, 225))
+            end
             ent.TBMG_FrogSelfImmuneEnt   = self
             ent.TBMG_FrogSelfImmuneUntil = now + 2.4
             if escapedByStruggle and TBMG_SendNotice then
@@ -611,7 +620,7 @@ function ENT:OnTakeDamage(dmginfo)
                 self:EmitSound("physics/flesh/flesh_squishy_impact_hard4.wav", 84, 78, 0.85, CHAN_WEAPON)
             end
         end)
-        timer.Simple(3.8, function() if IsValid(self) then self:Remove() end end)
+        timer.Simple(5.5, function() if IsValid(self) then self:Remove() end end)
     end
 end
 
@@ -629,9 +638,69 @@ function ENT:AimTowardPoint(pt, turnRate)
     local eyeOrigin = self:GetPos() + Vector(0, 0, 56)
     local delta = pt - eyeOrigin
     local ang = delta:Angle()
-    self:SetAimYaw(math.ApproachAngle(self:GetAimYaw(), ang.y, turnRate))
+    local nextYaw = math.ApproachAngle(self:GetAimYaw(), ang.y, turnRate)
+    self:SetAimYaw(nextYaw)
+    self:SetAngles(Angle(0, nextYaw, 0))
     local pitch = math.NormalizeAngle(ang.p)
     self:SetAimPitch(math.Clamp(pitch, -28, 22))
+end
+
+function ENT:TryStartHopToward(targetPos, now)
+    if now < (self.NextHopAt or 0) then return false end
+    local startPos = self:GetPos()
+    local toTgt = targetPos - startPos
+    toTgt.z = 0
+    local flatDist = toTgt:Length()
+    if flatDist < 80 then return false end
+
+    local dir = toTgt / flatDist
+    local hopDist = math.Clamp(flatDist - 240, 150, 270)
+    local mins, maxs = Vector(-44, -44, 0), Vector(44, 44, 78)
+    local me, bull = self, self.Bullseye
+    local function hopFilter(e)
+        return e ~= me and e ~= bull and not e:IsPlayer() and not TBMG_IsNPC(e)
+    end
+
+    -- Try straight toward target, then slight left/right detours if blocked
+    for _, angOff in ipairs({ 0, 28, -28, 55, -55 }) do
+        local radOff = math.rad(angOff)
+        local c, s = math.cos(radOff), math.sin(radOff)
+        local tryDir = Vector(dir.x * c - dir.y * s, dir.x * s + dir.y * c, 0)
+        local apexMid = startPos + tryDir * (hopDist * 0.5) + Vector(0, 0, 72)
+        local endProbe = startPos + tryDir * hopDist + Vector(0, 0, 72)
+
+        local arcTr1 = util.TraceHull({
+            start = startPos + Vector(0, 0, 24), endpos = apexMid,
+            mins = mins, maxs = maxs, filter = hopFilter, mask = MASK_NPCSOLID_BRUSHONLY,
+        })
+        if not arcTr1.Hit then
+            local arcTr2 = util.TraceHull({
+                start = apexMid, endpos = endProbe,
+                mins = mins, maxs = maxs, filter = hopFilter, mask = MASK_NPCSOLID_BRUSHONLY,
+            })
+            if not arcTr2.Hit then
+                local floorTr = util.TraceHull({
+                    start = endProbe, endpos = endProbe - Vector(0, 0, 190),
+                    mins = mins, maxs = maxs, filter = hopFilter, mask = MASK_NPCSOLID_BRUSHONLY,
+                })
+                if floorTr.Hit and not floorTr.StartSolid and math.abs(floorTr.HitPos.z - startPos.z) <= 84 then
+                    local landPos = floorTr.HitPos
+                    local yaw = tryDir:Angle().y
+                    self:SetAimYaw(yaw)
+                    self:SetAngles(Angle(0, yaw, 0))
+                    self:SetHopStart(startPos)
+                    self:SetHopEnd(landPos)
+                    self:SetFrogState(FSTATE_HOPPING)
+                    self:SetStateStart(now)
+                    self.NextHopAt = now + HOP_DURATION + HOP_COOLDOWN
+                    self.HopLaunchedSound = false
+                    return true
+                end
+            end
+        end
+    end
+    self.NextHopAt = now + 0.9
+    return false
 end
 
 function ENT:FindTongueHitAt(tipPos, radius, now)
@@ -674,8 +743,8 @@ function ENT:Think()
         self:SetAimPitch(Lerp(0.15, self:GetAimPitch(), 0.0))
 
         if now >= (self.NextIdleCroak or 0) then
-            self.NextIdleCroak = now + math.Rand(6.5, 11.5)
-            self:EmitSound("npc/antlion_grub/squashed.wav", 78, math.random(52, 64), 0.55, CHAN_VOICE)
+            self.NextIdleCroak = now + math.Rand(5.5, 10.5)
+            self:EmitSound("npc/barnacle/barnacle_bark1.wav", 78, math.random(46, 56), 0.52, CHAN_VOICE)
         end
 
         if now >= (self.NextPreyScan or 0) or not IsValid(self.CachedPrey) then
@@ -683,7 +752,7 @@ function ENT:Think()
             self.CachedPrey, self.CachedPreyDist = self:FindNearestPrey(DETECT_RANGE)
         elseif IsValid(self.CachedPrey) then
             self.CachedPreyDist = self:GetPos():Distance(self.CachedPrey:GetPos())
-            if self.CachedPreyDist > DETECT_RANGE + 30 then
+            if self.CachedPreyDist > DETECT_RANGE + 40 then
                 self.CachedPrey = NULL
             end
         end
@@ -691,19 +760,51 @@ function ENT:Think()
         local prey, dist = self.CachedPrey, self.CachedPreyDist
         if IsValid(prey) and self:IsTargetValidPrey(prey, now) then
             dt = 0.05
-            self:AimTowardPoint(prey:WorldSpaceCenter(), 10.0)
-            if now >= (self.SpawnGraceUntil or 0) and now >= (self.NextStrikeAllowed or 0) and dist <= TONGUE_RANGE + 55 then
-                self:SetStareTarget(prey)
-                self:SetFrogState(FSTATE_STARE)
-                self:SetStateStart(now)
-                self.StareLostSince = 0
-                self:EmitSound("npc/barnacle/barnacle_bark1.wav", 86, 62, 0.80, CHAN_VOICE)
-                if BARNACLE_GIANT and BARNACLE_GIANT.EmitCaption then
-                    BARNACLE_GIANT.EmitCaption(self, "[Giant Frog croaks and locks eyes...]", 2.0, 1100, "135,230,100", "frog_stare", 0.5)
+            self:AimTowardPoint(prey:WorldSpaceCenter(), 12.0)
+            if now >= (self.SpawnGraceUntil or 0) and now >= (self.NextStrikeAllowed or 0) then
+                if dist <= TONGUE_RANGE + 35 then
+                    self:SetStareTarget(prey)
+                    self:SetFrogState(FSTATE_STARE)
+                    self:SetStateStart(now)
+                    self.StareLostSince = 0
+                    self:EmitSound("npc/barnacle/barnacle_bark1.wav", 86, 54, 0.80, CHAN_VOICE)
+                    if BARNACLE_GIANT and BARNACLE_GIANT.EmitCaption then
+                        BARNACLE_GIANT.EmitCaption(self, "[Giant Frog croaks and locks eyes...]", 2.0, 1100, "135,230,100", "frog_stare", 0.5)
+                    end
+                elseif dist > TONGUE_RANGE + 20 and dist <= DETECT_RANGE then
+                    -- Hop closer to get within tongue range!
+                    if self:TryStartHopToward(prey:GetPos(), now) then
+                        dt = 0.03
+                    end
                 end
             end
         else
             dt = 0.14
+        end
+
+    elseif st == FSTATE_HOPPING then
+        dt = 0.03
+        local crouchDur = 0.20
+        local leapDur   = HOP_DURATION - crouchDur
+        if elapsed >= crouchDur then
+            if not self.HopLaunchedSound then
+                self.HopLaunchedSound = true
+                self:EmitSound("physics/flesh/flesh_squishy_impact_hard2.wav", 84, math.random(92, 106), 0.78, CHAN_BODY)
+            end
+            local u = math.Clamp((elapsed - crouchDur) / leapDur, 0, 1)
+            local p = LerpVector(u, self:GetHopStart(), self:GetHopEnd())
+            local arcZ = 4.0 * 62.0 * u * (1.0 - u)
+            self:SetPos(Vector(p.x, p.y, p.z + arcZ))
+            if IsValid(self.Bullseye) then
+                self.Bullseye:SetPos(Vector(p.x, p.y, p.z + arcZ + 50))
+            end
+            if u >= 1.0 then
+                self:SetPos(self:GetHopEnd())
+                self:SnapToFloor()
+                self:EmitSound("physics/body/body_medium_impact_soft" .. math.random(1, 5) .. ".wav", 86, math.random(76, 88), 0.88, CHAN_BODY)
+                self:SetFrogState(FSTATE_IDLE)
+                self:SetStateStart(now)
+            end
         end
 
     elseif st == FSTATE_STARE then
