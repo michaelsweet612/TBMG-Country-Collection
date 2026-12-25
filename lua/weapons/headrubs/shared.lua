@@ -47,6 +47,18 @@ SWEP.Secondary.DefaultClip  = -1
 SWEP.Secondary.Automatic    = false
 SWEP.Secondary.Ammo         = "none"
 
+if CLIENT then
+    local SelectIconMat = Material("entities/headrubs.png", "noclamp smooth")
+    function SWEP:DrawWeaponSelection(x, y, wide, tall, alpha)
+        local size = math.min(wide, tall) - 8
+        local ix = x + math.floor((wide - size) * 0.5)
+        local iy = y + math.floor((tall - size) * 0.5)
+        surface.SetDrawColor(255, 255, 255, alpha)
+        surface.SetMaterial(SelectIconMat)
+        surface.DrawTexturedRect(ix, iy, size, size)
+    end
+end
+
 -- Real c_hands bone pose: hides SMG mesh cleanly, poses right hand into a soft open petting hand
 -- and tucks the left arm smoothly down out of frame!
 SWEP.ViewModelBoneMods = {
