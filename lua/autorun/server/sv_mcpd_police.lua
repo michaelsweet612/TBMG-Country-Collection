@@ -4103,15 +4103,39 @@ SpawnMilitaryWave = function(suspect, stars)
     local maxChop = (stars >= 8) and capChoppers or ((stars == 7) and math.min(capChoppers, 4)  or math.min(capChoppers, 2))
     local maxAPC  = (stars >= 8) and capAPCs     or ((stars == 7) and math.min(capAPCs, 2)      or math.min(capAPCs, 1))
 
-    -- 1. Spawn Combine Soldiers (6-7*) or strictly Combine Elites ONLY at 8*!
-    local curSol = CountActiveMilitarySoldiers()
-    local solBatch = (stars >= 8) and 4 or ((stars == 7) and 3 or 2)
-    local toSpawnSol = math.min(solBatch, math.max(0, maxSol - curSol))
-    for i = 1, toSpawnSol do
-        local pos = FindReinforcementSpawnPos(suspect)
-        if pos then
-            local isElite = (stars >= 8)
-            MCPD_POLICE.SpawnCombineSoldierAt(pos, suspect, isElite)
+    -- 1. 6*-7*: NO Combine Soldiers! Send heavy waves of MCPD SWAT + lots of MCPD Police Officers around the corner!
+    --    8* ONLY: Send specifically Combine Elites!
+    if stars >= 8 then
+        local curSol = CountActiveMilitarySoldiers()
+        local toSpawnSol = math.min(4, math.max(0, maxSol - curSol))
+        for _ = 1, toSpawnSol do
+            local pos = FindReinforcementSpawnPos(suspect)
+            if pos then
+                MCPD_POLICE.SpawnCombineSoldierAt(pos, suspect, true)
+            end
+        end
+    else
+        local cvMaxReinf = GetConVar("mcpd_max_reinforcements")
+        local baseCap = cvMaxReinf and cvMaxReinf:GetInt() or 8
+        local heavyCap = math.max(baseCap, (stars == 7) and 18 or 14)
+        local curMCPD = CountActiveMCPD()
+        local waveBatch = (stars == 7) and 5 or 4
+        local toSpawn = math.min(waveBatch, math.max(0, heavyCap - curMCPD))
+        for i = 1, toSpawn do
+            local pos = FindReinforcementSpawnPos(suspect)
+            if pos then
+                -- Heavy mix: more SWAT (Rank 5) + lots of MCPD Police Officers (Ranks 1-3)!
+                local rankNum = (i <= 2 or math.random() < 0.55) and 5 or math.random(1, 3)
+                local cop = MCPD_POLICE.SpawnArmedOfficerAt(pos, rankNum, suspect)
+                if IsValid(cop) then
+                    cop.MCPD_IsReinforcement = true
+                    cop:UpdateEnemyMemory(suspect, suspect:GetPos())
+                    if not cop:Visible(suspect) then
+                        cop:SetLastPosition(suspect:GetPos())
+                        cop:SetSchedule(SCHED_FORCED_GO_RUN)
+                    end
+                end
+            end
         end
     end
 
@@ -4134,13 +4158,16 @@ SpawnMilitaryWave = function(suspect, stars)
                 apc:Spawn()
                 apc:Activate()
                 apc:SetPursuitTarget(suspect)
-                -- Also place 2 flanking Combine Soldiers taking cover behind the APC roadblock (Elites ONLY at 8*!)
+                -- Place 2 flanking guards: Combine Elites ONLY at 8*, MCPD SWAT at 6*-7*!
                 local rbRight = Vector(-driveFwd.y, driveFwd.x, 0)
                 for _, sSign in ipairs({ -1, 1 }) do
                     local sProbe = apcPos + driveFwd * 95 + rbRight * (sSign * 115) + Vector(0, 0, 90)
                     local sTr = util.TraceLine({ start = sProbe, endpos = sProbe - Vector(0, 0, 220), mask = MASK_NPCSOLID_BRUSHONLY })
                     if sTr.Hit and not sTr.StartSolid then
-                        local sol = MCPD_POLICE.SpawnCombineSoldierAt(sTr.HitPos + Vector(0, 0, 6), suspect, stars >= 8)
+                        local guardPos = sTr.HitPos + Vector(0, 0, 6)
+                        local sol = (stars >= 8)
+                            and MCPD_POLICE.SpawnCombineSoldierAt(guardPos, suspect, true)
+                            or MCPD_POLICE.SpawnArmedOfficerAt(guardPos, 5, suspect)
                         if IsValid(sol) then
                             sol.MCPD_IsRoadblockUnit = true
                             sol.RoadblockBorn        = now
@@ -4148,7 +4175,7 @@ SpawnMilitaryWave = function(suspect, stars)
                     end
                 end
                 if suspect:IsPlayer() then
-                    if TBMG_NotifyEvent then TBMG_NotifyEvent(suspect, "[MCPD] WARNING: Combine APC Roadblock deployed far ahead across your route!") end
+                    if TBMG_NotifyEvent then TBMG_NotifyEvent(suspect, "[MCPD] WARNING: Heavy APC Roadblock deployed far ahead across your route!") end
                 end
             end
         end
@@ -4173,8 +4200,8 @@ SpawnMilitaryWave = function(suspect, stars)
         end
     end
 
-    -- 4. Deploy a Bulletproof MCPD Juggernaut (Elite super-soldier model) ONLY at 8*!
-    if stars >= 8 and math.random() < 0.65 then
+    -- 4. Deploy a killable 200-HP Minigun MCPD Juggernaut alongside heavy 6-8* waves!
+    if math.random() < ((stars >= 8) and 0.65 or ((stars == 7) and 0.55 or 0.40)) then
         local jPos = FindReinforcementSpawnPos(suspect)
         if jPos then
             local jInfo = CONFIG.Ranks[4]
@@ -4196,6 +4223,10 @@ SpawnMilitaryWave = function(suspect, stars)
                 jugg:AddEntityRelationship(suspect, D_HT, 99)
                 jugg:UpdateEnemyMemory(suspect, suspect:GetPos())
                 jugg:SetEnemy(suspect)
+                if not jugg:Visible(suspect) then
+                    jugg:SetLastPosition(suspect:GetPos())
+                    jugg:SetSchedule(SCHED_FORCED_GO_RUN)
+                end
             end
         end
     end
@@ -4529,13 +4560,16 @@ SetWantedLevel = function(ent, newStars, isFlashing, customCaption, skipOverwatc
         end
         AlertMilitaryOmniscient(ent)
         if ent:IsPlayer() and prevStars < 6 then
-            -- Dramatic 6-Star Military Intervention Popup + Instant First Military Wave!
+            -- Dramatic 6-Star Heavy MCPD Escalation Popup + Instant First Wave!
             net.Start("MCPD_SixStarAlert")
             net.Send(ent)
-            if TBMG_NotifyEvent then TBMG_NotifyEvent(ent, "[MCPD] YOU HAVE REACHED 6 STARS! Combine Military, APCs, and Hunter-Choppers are now hunting you — break line of sight to escape!") end
+            if TBMG_NotifyEvent then TBMG_NotifyEvent(ent, "[MCPD] YOU HAVE REACHED 6 STARS! Massive MCPD SWAT teams, police swarms, and Minigun Juggernauts are hunting you (Combine Elites deploy at 8★) — break line of sight to escape!") end
             w.nextMilitaryWave = now + 10.0
             SpawnMilitaryWave(ent, newStars)
         elseif ent:IsPlayer() and newStars > prevStars then
+            if newStars >= 8 and TBMG_NotifyEvent then
+                TBMG_NotifyEvent(ent, "[MCPD] CODE OMEGA (8 STARS)! Combine Elite soldiers have been deployed to terminate you!")
+            end
             w.nextMilitaryWave = now + 4.0
             SpawnMilitaryWave(ent, newStars)
         end
@@ -5832,17 +5866,14 @@ hook.Add("EntityTakeDamage", "MCPD_OfficerDamaged", function(target, dmginfo)
         SetWantedLevel(attacker, targetStars, false)
     end
 
-    -- MCPD JUGGERNAUT: 100% BULLETPROOF — ONLY DAMAGED BY EXPLOSIVES!
-    if target.IsMCPDJuggernaut and not IsExplosiveDamage(dmginfo) then
+    -- MCPD Juggernauts are killable (200 HP) — play metallic spark feedback on bullet hits without blocking damage!
+    if target.IsMCPDJuggernaut and dmginfo:IsBulletDamage() then
         local hitPos = dmginfo:GetDamagePosition()
         if not hitPos or hitPos:LengthSqr() < 1 then hitPos = target:WorldSpaceCenter() end
         local ed = EffectData()
         ed:SetOrigin(hitPos)
         ed:SetNormal(VectorRand())
         util.Effect("MetalSpark", ed, true, true)
-        target:EmitSound("physics/metal/metal_solid_impact_bullet" .. math.random(1, 4) .. ".wav", 86, math.random(88, 108), 0.9, CHAN_AUTO)
-        dmginfo:SetDamage(0)
-        return true
     end
 end)
 

@@ -255,7 +255,10 @@ local function PopulateTBMGSettings(parentScroll)
     OwnerNumSlider(mcpdForm, "6-8★ Max Military Soldiers", "mcpd_max_military_soldiers", 4, 80, 0)
     OwnerNumSlider(mcpdForm, "6-8★ Max Combine Choppers", "mcpd_max_military_choppers", 0, 20, 0)
     OwnerNumSlider(mcpdForm, "6-8★ Max Combine APCs", "mcpd_max_military_apcs", 0, 10, 0)
-    mcpdForm:ControlHelp("When Wanted Auto-Spawns Police Cars is OFF (default), SWAT and backup officers spawn out of sight around the corner on foot and sprint in to intercept you. Enable it to allow cruisers, SWAT vans, semis, and APC roadblocks to auto-spawn during pursuits.")
+    mcpdForm:ControlHelp("When Wanted Auto-Spawns Police Cars is OFF (default), SWAT and backup officers spawn out of sight around the corner on foot and sprint in to intercept you. Combine Elites deploy ONLY at 8★ (6-7★ sends heavy SWAT, MCPD officers, and Minigun Juggernauts).")
+
+    OwnerNumSlider(mcpdForm, "Ultra Minigun Player Damage (Default 30, Max 50)", "tbmg_minigun_player_damage", 1, 50, 0)
+    OwnerNumSlider(mcpdForm, "Ultra Minigun NPC / Juggernaut Damage (Default 15)", "tbmg_minigun_npc_damage", 1, 50, 0)
 
     OwnerComboBox(mcpdForm, "Guard Tic-Tac-Toe Difficulty", "mcpd_ttt_difficulty", {
         { "Easy (Officer is clueless)", "easy" },

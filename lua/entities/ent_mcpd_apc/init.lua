@@ -260,8 +260,13 @@ function ENT:DeployRoadblockGuards(tgt)
     if nose:LengthSqr() > 0.01 then nose:Normalize() else nose = Vector(0, 1, 0) end
     local flank1 = pos + nose * 135 + Vector(0, 0, 14)
     local flank2 = pos - nose * 135 + Vector(0, 0, 14)
-    MCPD_POLICE.SpawnCombineSoldierAt(flank1, tgt, stars >= 8)
-    MCPD_POLICE.SpawnCombineSoldierAt(flank2, tgt, stars >= 8)
+    if stars >= 8 then
+        MCPD_POLICE.SpawnCombineSoldierAt(flank1, tgt, true)
+        MCPD_POLICE.SpawnCombineSoldierAt(flank2, tgt, true)
+    elseif MCPD_POLICE.SpawnArmedOfficerAt then
+        MCPD_POLICE.SpawnArmedOfficerAt(flank1, 5, tgt)
+        MCPD_POLICE.SpawnArmedOfficerAt(flank2, 5, tgt)
+    end
 end
 
 function ENT:Think()
