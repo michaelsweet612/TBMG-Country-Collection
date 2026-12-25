@@ -2163,29 +2163,103 @@ end
 local InitMCPDUnit
 
 local function FindReinforcementSpawnPos(targetEnt)
-    if not IsValid(targetEnt) then return nil end
-    local center = targetEnt:GetPos()
+    local isVec = isvector(targetEnt)
+    if (not isVec) and (not IsValid(targetEnt)) then return nil end
+    local center = isVec and targetEnt or targetEnt:GetPos()
     local mins, maxs = Vector(-18, -18, 0), Vector(18, 18, 72)
 
-    for _ = 1, 14 do
+    -- Collect player eyes & aim directions so reinforcements NEVER pop in visibly in front of the player!
+    local viewers = {}
+    for _, ply in ipairs(player.GetAll()) do
+        if IsValid(ply) and ply:Alive() then
+            local fwd = ply:GetAimVector()
+            fwd.z = 0
+            if fwd:LengthSqr() > 0.001 then fwd:Normalize() else fwd = Vector(1, 0, 0) end
+            viewers[#viewers + 1] = { ply = ply, eye = ply:EyePos(), fwd = fwd }
+        end
+    end
+
+    local minD = math.min(500, CONFIG.ReinforceMinDist or 750)
+    local maxD = math.max(1250, CONFIG.ReinforceMaxDist or 1500)
+    local bestCorner, bestCornerScore = nil, -math.huge
+    local bestBehind, bestBehindScore = nil, -math.huge
+    local bestFallback, bestFallbackScore = nil, -math.huge
+
+    for attempt = 1, 36 do
         local ang = math.Rand(0, math.pi * 2)
-        local dist = math.Rand(CONFIG.ReinforceMinDist, CONFIG.ReinforceMaxDist)
-        local probe = center + Vector(math.cos(ang) * dist, math.sin(ang) * dist, 120)
+        -- First half of probes prefer closer "just around the corner" distances so SWAT runs in fast!
+        local dist = (attempt <= 20) and math.Rand(minD, math.min(maxD, 1050)) or math.Rand(minD, maxD)
+        local probe = center + Vector(math.cos(ang) * dist, math.sin(ang) * dist, 128)
 
         local groundTr = util.TraceHull({
-            start = probe, endpos = probe - Vector(0, 0, 320),
+            start = probe, endpos = probe - Vector(0, 0, 340),
             mins = mins, maxs = maxs, mask = MASK_NPCSOLID_BRUSHONLY,
         })
 
         if groundTr.Hit and not groundTr.StartSolid and not groundTr.AllSolid then
             local dest = groundTr.HitPos + Vector(0, 0, 6)
-            local spaceTr = util.TraceHull({
-                start = dest, endpos = dest, mins = mins, maxs = maxs, mask = MASK_NPCSOLID,
-            })
-            if not spaceTr.Hit then return dest end
+            if math.abs(dest.z - center.z) <= 260 then
+                local spaceTr = util.TraceHull({
+                    start = dest, endpos = dest, mins = mins, maxs = maxs, mask = MASK_NPCSOLID,
+                })
+                if not spaceTr.Hit then
+                    -- Verify at least one open exit direction so units don't spawn trapped inside a closed box
+                    local chest = dest + Vector(0, 0, 44)
+                    local hasExit = false
+                    for _, dir in ipairs({ Vector(1, 0, 0), Vector(-1, 0, 0), Vector(0, 1, 0), Vector(0, -1, 0) }) do
+                        local exTr = util.TraceLine({ start = chest, endpos = chest + dir * 88, mask = MASK_NPCSOLID_BRUSHONLY })
+                        if not exTr.Hit then hasExit = true break end
+                    end
+                    if hasExit then
+                        local hiddenFromAll = true
+                        local behindAll = true
+                        local worstDot = -1
+
+                        for _, v in ipairs(viewers) do
+                            local toDest = (dest - v.eye)
+                            toDest.z = 0
+                            local dot = (toDest:LengthSqr() > 1) and toDest:GetNormalized():Dot(v.fwd) or 1
+                            if dot > worstDot then worstDot = dot end
+                            if dot > -0.20 then behindAll = false end
+
+                            local losTr = util.TraceLine({
+                                start  = v.eye,
+                                endpos = dest + Vector(0, 0, 54),
+                                filter = v.ply,
+                                mask   = MASK_SOLID_BRUSHONLY,
+                            })
+                            if not losTr.Hit then
+                                hiddenFromAll = false
+                            end
+                        end
+
+                        -- Ideal "around the corner" distance is ~720u (close enough to sprint around the corner fast)
+                        local distScore = -math.abs(dist - 720) * 0.25 - worstDot * 120
+                        if hiddenFromAll and #viewers > 0 then
+                            if distScore > bestCornerScore then
+                                bestCorner = dest
+                                bestCornerScore = distScore
+                            end
+                        elseif behindAll and #viewers > 0 then
+                            local bScore = -math.abs(dist - 880) * 0.20 - worstDot * 160
+                            if bScore > bestBehindScore then
+                                bestBehind = dest
+                                bestBehindScore = bScore
+                            end
+                        else
+                            local fScore = -worstDot * 220 + dist * 0.15
+                            if fScore > bestFallbackScore then
+                                bestFallback = dest
+                                bestFallbackScore = fScore
+                            end
+                        end
+                    end
+                end
+            end
         end
     end
-    return nil
+
+    return bestCorner or bestBehind or bestFallback
 end
 
 local GetVehicleForwardInfo -- forward-declared for roadblock heading fallback
@@ -2756,6 +2830,7 @@ end
 --- Spawns a classic 2-cruiser + 2-officer MCPD Roadblock sideways across a road (ONLY when driving a vehicle & within cop car limiter)!
 local function DeployCruiserRoadblockAt(pos, driveFwd, suspect, isLoopAmbush)
     if MCPD_POLICE.IsCivilWarActive and MCPD_POLICE.IsCivilWarActive() then return false end
+    if MCPD_POLICE.WantedSpawnCarsEnabled and not MCPD_POLICE.WantedSpawnCarsEnabled() then return false end
     if not pos or not IsValid(suspect) then return false end
     if suspect:IsPlayer() then
         local inCar = select(1, GetPlayerVehicleAndSpeed(suspect, CurTime()))
@@ -3268,11 +3343,47 @@ local function DeploySwatArrestSquad(suspect, desiredCount)
     if not IsValid(suspect) then return end
     local curSwat = CountActiveSWAT()
     local needed = math.max(0, (desiredCount or 2) - curSwat)
-    for _ = 1, needed do
-        local pos = FindReinforcementSpawnPos(suspect)
+    if needed <= 0 then return end
+
+    -- Pick an out-of-sight around-the-corner anchor so the SWAT squad spawns hidden and sprints around the corner together!
+    local anchor = FindReinforcementSpawnPos(suspect)
+    local mins, maxs = Vector(-18, -18, 0), Vector(18, 18, 72)
+    local offsets = {
+        Vector(0, 0, 0),
+        Vector(64, 24, 0),
+        Vector(-64, 24, 0),
+        Vector(24, -64, 0),
+        Vector(-24, -64, 0),
+    }
+
+    for i = 1, needed do
+        local pos = nil
+        if anchor then
+            local off = offsets[((i - 1) % #offsets) + 1]
+            local probe = anchor + off + Vector(0, 0, 48)
+            local gTr = util.TraceHull({
+                start = probe, endpos = probe - Vector(0, 0, 140),
+                mins = mins, maxs = maxs, mask = MASK_NPCSOLID_BRUSHONLY,
+            })
+            if gTr.Hit and not gTr.StartSolid and not gTr.AllSolid then
+                local cand = gTr.HitPos + Vector(0, 0, 6)
+                local sTr = util.TraceHull({ start = cand, endpos = cand, mins = mins, maxs = maxs, mask = MASK_NPCSOLID })
+                if not sTr.Hit then pos = cand end
+            end
+        end
+        if not pos then
+            pos = FindReinforcementSpawnPos(suspect)
+        end
         if pos then
             local cop = MCPD_POLICE.SpawnArmedOfficerAt(pos, 5, suspect)
-            if IsValid(cop) then cop.MCPD_IsReinforcement = true end
+            if IsValid(cop) then
+                cop.MCPD_IsReinforcement = true
+                cop:UpdateEnemyMemory(suspect, suspect:GetPos())
+                if not cop:Visible(suspect) then
+                    cop:SetLastPosition(suspect:GetPos())
+                    cop:SetSchedule(SCHED_FORCED_GO_RUN)
+                end
+            end
         end
     end
 end
@@ -3578,7 +3689,13 @@ function MCPD_POLICE.CanSpawnVehicleType(vType)
     return MCPD_POLICE.CountVehiclesByType(vType) < cap
 end
 
+function MCPD_POLICE.WantedSpawnCarsEnabled()
+    local cv = GetConVar("mcpd_wanted_spawn_cars")
+    return cv and cv:GetBool() or false
+end
+
 function MCPD_POLICE.ShouldDispatchPoliceVehicles(ply, w)
+    if not MCPD_POLICE.WantedSpawnCarsEnabled() then return false, "cars_disabled" end
     if MCPD_POLICE.IsCivilWarActive and MCPD_POLICE.IsCivilWarActive() then return false, "civil_war" end
     if not IsValid(ply) or not ply:IsPlayer() or not ply:Alive() then return false, "invalid" end
     if ply:GetMoveType() == MOVETYPE_NOCLIP then return false, "noclip" end
@@ -3821,7 +3938,8 @@ local function UpdateHijackedVehicles()
 end
 
 local function SpawnMCPDReinforcements(suspect, stars)
-    if CountActiveMCPD() == 0 then return end
+    local allowWithoutExisting = (stars >= 4) and (not MCPD_POLICE.WantedSpawnCarsEnabled())
+    if CountActiveMCPD() == 0 and not allowWithoutExisting then return end
     local cvarEnable = GetConVar("mcpd_reinforcements")
     if not cvarEnable or not cvarEnable:GetBool() then return end
 
@@ -3836,13 +3954,19 @@ local function SpawnMCPDReinforcements(suspect, stars)
         if pos then
             local rankNum
             if stars == 4 or stars == 5 then
-                -- Deploy MCPD SWAT Team heavily at 4*-5*!
-                rankNum = (math.random() < 0.78) and 5 or 3
+                -- Deploy MCPD SWAT Team on foot around the corner at 4*-5*!
+                rankNum = (not MCPD_POLICE.WantedSpawnCarsEnabled() or math.random() < 0.78) and 5 or 3
             else
                 rankNum = math.random(1, 2)
             end
             local cop = MCPD_POLICE.SpawnArmedOfficerAt(pos, rankNum, suspect)
-            if IsValid(cop) then cop.MCPD_IsReinforcement = true end
+            if IsValid(cop) then
+                cop.MCPD_IsReinforcement = true
+                if IsValid(suspect) and not cop:Visible(suspect) then
+                    cop:SetLastPosition(suspect:GetPos())
+                    cop:SetSchedule(SCHED_FORCED_GO_RUN)
+                end
+            end
         end
     end
 end
@@ -3979,23 +4103,23 @@ SpawnMilitaryWave = function(suspect, stars)
     local maxChop = (stars >= 8) and capChoppers or ((stars == 7) and math.min(capChoppers, 4)  or math.min(capChoppers, 2))
     local maxAPC  = (stars >= 8) and capAPCs     or ((stars == 7) and math.min(capAPCs, 2)      or math.min(capAPCs, 1))
 
-    -- 1. Spawn Combine Soldiers / Elites!
+    -- 1. Spawn Combine Soldiers (6-7*) or strictly Combine Elites ONLY at 8*!
     local curSol = CountActiveMilitarySoldiers()
     local solBatch = (stars >= 8) and 4 or ((stars == 7) and 3 or 2)
     local toSpawnSol = math.min(solBatch, math.max(0, maxSol - curSol))
     for i = 1, toSpawnSol do
         local pos = FindReinforcementSpawnPos(suspect)
         if pos then
-            local isElite = (stars >= 8 and math.random() < 0.65) or (stars == 7 and math.random() < 0.45) or (stars == 6 and i == 1 and math.random() < 0.25)
+            local isElite = (stars >= 8)
             MCPD_POLICE.SpawnCombineSoldierAt(pos, suspect, isElite)
         end
     end
 
-    -- 2. Spawn Custom Combine APC Roadblock (`ent_mcpd_apc`) FAR AHEAD ONLY when suspect IS IN A VEHICLE!
-    -- NEVER spawns while the player is on foot, and strictly respects `mcpd_max_military_apcs`!
+    -- 2. Spawn Custom Combine APC Roadblock (`ent_mcpd_apc`) FAR AHEAD ONLY when wanted cars are enabled & suspect IS IN A VEHICLE!
+    -- NEVER spawns while wanted cars are off or player is on foot, and strictly respects `mcpd_max_military_apcs`!
     local inVehicle = suspect:IsPlayer() and select(1, GetPlayerVehicleAndSpeed(suspect, CurTime()))
     local curAPC = CountActiveAPCs(suspect)
-    local allowAPCRoadblock = inVehicle and (maxAPC > 0) and MCPD_POLICE.CanSpawnVehicleType("apc")
+    local allowAPCRoadblock = MCPD_POLICE.WantedSpawnCarsEnabled() and inVehicle and (maxAPC > 0) and MCPD_POLICE.CanSpawnVehicleType("apc")
     if allowAPCRoadblock and curAPC < maxAPC then
         local apcPos, roadblockYaw, driveFwd = FindRoadblockAheadPos(suspect)
         if apcPos then
@@ -4010,13 +4134,13 @@ SpawnMilitaryWave = function(suspect, stars)
                 apc:Spawn()
                 apc:Activate()
                 apc:SetPursuitTarget(suspect)
-                -- Also place 2 flanking Combine Soldiers taking cover behind the APC roadblock!
+                -- Also place 2 flanking Combine Soldiers taking cover behind the APC roadblock (Elites ONLY at 8*!)
                 local rbRight = Vector(-driveFwd.y, driveFwd.x, 0)
                 for _, sSign in ipairs({ -1, 1 }) do
                     local sProbe = apcPos + driveFwd * 95 + rbRight * (sSign * 115) + Vector(0, 0, 90)
                     local sTr = util.TraceLine({ start = sProbe, endpos = sProbe - Vector(0, 0, 220), mask = MASK_NPCSOLID_BRUSHONLY })
                     if sTr.Hit and not sTr.StartSolid then
-                        local sol = MCPD_POLICE.SpawnCombineSoldierAt(sTr.HitPos + Vector(0, 0, 6), suspect, stars >= 7)
+                        local sol = MCPD_POLICE.SpawnCombineSoldierAt(sTr.HitPos + Vector(0, 0, 6), suspect, stars >= 8)
                         if IsValid(sol) then
                             sol.MCPD_IsRoadblockUnit = true
                             sol.RoadblockBorn        = now
@@ -4049,8 +4173,8 @@ SpawnMilitaryWave = function(suspect, stars)
         end
     end
 
-    -- 4. Deploy a Bulletproof MCPD Juggernaut alongside heavy 6-8* waves!
-    if math.random() < ((stars >= 8) and 0.65 or 0.40) then
+    -- 4. Deploy a Bulletproof MCPD Juggernaut (Elite super-soldier model) ONLY at 8*!
+    if stars >= 8 and math.random() < 0.65 then
         local jPos = FindReinforcementSpawnPos(suspect)
         if jPos then
             local jInfo = CONFIG.Ranks[4]
@@ -6356,7 +6480,7 @@ local function UpdateWantedAndPrison(now)
                                     break
                                 end
                             end
-                            if not assignedCruiser and MCPD_POLICE.CanSpawnVehicleType("cop_car") then
+                            if not assignedCruiser and MCPD_POLICE.WantedSpawnCarsEnabled() and MCPD_POLICE.CanSpawnVehicleType("cop_car") then
                                 local sp, sy = FindVehicleSpawnPos(ent, 780, 1550, true)
                                 if sp then
                                     local cr = ents.Create("ent_mcpd_cruiser")

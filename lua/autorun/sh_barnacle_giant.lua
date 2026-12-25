@@ -328,6 +328,7 @@ TBMG_SAVED_CONVARS = {
     mcpd_escape_time_high         = true,
     mcpd_escape_time_military     = true,
     mcpd_max_reinforcements       = true,
+    mcpd_wanted_spawn_cars        = true,
     mcpd_max_cop_cars             = true,
     mcpd_max_swat_vans            = true,
     mcpd_max_police_vans          = true,
