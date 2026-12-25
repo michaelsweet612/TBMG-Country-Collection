@@ -39,6 +39,7 @@ local FSTATE_SWALLOWING = 5
 local FSTATE_SWALLOWED  = 6
 local FSTATE_SPITOUT    = 7
 local FSTATE_DEAD       = 8
+local FSTATE_HOPPING    = 9
 
 local sin, cos, max, min, abs, sqrt, pi, rad = math.sin, math.cos, math.max, math.min, math.abs, math.sqrt, math.pi, math.rad
 local Clamp = math.Clamp
@@ -356,52 +357,87 @@ function ENT:BuildPose(now, st, elapsed, jawOpen, aimPitch)
         turns.hips = { 0, 0, 0, move = { 6.0, 0, 2.0 } }
 
     elseif st == FSTATE_IN_MOUTH then
-        -- Slowly opens & closes jaw while cheeks & throat bulge outward when player punches/kicks!
+        -- Slowly opens & closes jaw while cheeks & throat bulge organically without tearing the mesh!
         local slow = 0.5 - 0.5 * cos(elapsed * 2.55)
         jawP     = (0.06 + slow * 0.44) * 52.0
-        headP    = -4.0 - slow * 6.0 + (bTop - bLow) * 7.5 + shkP
-        throatSc = 1.24 + slow * 0.14 + bLow * 0.45
-        cheekLS  = 1.16 + bLeft * 0.48
-        cheekRS  = 1.16 + bRight * 0.48
-        turns.cheek_L = { 0, 0, 0, move = { bLeft * 4.0,  bLeft * 11.5,  bTop * 4.5 }, scale = { 1 + bLeft * 0.25, cheekLS, 1 + bLeft * 0.28 } }
-        turns.cheek_R = { 0, 0, 0, move = { bRight * 4.0, -bRight * 11.5, bTop * 4.5 }, scale = { 1 + bRight * 0.25, cheekRS, 1 + bRight * 0.28 } }
+        headP    = -4.0 - slow * 6.0 + (bTop - bLow) * 5.5 + shkP
+        throatSc = 1.18 + slow * 0.12 + bLow * 0.28
+        cheekLS  = 1.12 + bLeft * 0.26
+        cheekRS  = 1.12 + bRight * 0.26
+        turns.cheek_L = { 0, 0, 0, move = { bLeft * 2.2,  bLeft * 5.5,  bTop * 2.5 }, scale = { 1 + bLeft * 0.16, cheekLS, 1 + bLeft * 0.18 } }
+        turns.cheek_R = { 0, 0, 0, move = { bRight * 2.2, -bRight * 5.5, bTop * 2.5 }, scale = { 1 + bRight * 0.16, cheekRS, 1 + bRight * 0.18 } }
 
     elseif st == FSTATE_SWALLOWING then
         -- Dramatic gulp: mouth snaps shut, head tilts back, huge gulp wave slides down throat into belly!
         local gT = Clamp(elapsed / 0.90, 0, 1)
         local wave = sin(gT * pi)
         spineP   = -wave * 11.0
-        headP    = -wave * 22.0
+        headP    = -wave * 20.0
         jawP     = 0.0
-        throatSc = 1.0 + wave * 0.68
-        bellyS   = Lerp(gT, 1.0, 1.30)
+        throatSc = 1.0 + wave * 0.46
+        bellyS   = Lerp(gT, 1.0, 1.24)
 
     elseif st == FSTATE_SWALLOWED then
-        -- Swollen churning belly + massive bone-driven outward punch & kick bulges!
+        -- Swollen churning belly + smooth organic punch & kick bulges (zero vertex tearing!)
         local churn = sin(now * 4.2 + idxSeed)
         jawP     = 0.0
-        throatSc = 1.06 + sin(now * 3.0) * 0.07 + bFront * 0.22
-        bellyS   = 1.30 + churn * 0.04
+        throatSc = 1.05 + sin(now * 3.0) * 0.06 + bFront * 0.16
+        bellyS   = 1.24 + churn * 0.035
         turns.belly = {
-            shkP * 0.6, shkY * 0.5, 0,
-            move  = { 2.0, (bLeft - bRight) * 5.0, 2.5 - bLow * 5.0 },
-            scale = { bellyS * 0.96, bellyS * (1.06 + (bLeft + bRight) * 0.08), bellyS * (1.04 + bLow * 0.14) },
+            shkP * 0.5, shkY * 0.4, 0,
+            move  = { 1.5, (bLeft - bRight) * 3.2, 1.8 - bLow * 3.0 },
+            scale = { bellyS * 0.97, bellyS * (1.05 + (bLeft + bRight) * 0.06), bellyS * (1.03 + bLow * 0.10) },
         }
         turns.belly_L = {
             0, 0, 0,
-            move  = { bLeft * 4.0,  bLeft * 15.5,  bLeft * 3.0 },
-            scale = { 1.08 + bLeft * 0.26, 1.14 + bLeft * 0.42, 1.08 + bLeft * 0.26 },
+            move  = { bLeft * 2.5,  bLeft * 7.5,  bLeft * 2.0 },
+            scale = { 1.06 + bLeft * 0.18, 1.10 + bLeft * 0.24, 1.06 + bLeft * 0.18 },
         }
         turns.belly_R = {
             0, 0, 0,
-            move  = { bRight * 4.0, -bRight * 15.5, bRight * 3.0 },
-            scale = { 1.08 + bRight * 0.26, 1.14 + bRight * 0.42, 1.08 + bRight * 0.26 },
+            move  = { bRight * 2.5, -bRight * 7.5, bRight * 2.0 },
+            scale = { 1.06 + bRight * 0.18, 1.10 + bRight * 0.24, 1.06 + bRight * 0.18 },
         }
         turns.belly_top = {
             0, 0, 0,
-            move  = { bTop * 3.0, 0, bTop * 14.5 },
-            scale = { 1.05 + bTop * 0.22, 1.08 + bTop * 0.24, 1.08 + bTop * 0.38 },
+            move  = { bTop * 2.0, 0, bTop * 7.0 },
+            scale = { 1.04 + bTop * 0.15, 1.06 + bTop * 0.16, 1.06 + bTop * 0.24 },
         }
+
+    elseif st == FSTATE_HOPPING then
+        -- Real athletic frog hop: crouch low -> kick hind legs straight out mid-air -> reach front hands to land!
+        local crouchDur = 0.20
+        local leapDur   = 0.52
+        if elapsed < crouchDur then
+            local c = Clamp(elapsed / crouchDur, 0, 1)
+            local ease = c * c * (3 - 2 * c)
+            spineP   = 10.0 * ease
+            headP    = -6.0 * ease
+            turns.hips = { 0, 0, 0, move = { -3.0 * ease, 0, -6.5 * ease } }
+            for _, s in ipairs({ { "L", 1 }, { "R", -1 } }) do
+                local side, sg = s[1], s[2]
+                turns["thigh_" .. side] = { -16 * ease, sg * (8 * ease), 0 }
+                turns["shin_" .. side]  = { 18 * ease, 0, 0 }
+            end
+        else
+            local u = Clamp((elapsed - crouchDur) / leapDur, 0, 1)
+            local air = sin(u * pi)
+            local pitchAir = Lerp(u, -24.0, 18.0) * air
+            turns.root = { pitchAir, 0, 0 }
+            spineP = -8.0 * air
+            headP  = -10.0 * air
+            for _, s in ipairs({ { "L", 1 }, { "R", -1 } }) do
+                local side, sg = s[1], s[2]
+                -- Hind legs kick straight back during flight, then fold back in for landing!
+                turns["thigh_" .. side] = { 44 * air, sg * (-18 * air), sg * (16 * air) }
+                turns["shin_" .. side]  = { -64 * air, 0, 0 }
+                turns["foot_" .. side]  = { 42 * air, 0, 0 }
+                -- Front arms tuck back during launch, then reach forward to absorb landing!
+                local reach = Clamp((u - 0.45) / 0.55, 0, 1)
+                turns["arm_" .. side]   = { -24 * air + 26 * reach, sg * (-14 * air), 0 }
+                turns["fore_" .. side]  = { -18 * air + 16 * reach, 0, 0 }
+            end
+        end
 
     elseif st == FSTATE_SPITOUT then
         local spT = Clamp(elapsed / 1.10, 0, 1)
@@ -414,18 +450,16 @@ function ENT:BuildPose(now, st, elapsed, jawOpen, aimPitch)
         -- ATHLETIC LITTLE DEATH JUMP INTO THE AIR, FLIP ONTO BACK & LAND DEAD!
         local jumpDur = 0.62
         local u = Clamp(elapsed / jumpDur, 0, 1)
-        local zHop = 4.0 * 66.0 * u * (1.0 - u) -- Peaks 66u up in the air!
-        local xHop = -18.0 * u                  -- Slight backward recoil hop
-        -- Tiny soft bounce after hitting the ground (0.62s .. 0.80s)
+        local zHop = 4.0 * 64.0 * u * (1.0 - u)
+        local xHop = -18.0 * u
         if elapsed > jumpDur and elapsed < 0.82 then
             local bu = (elapsed - jumpDur) / 0.20
-            zHop = 4.0 * 8.0 * bu * (1.0 - bu)
+            zHop = 4.0 * 7.0 * bu * (1.0 - bu)
         end
-        -- Flip smoothly mid-air onto its back (roll ~168 deg, slight pitch) and rest flat at z ~ 44u upside down!
         local flipEase = u * u * (3.0 - 2.0 * u)
         local rollAng  = flipEase * 168.0
         local pitchAng = sin(u * pi) * -28.0 + flipEase * 6.0
-        local restZ    = flipEase * 58.0
+        local restZ    = flipEase * 52.0
 
         turns.root = { pitchAng, 0, rollAng, move = { xHop, 0, zHop + restZ } }
 
@@ -501,22 +535,39 @@ function ENT:Draw(flags)
         self.CachedAmbLum = Clamp(max(lightCol.x, lightCol.y, lightCol.z) * 1.35 + 0.36, 0.42, 1.12)
     end
 
+    -- Smooth client-side hop arc interpolation for buttery 60+ FPS leaps!
+    local drawPos = basePos
+    if st == FSTATE_HOPPING then
+        local crouchDur = 0.20
+        local leapDur   = 0.52
+        if elapsed >= crouchDur then
+            local u = Clamp((elapsed - crouchDur) / leapDur, 0, 1)
+            local p = LerpVector(u, self:GetHopStart(), self:GetHopEnd())
+            drawPos = Vector(p.x, p.y, p.z + 4.0 * 62.0 * u * (1.0 - u))
+        else
+            drawPos = self:GetHopStart()
+        end
+    end
+
     -- Draw the real sculpted, normal-mapped, bone-rigged Giant Bullfrog model!
     local mdl = self:EnsureFrogModel()
     if IsValid(mdl) then
         local turns = self:BuildPose(now, st, elapsed, jawOpen, aimPitch)
         local world = SolveFrogBones(turns)
-        mdl:SetPos(basePos)
+        mdl:SetPos(drawPos)
         mdl:SetAngles(Angle(0, yaw, 0))
         mdl.FrogWorld = world
         mdl:InvalidateBoneCache()
         mdl:SetupBones()
+        local deadAlpha = (st == FSTATE_DEAD and elapsed > 4.2) and Clamp(1.0 - (elapsed - 4.2) / 1.25, 0.02, 1.0) or 1.0
+        if deadAlpha < 0.99 then render.SetBlend(deadAlpha) end
         mdl:DrawModel()
+        if deadAlpha < 0.99 then render.SetBlend(1) end
     end
 
-    -- Ultra-fast glossy bright-red sticky tongue!
+    -- Ultra-fast glossy bright-red sticky tongue anchored right inside the open mouth cavity!
     if st == FSTATE_TONGUE_OUT or st == FSTATE_TONGUE_REEL then
-        local mouthStart = Vector(basePos.x + fwdX * 44, basePos.y + fwdY * 44, basePos.z + 45)
+        local mouthStart = Vector(drawPos.x + fwdX * 32, drawPos.y + fwdY * 32, drawPos.z + 42)
         local tgtPos = self:GetTongueTarget()
         local tipPos
         if st == FSTATE_TONGUE_OUT then
