@@ -329,52 +329,53 @@ function ENT:BuildPose(now, st, elapsed, jawOpen, aimPitch)
     end
 
     local flinch = (now < (self:GetFlinchEnd() or 0)) and 1.0 or 0.0
-    local shkY = flinch * sin(now * 58.0) * 5.0
-    local shkP = flinch * cos(now * 47.0) * 4.0
+    local flinchScale = (st == FSTATE_IN_MOUTH) and 0.45 or 1.0
+    local shkY = flinch * flinchScale * sin(now * 58.0) * 4.0
+    local shkP = flinch * flinchScale * cos(now * 47.0) * 3.0
 
-    -- Base subtle breathing
+    -- Base subtle breathing (lift head upward & cap jaw pitch so jaw never clips through chest/body)
     local spineP = breath * 1.4 + shkP
-    local headP  = aimPitch * 0.42 - jawOpen * 10.0 + shkP * 0.7
-    local jawP   = jawOpen * 54.0
-    local throatSc = 1.0 + throatWave * 0.14
+    local headP  = aimPitch * 0.42 - jawOpen * 16.0 + shkP * 0.65
+    local jawP   = jawOpen * 26.0
+    local throatSc = 1.0 + throatWave * 0.12
     local bellyS   = 1.0
     local cheekLS, cheekRS = 1.0, 1.0
 
     if st == FSTATE_STARE then
         -- Crouches slightly forward, locks eyes dead-on, throat sac inflates & vibrates!
         local sT = Clamp(elapsed / 2.2, 0, 1)
-        spineP = Lerp(sT, 0, 7.5)
-        headP  = aimPitch * 0.55 - 3.5 * sT
-        throatSc = 1.18 + sin(now * 16.0) * 0.14 * sT
+        spineP = Lerp(sT, 0, 6.5)
+        headP  = aimPitch * 0.55 - 4.5 * sT
+        throatSc = 1.15 + sin(now * 16.0) * 0.12 * sT
         turns.hips = { 0, 0, 0, move = { sT * 4.5, 0, -sT * 3.0 } }
 
     elseif st == FSTATE_TONGUE_OUT or st == FSTATE_TONGUE_REEL then
-        -- Snaps mouth wide open & lunges chest slightly forward!
-        spineP   = 8.0
-        headP    = aimPitch * 0.50 - 14.0
-        jawP     = 58.0 * jawOpen
-        throatSc = 0.86
-        turns.hips = { 0, 0, 0, move = { 6.0, 0, 2.0 } }
+        -- Tilts head up & snaps mouth wide open without the lower jaw clipping into the chest/throat!
+        spineP   = 3.0
+        headP    = aimPitch * 0.42 - 19.0
+        jawP     = 28.0 * jawOpen
+        throatSc = 0.80
+        turns.hips = { 0, 0, 0, move = { 5.5, 0, 2.5 } }
 
     elseif st == FSTATE_IN_MOUTH then
-        -- Slowly opens & closes jaw while cheeks & throat bulge organically without tearing the mesh!
-        local slow = 0.5 - 0.5 * cos(elapsed * 2.55)
-        jawP     = (0.06 + slow * 0.44) * 52.0
-        headP    = -4.0 - slow * 6.0 + (bTop - bLow) * 5.5 + shkP
-        throatSc = 1.18 + slow * 0.12 + bLow * 0.28
-        cheekLS  = 1.12 + bLeft * 0.26
-        cheekRS  = 1.12 + bRight * 0.26
-        turns.cheek_L = { 0, 0, 0, move = { bLeft * 2.2,  bLeft * 5.5,  bTop * 2.5 }, scale = { 1 + bLeft * 0.16, cheekLS, 1 + bLeft * 0.18 } }
-        turns.cheek_R = { 0, 0, 0, move = { bRight * 2.2, -bRight * 5.5, bTop * 2.5 }, scale = { 1 + bRight * 0.16, cheekRS, 1 + bRight * 0.18 } }
+        -- Opens & closes jaw cleanly; proportionate, natural cheek/throat punch bulges (no oversized ballooning!)
+        local slow = 0.5 - 0.5 * cos(elapsed * 2.8)
+        jawP     = (0.08 + slow * 0.36) * 26.0
+        headP    = -6.5 - slow * 6.0 + (bTop - bLow) * 2.2 + shkP * 0.5
+        throatSc = 1.06 + slow * 0.05 + bLow * 0.10
+        cheekLS  = 1.04 + bLeft * 0.10
+        cheekRS  = 1.04 + bRight * 0.10
+        turns.cheek_L = { 0, 0, 0, move = { bLeft * 0.9,  bLeft * 2.2,  bTop * 1.0 }, scale = { 1 + bLeft * 0.07, cheekLS, 1 + bLeft * 0.08 } }
+        turns.cheek_R = { 0, 0, 0, move = { bRight * 0.9, -bRight * 2.2, bTop * 1.0 }, scale = { 1 + bRight * 0.07, cheekRS, 1 + bRight * 0.08 } }
 
     elseif st == FSTATE_SWALLOWING then
-        -- Dramatic gulp: mouth snaps shut, head tilts back, huge gulp wave slides down throat into belly!
-        local gT = Clamp(elapsed / 0.90, 0, 1)
+        -- Dramatic gulp: mouth snaps shut, head tilts back, gulp wave slides down throat into belly!
+        local gT = Clamp(elapsed / 0.70, 0, 1)
         local wave = sin(gT * pi)
-        spineP   = -wave * 11.0
+        spineP   = -wave * 10.0
         headP    = -wave * 20.0
         jawP     = 0.0
-        throatSc = 1.0 + wave * 0.46
+        throatSc = 1.0 + wave * 0.38
         bellyS   = Lerp(gT, 1.0, 1.24)
 
     elseif st == FSTATE_SWALLOWED then
@@ -441,9 +442,9 @@ function ENT:BuildPose(now, st, elapsed, jawOpen, aimPitch)
 
     elseif st == FSTATE_SPITOUT then
         local spT = Clamp(elapsed / 1.10, 0, 1)
-        spineP   = Lerp(spT, 10.0, 0.0)
-        headP    = Lerp(spT, -12.0, 0.0)
-        jawP     = Lerp(spT, 54.0, 0.0)
+        spineP   = Lerp(spT, 4.0, 0.0)
+        headP    = Lerp(spT, -17.0, 0.0)
+        jawP     = Lerp(spT, 28.0, 0.0)
         bellyS   = Lerp(spT, 1.20, 1.0)
 
     elseif st == FSTATE_DEAD then
@@ -478,11 +479,12 @@ function ENT:BuildPose(now, st, elapsed, jawOpen, aimPitch)
         throatSc = 0.88
     end
 
+    local jawClear = Clamp(jawP / 28.0, 0, 1)
     turns.spine  = turns.spine  or { spineP, shkY * 0.45, 0 }
     turns.belly  = turns.belly  or { 0, 0, 0, scale = { bellyS, bellyS, bellyS } }
-    turns.throat = turns.throat or { 0, 0, 0, move = { 0, 0, -(throatSc - 1.0) * 6.0 }, scale = { throatSc, throatSc * 1.05, throatSc } }
+    turns.throat = turns.throat or { 0, 0, 0, move = { -jawClear * 4.5, 0, -(throatSc - 1.0) * 4.5 - jawClear * 4.0 }, scale = { throatSc * (1.0 - jawClear * 0.14), throatSc * 1.03, throatSc * (1.0 - jawClear * 0.12) } }
     turns.head   = turns.head   or { headP, shkY * 0.75, 0 }
-    turns.jaw    = turns.jaw    or { jawP, 0, 0 }
+    turns.jaw    = turns.jaw    or { jawP, 0, 0, move = { jawClear * 2.2, 0, jawClear * 1.4 } }
 
     -- Eyelid closing/squinting & golden eyeball target-tracking!
     local eyePitch = Clamp(aimPitch * 0.45, -18, 18)
@@ -686,7 +688,8 @@ hook.Add("CalcView", "TBMG_GiantFrogLockedThirdPerson", function(ply, pos, angle
 
     local bumpAge = CurTime() - (frog:GetLastBumpTime() or 0)
     if bumpAge >= 0 and bumpAge < 0.16 then
-        local mag = (1 - bumpAge / 0.16) * 4.5
+        local shakeAmp = (st == FSTATE_IN_MOUTH) and 2.2 or 4.2
+        local mag = (1 - bumpAge / 0.16) * shakeAmp
         camPos = camPos + Vector(math.Rand(-mag, mag), math.Rand(-mag, mag), math.Rand(-mag, mag))
     end
 

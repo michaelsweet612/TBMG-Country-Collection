@@ -40,8 +40,8 @@ local HOP_COOLDOWN      = 1.15
 local STARE_DURATION    = 2.20   -- Waits a couple seconds staring directly at the target
 local TONGUE_OUT_DUR    = 0.12   -- Blistering fast red tongue strike!
 local TONGUE_REEL_DUR   = 0.18   -- Instant whip-reel straight into the frog's mouth!
-local MOUTH_HOLD_DUR    = 8.50   -- Holds player slowly opening/closing mouth before swallowing
-local SWALLOW_DUR_PLY   = 0.95   -- Gulp transition down the throat into belly (players)
+local MOUTH_HOLD_DUR    = 4.20   -- Holds player briefly opening/closing mouth before swallowing quicker
+local SWALLOW_DUR_PLY   = 0.70   -- Crisp gulp transition down the throat into belly (players)
 local SWALLOW_DUR_NPC   = 0.45   -- Quick gulp straight down for NPCs / enemies!
 local SPITOUT_DUR       = 1.10   -- Gagging recovery after spitting victim out
 
