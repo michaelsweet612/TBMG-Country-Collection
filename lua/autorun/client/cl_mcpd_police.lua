@@ -246,6 +246,7 @@ local function PopulateTBMGSettings(parentScroll)
     OwnerCheckBox(mcpdForm, "Enable MCPD Reinforcements (3+ Stars)", "mcpd_reinforcements")
     mcpdForm:ControlHelp("WARNING: Higher NPCs will cause the game to lag. (Tested by the owner)")
     OwnerNumSlider(mcpdForm, "Max Active MCPD Officers", "mcpd_max_reinforcements", 2, 20, 0)
+    OwnerCheckBox(mcpdForm, "Wanted System Auto-Spawns Police Cars / Vans (Default OFF)", "mcpd_wanted_spawn_cars")
     OwnerNumSlider(mcpdForm, "Max Cop Cars (Cruisers/Interceptors/SUVs)", "mcpd_max_cop_cars", 0, 12, 0)
     OwnerNumSlider(mcpdForm, "Max Armored SWAT Vans (BearCats)", "mcpd_max_swat_vans", 0, 8, 0)
     OwnerNumSlider(mcpdForm, "Max MCPD Police Transport Vans", "mcpd_max_police_vans", 0, 8, 0)
@@ -254,7 +255,7 @@ local function PopulateTBMGSettings(parentScroll)
     OwnerNumSlider(mcpdForm, "6-8★ Max Military Soldiers", "mcpd_max_military_soldiers", 4, 80, 0)
     OwnerNumSlider(mcpdForm, "6-8★ Max Combine Choppers", "mcpd_max_military_choppers", 0, 20, 0)
     OwnerNumSlider(mcpdForm, "6-8★ Max Combine APCs", "mcpd_max_military_apcs", 0, 10, 0)
-    mcpdForm:ControlHelp("Cop cars & police vehicles ONLY spawn when you are driving a vehicle OR after you leave your original wanted area on foot (then stop once backup arrives). Set any vehicle slider to 0 to disable it.")
+    mcpdForm:ControlHelp("When Wanted Auto-Spawns Police Cars is OFF (default), SWAT and backup officers spawn out of sight around the corner on foot and sprint in to intercept you. Enable it to allow cruisers, SWAT vans, semis, and APC roadblocks to auto-spawn during pursuits.")
 
     OwnerComboBox(mcpdForm, "Guard Tic-Tac-Toe Difficulty", "mcpd_ttt_difficulty", {
         { "Easy (Officer is clueless)", "easy" },

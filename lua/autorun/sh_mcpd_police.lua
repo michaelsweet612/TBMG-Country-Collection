@@ -29,6 +29,7 @@ CreateConVar("mcpd_escape_time_low",       "28",     bit.bor(FCVAR_ARCHIVE, FCVA
 CreateConVar("mcpd_escape_time_high",      "48",     bit.bor(FCVAR_ARCHIVE, FCVAR_REPLICATED), "Seconds out of sight to escape 3-5 wanted stars (default 48).", 12, 180)
 CreateConVar("mcpd_escape_time_military",  "75",     bit.bor(FCVAR_ARCHIVE, FCVAR_REPLICATED), "Seconds out of sight to escape 6-8 wanted stars (default 75).", 20, 3600)
 CreateConVar("mcpd_max_reinforcements",    "8",      bit.bor(FCVAR_ARCHIVE, FCVAR_REPLICATED), "Maximum total active MCPD officers allowed when spawning reinforcements.", 2, 20)
+CreateConVar("mcpd_wanted_spawn_cars",     "0",      bit.bor(FCVAR_ARCHIVE, FCVAR_REPLICATED), "Allow the wanted system to auto-spawn police cars, SWAT vans, semis, and APC roadblocks (0 = off [default: SWAT & officers spawn around the corner on foot], 1 = on).", 0, 1)
 CreateConVar("mcpd_max_cop_cars",          "2",      bit.bor(FCVAR_ARCHIVE, FCVAR_REPLICATED), "Maximum active MCPD cop cars / cruisers / Crown Vics / Foot Explorers / Interceptors allowed to auto-spawn (0 = disabled).", 0, 12)
 CreateConVar("mcpd_max_swat_vans",         "1",      bit.bor(FCVAR_ARCHIVE, FCVAR_REPLICATED), "Maximum active MCPD BearCat SWAT Vans allowed to auto-spawn (0 = disabled).", 0, 8)
 CreateConVar("mcpd_max_police_vans",       "1",      bit.bor(FCVAR_ARCHIVE, FCVAR_REPLICATED), "Maximum active MCPD Police Transport Vans allowed to auto-spawn (0 = disabled).", 0, 8)
