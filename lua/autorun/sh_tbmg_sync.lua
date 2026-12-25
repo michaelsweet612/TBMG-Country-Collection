@@ -64,8 +64,8 @@ local K_NAME    = bit.lshift(1, 7)
 local GANG_TO_ID = { [""] = 0, red = 1, green = 2, blue = 3 }
 local ID_TO_GANG = { [0] = "", [1] = "red", [2] = "green", [3] = "blue" }
 
-local SUIT2_TO_ID = { [""] = 0, light = 1, medium = 2, medium2 = 3, heavy = 4 }
-local ID_TO_SUIT2 = { [0] = "", [1] = "light", [2] = "medium", [3] = "medium2", [4] = "heavy" }
+local SUIT2_TO_ID = { [""] = 0, light = 1, medium = 2, medium2 = 3, heavy = 4, juggernaut = 5 }
+local ID_TO_SUIT2 = { [0] = "", [1] = "light", [2] = "medium", [3] = "medium2", [4] = "heavy", [5] = "juggernaut" }
 
 local CIV_LIST = {
     "regular",
@@ -212,8 +212,8 @@ local function WriteRecord(idx, rec, mask, isReset)
         net.WriteUInt(rec.gang or 0, 2)
     end
     if bit.band(mask, K_SUIT2) ~= 0 then
-        net.WriteUInt(math.Clamp(rec.suit2 or 0, 0, 1023), 10)
-        net.WriteUInt(math.Clamp(rec.suit2Max or 0, 0, 1023), 10)
+        net.WriteUInt(math.Clamp(rec.suit2 or 0, 0, 16383), 14)
+        net.WriteUInt(math.Clamp(rec.suit2Max or 0, 0, 16383), 14)
         net.WriteUInt(rec.suit2Style or 0, 3)
     end
     if bit.band(mask, K_STEER) ~= 0 then
@@ -250,8 +250,8 @@ local function ReadRecordInto(targetTable)
         rec.gang = net.ReadUInt(2)
     end
     if bit.band(mask, K_SUIT2) ~= 0 then
-        rec.suit2 = net.ReadUInt(10)
-        rec.suit2Max = net.ReadUInt(10)
+        rec.suit2 = net.ReadUInt(14)
+        rec.suit2Max = net.ReadUInt(14)
         rec.suit2Style = net.ReadUInt(3)
     end
     if bit.band(mask, K_STEER) ~= 0 then
@@ -404,8 +404,8 @@ if SERVER then
     end
 
     function S.SetSuit2(ply, val, maxVal, style)
-        val = math.Clamp(math.ceil(tonumber(val) or 0), 0, 1023)
-        maxVal = math.Clamp(math.ceil(tonumber(maxVal) or 0), 0, 1023)
+        val = math.Clamp(math.ceil(tonumber(val) or 0), 0, 16383)
+        maxVal = math.Clamp(math.ceil(tonumber(maxVal) or 0), 0, 16383)
         local sid = SUIT2_TO_ID[style or ""] or 0
         local existing = IsValid(ply) and State[ply:EntIndex()]
         if val == 0 and maxVal == 0 and sid == 0 and (not existing or existing.ent ~= ply) then return end

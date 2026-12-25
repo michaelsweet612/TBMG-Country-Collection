@@ -29,8 +29,11 @@ hook.Add("HUDPaint", "TBMG_Suit2_Draw", function()
     if value < lastValue then flashUntil = CurTime() + 0.45 end          -- just took a hit
     lastValue = value
 
-    -- the HL2 layout: SUIT is at x 140 and 108 wide; this one sits to its right, the same size
-    local x, y, w, h = Scale(273), Scale(432), Scale(108), Scale(36)
+    -- the HL2 layout: SUIT is at x 140 and 108 wide; this one sits to its right, expanding cleanly for 4-digit armor (e.g. 2000)
+    local numText = tostring(value)
+    surface.SetFont("TBMG_Suit2_Number")
+    local tw = surface.GetTextSize(numText)
+    local x, y, w, h = Scale(273), Scale(432), math.max(Scale(108), Scale(58) + tw), Scale(36)
     draw.RoundedBox(math.max(4, Scale(4)), x, y, w, h, BG)
 
     local color = (value <= A.Max(ply) * 0.25 or CurTime() < flashUntil) and LOW or FG
@@ -42,5 +45,5 @@ hook.Add("HUDPaint", "TBMG_Suit2_Draw", function()
     surface.SetFont("TBMG_Suit2_Number")
     surface.SetTextColor(color.r, color.g, color.b, color.a)
     surface.SetTextPos(x + Scale(50), y + Scale(2))
-    surface.DrawText(tostring(value))
+    surface.DrawText(numText)
 end)
