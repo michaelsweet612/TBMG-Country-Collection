@@ -1,0 +1,11 @@
+"VertexLitGeneric"
+{
+	"$basetexture" "models/tbmg/furry/furry_fur"
+	"$bumpmap" "models/tbmg/furry/furry_eye_normal"
+	"$halflambert" "1"
+	"$selfillum" "1"
+	"$phong" "1"
+	"$phongexponent" "120"
+	"$phongboost" "3.8"
+	"$phongfresnelranges" "[0.50 0.85 1.0]"
+}

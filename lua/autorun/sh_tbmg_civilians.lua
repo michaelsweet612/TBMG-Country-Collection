@@ -348,6 +348,17 @@ list.Set("NPC", "tbmg_furry_hostile", {
     IconOverride = "entities/tbmg_furry_hostile.png",
 })
 
+list.Set("NPC", "tbmg_big_furry", {
+    Name         = "The Big Furry",
+    Class        = "ent_tbmg_big_furry",
+    Category     = CONFIG.Category,
+    SubCategory  = "6. Furries",
+    OnFloor      = true,
+    Offset       = 0,
+    Health       = 5000,
+    IconOverride = "entities/tbmg_big_furry.png",
+})
+
 list.Set("NPC", "tbmg_angel", {
     Name         = "Angel",
     Class        = "ent_tbmg_angel",
@@ -506,6 +517,8 @@ if CLIENT then
     language.Add("ent_tbmg_furry",         "The Furry")
     language.Add("tbmg_furry_hostile",        "Hostile Furry")
     language.Add("ent_tbmg_furry_hostile",    "Hostile Furry")
+    language.Add("tbmg_big_furry",            "The Big Furry")
+    language.Add("ent_tbmg_big_furry",        "The Big Furry")
     language.Add("tbmg_angel",                "Angel")
     language.Add("ent_tbmg_angel",            "Angel")
     language.Add("tbmg_angel_police",         "Angel (MCPD K-9)")
