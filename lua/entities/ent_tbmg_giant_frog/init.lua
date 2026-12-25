@@ -4,17 +4,22 @@ include("shared.lua")
 
 -- ============================================================================
 -- GIANT FROG NPC (ent_tbmg_giant_frog)
---   • Sees a player -> locks onto them & stares for a couple seconds (~2.2s)
+--   • Sculpted bone-rigged realistic Giant Bullfrog (models/tbmg/frog/giant_frog.mdl)
+--   • Sees a player -> locks golden eyes on them & stares for a couple seconds (~2.2s)
 --   • Suddenly shoots its glossy red tongue out VERY fast & whips them right
 --     into its mouth like a real frog catching prey!
---   • Stage 1 (In Mouth): Slowly opens and closes its mouth while keeping the
---     player inside — damage goes down VERY slowly (1 HP / 1.5s).
---   • Stage 2 (Swallowed): After ~8.5s in the mouth, the frog gulps the player
---     down into its bloated belly — THAT is when all the heavy damage starts!
---   • NO interior stomach room — uses the exact Venus Flytrap inside-creature
---     punch & kick mechanic! Mash [CLICK], [E], [R], or [SPACE] to send visible
---     bulges pushing out of the frog's mouth/cheeks (in mouth) or bloated belly
---     (once swallowed) until you burst free!
+--   • Against PLAYERS:
+--       - Stage 1 (In Mouth): Slowly opens and closes its mouth while keeping the
+--         player inside — damage goes down VERY slowly (1 HP / 1.5s).
+--       - Stage 2 (Swallowed): After ~8.5s in the mouth, the frog gulps the player
+--         down into its bloated belly — THAT is when all the heavy damage starts!
+--       - NO interior stomach room — Venus Flytrap-style punch & kick mechanic!
+--   • Against NPCs / ENEMIES:
+--       - Quickly swallows them straight down right after the tongue snatch
+--         (skips holding them in its mouth!) and rapidly digests them.
+--   • On DEATH:
+--       - Does a little jump up into the air with hind legs kicking out and lands
+--         back on the ground sprawled dead!
 -- ============================================================================
 
 local FSTATE_IDLE       = 0
@@ -29,20 +34,21 @@ local FSTATE_DEAD       = 8
 
 local DETECT_RANGE      = 540
 local TONGUE_RANGE      = 440
-local STARE_DURATION    = 2.20   -- Waits a couple seconds staring directly at the player
+local STARE_DURATION    = 2.20   -- Waits a couple seconds staring directly at the target
 local TONGUE_OUT_DUR    = 0.12   -- Blistering fast red tongue strike!
 local TONGUE_REEL_DUR   = 0.18   -- Instant whip-reel straight into the frog's mouth!
 local MOUTH_HOLD_DUR    = 8.50   -- Holds player slowly opening/closing mouth before swallowing
-local SWALLOW_DUR       = 0.95   -- Gulp transition down the throat into belly
-local SPITOUT_DUR       = 1.15   -- Gagging recovery after spitting victim out
+local SWALLOW_DUR_PLY   = 0.95   -- Gulp transition down the throat into belly (players)
+local SWALLOW_DUR_NPC   = 0.45   -- Quick gulp straight down for NPCs / enemies!
+local SPITOUT_DUR       = 1.10   -- Gagging recovery after spitting victim out
 
 local MOUTH_DMG_INT     = 1.50   -- Very slow damage interval in mouth
 local MOUTH_DMG_PLY     = 1      -- Very slow damage per tick in mouth
-local MOUTH_DMG_NPC     = 3
 
-local BELLY_DMG_INT     = 0.65   -- Fast heavy digestion damage once swallowed!
-local BELLY_DMG_PLY     = 7      -- Heavy damage per tick once swallowed
-local BELLY_DMG_NPC     = 22
+local BELLY_DMG_INT_PLY = 0.65   -- Heavy digestion damage once player is swallowed!
+local BELLY_DMG_PLY     = 7
+local BELLY_DMG_INT_NPC = 0.42   -- Rapid digestion for swallowed NPCs / enemies!
+local BELLY_DMG_NPC     = 45
 
 local STRUGGLES_MOUTH   = 10     -- Punches/kicks needed to burst out of the mouth
 local STRUGGLES_BELLY   = 14     -- Total struggles needed once swallowed (at least +6 after gulp)
@@ -77,7 +83,7 @@ function ENT:SnapToFloor()
         if tr.Hit and not tr.StartSolid then
             self:SetPos(tr.HitPos)
             if IsValid(self.Bullseye) then
-                self.Bullseye:SetPos(tr.HitPos + Vector(0, 0, 56))
+                self.Bullseye:SetPos(tr.HitPos + Vector(0, 0, 50))
             end
             return
         end
@@ -92,6 +98,7 @@ function ENT:Initialize()
     self.TrappedEnt        = NULL
     self.HookedVictim      = NULL
     self.ReelStartPos      = Vector(0, 0, 0)
+    self.SwallowDur        = SWALLOW_DUR_PLY
     self.SpawnGraceUntil   = CurTime() + 2.5
     self.NextStrikeAllowed = CurTime() + 2.5
     self.NextIdleCroak     = CurTime() + math.Rand(3.5, 7.5)
@@ -107,7 +114,7 @@ function ENT:Initialize()
     self:SetModel("models/hunter/misc/sphere075x075.mdl")
     self:SetSolid(SOLID_BBOX)
     self:SetMoveType(MOVETYPE_NONE)
-    self:SetCollisionBounds(Vector(-48, -48, 0), Vector(48, 48, 92))
+    self:SetCollisionBounds(Vector(-48, -48, 0), Vector(48, 48, 86))
     self:SetCollisionGroup(COLLISION_GROUP_NONE)
     self:DrawShadow(false)
     self:SetMaxHealth(550)
@@ -126,7 +133,7 @@ function ENT:Initialize()
     self:SetFlinchEnd(0)
     self:SetTrappedVictim(NULL)
     self:SetStareTarget(NULL)
-    self:SetTongueTarget(self:GetPos() + self:GetForward() * 140 + Vector(0, 0, 54))
+    self:SetTongueTarget(self:GetPos() + self:GetForward() * 140 + Vector(0, 0, 48))
 
     self:SnapToFloor()
     timer.Simple(0, function()
@@ -145,14 +152,14 @@ function ENT:CreateNPCTargetBullseye()
     if IsValid(self.Bullseye) then return end
     local bull = ents.Create("npc_bullseye")
     if not IsValid(bull) then return end
-    bull:SetPos(self:GetPos() + Vector(0, 0, 56))
+    bull:SetPos(self:GetPos() + Vector(0, 0, 50))
     bull:SetAngles(self:GetAngles())
     bull:SetKeyValue("spawnflags", "65536")
     bull:SetKeyValue("health", "99999")
     bull:Spawn()
     bull:Activate()
     bull:SetSolid(SOLID_BBOX)
-    bull:SetCollisionBounds(Vector(-36, -36, -24), Vector(36, 36, 36))
+    bull:SetCollisionBounds(Vector(-36, -36, -24), Vector(36, 36, 34))
     bull:SetCollisionGroup(COLLISION_GROUP_WEAPON)
     bull:SetNoDraw(true)
     bull:SetHealth(99999)
@@ -165,13 +172,13 @@ end
 function ENT:GetMouthWorldPos()
     local yawRad = math.rad(self:GetAimYaw())
     local fwd = Vector(math.cos(yawRad), math.sin(yawRad), 0)
-    return self:GetPos() + fwd * 36 + Vector(0, 0, 58)
+    return self:GetPos() + fwd * 42 + Vector(0, 0, 46)
 end
 
 function ENT:GetBellyWorldPos()
     local yawRad = math.rad(self:GetAimYaw())
     local fwd = Vector(math.cos(yawRad), math.sin(yawRad), 0)
-    return self:GetPos() - fwd * 8 + Vector(0, 0, 42)
+    return self:GetPos() - fwd * 4 + Vector(0, 0, 34)
 end
 
 function ENT:IsTargetValidPrey(ent, now)
@@ -181,6 +188,9 @@ function ENT:IsTargetValidPrey(ent, now)
         return (not ignorePly) and ent:Alive()
             and not ent:GetNWBool("TBMG_FrogTrapped", false)
             and not ent:GetNWBool("TBMG_VenusTrapped", false)
+            and not ent:GetNWBool("TBMG_FireBabaTrapped", false)
+            and not ent:GetNWBool("TBMG_DekuLikeTrapped", false)
+            and not ent:GetNWBool("TBMG_GobblerGrabbed", false)
             and not ent:GetNWBool("TBMG_HiddenInBush", false)
             and not (BARNACLE_GIANT and BARNACLE_GIANT.IsPlayerSwallowed(ent))
             and not self:IsVictimSelfImmune(ent, now)
@@ -199,7 +209,7 @@ end
 
 function ENT:HasLineOfSight(ent)
     if not IsValid(ent) then return false end
-    local eyeStart = self:GetPos() + Vector(0, 0, 72)
+    local eyeStart = self:GetPos() + Vector(0, 0, 68)
     local tr = util.TraceLine({
         start  = eyeStart,
         endpos = ent:WorldSpaceCenter(),
@@ -231,7 +241,6 @@ function ENT:HookVictimOnTongue(ent, now)
     if not IsValid(ent) or IsValid(self.TrappedEnt) then return false end
 
     if ent:IsPlayer() and not (BARNACLE_GIANT and BARNACLE_GIANT.IsPlayerEatingEnabled()) then
-        -- Player Eating OFF -> sharp wet tongue slap + yank damage instead of swallowing!
         self:EmitSound("physics/flesh/flesh_squishy_impact_hard" .. math.random(1, 4) .. ".wav", 95, math.random(95, 112), 1.0, CHAN_WEAPON)
         local pullDir = self:GetMouthWorldPos() - ent:WorldSpaceCenter()
         pullDir.z = 0
@@ -276,8 +285,8 @@ function ENT:HookVictimOnTongue(ent, now)
     if ent:IsPlayer() then
         self.SavedMoveType = ent:GetMoveType()
         ent:SetMoveType(MOVETYPE_NONE)
+        ent:SetNoDraw(true)
         ent:SetNotSolid(true)
-        -- Keep victim visible briefly during the 0.18s lightning reel so observers see them whip in!
         ent:SetNWBool("TBMG_FrogTrapped", true)
         ent:SetNWEntity("TBMG_FrogEnt", self)
         ent.TBMG_FrogLastBtns = 0
@@ -308,6 +317,20 @@ function ENT:EnterMouthStage(now)
     end
 
     self.HookedVictim = NULL
+    local mouthPos = self:GetMouthWorldPos()
+
+    -- ENEMIES / NPCs: skip holding them in the mouth — swallow them straight down immediately!
+    if not ent:IsPlayer() then
+        ent:SetNoDraw(true)
+        ent:SetNotSolid(true)
+        local w = ent:GetActiveWeapon()
+        if IsValid(w) then w:SetNoDraw(true) end
+        ent:SetPos(mouthPos - Vector(0, 0, 24))
+        self:StartSwallowStage(now, true)
+        return
+    end
+
+    -- PLAYERS: Stage 1 held in the mouth — slowly opening & closing jaw, very slow damage!
     self:SetFrogState(FSTATE_IN_MOUTH)
     self:SetStateStart(now)
     self:SetJawOpen(0.32)
@@ -318,38 +341,29 @@ function ENT:EnterMouthStage(now)
     self:EmitSound("npc/barnacle/barnacle_crunch2.wav", 90, 76, 0.9, CHAN_WEAPON)
     self:EmitSound("ambient/water/water_splash2.wav", 86, 86, 0.85, CHAN_AUTO)
 
-    local mouthPos = self:GetMouthWorldPos()
-    if ent:IsPlayer() then
-        ent:SetNoDraw(true)
-        ent:SetNotSolid(true)
-        ent:SetMoveType(MOVETYPE_NONE)
-        ent:SetPos(mouthPos - Vector(0, 0, 32))
-        if TBMG_SendGuide then
-            TBMG_SendGuide(ent, "[Giant Frog] Held in its mouth! Mash [CLICK], [E], [R], or [SPACE] to punch & kick out before it swallows you!")
-        end
-    elseif TBMG_IsNPC(ent) then
-        ent:SetNoDraw(true)
-        ent:SetNotSolid(true)
-        local w = ent:GetActiveWeapon()
-        if IsValid(w) then w:SetNoDraw(true) end
-        ent:SetPos(mouthPos - Vector(0, 0, 28))
+    ent:SetNoDraw(true)
+    ent:SetNotSolid(true)
+    ent:SetMoveType(MOVETYPE_NONE)
+    ent:SetPos(mouthPos - Vector(0, 0, 28))
+    if TBMG_SendGuide then
+        TBMG_SendGuide(ent, "[Giant Frog] Held in its mouth! Mash [CLICK], [E], [R], or [SPACE] to punch & kick out before it swallows you!")
     end
 end
 
-function ENT:StartSwallowStage(now)
+function ENT:StartSwallowStage(now, fastForNPC)
     local ent = self.TrappedEnt
     if not IsValid(ent) then
         self:ReleaseVictim(false)
         return
     end
 
+    self.SwallowDur = fastForNPC and SWALLOW_DUR_NPC or SWALLOW_DUR_PLY
     self:SetFrogState(FSTATE_SWALLOWING)
     self:SetStateStart(now)
     self:SetJawOpen(0.0)
 
-    -- Deep unmistakable bullfrog gulp!
-    self:EmitSound("npc/barnacle/barnacle_gulp1.wav", 96, 74, 1.0, CHAN_VOICE)
-    self:EmitSound("npc/barnacle/barnacle_gulp2.wav", 92, 68, 0.95, CHAN_AUTO)
+    self:EmitSound("npc/barnacle/barnacle_gulp1.wav", 96, fastForNPC and 84 or 74, 1.0, CHAN_VOICE)
+    self:EmitSound("npc/barnacle/barnacle_gulp2.wav", 92, fastForNPC and 78 or 68, 0.95, CHAN_AUTO)
 
     if ent:IsPlayer() then
         ent:ViewPunch(Angle(16, math.Rand(-6, 6), 0))
@@ -358,7 +372,7 @@ function ENT:StartSwallowStage(now)
         end
     end
     if BARNACLE_GIANT and BARNACLE_GIANT.EmitCaption then
-        BARNACLE_GIANT.EmitCaption(self, "[Giant Frog swallows prey whole!]", 2.8, 1300, "255,130,95", "frog_gulp", 0.5)
+        BARNACLE_GIANT.EmitCaption(self, "[Giant Frog swallows prey whole!]", 2.6, 1300, "255,130,95", "frog_gulp", 0.5)
     end
 end
 
@@ -373,10 +387,9 @@ function ENT:EnterSwallowedStage(now)
     self:SetStateStart(now)
     self:SetJawOpen(0.0)
 
-    -- Carry over mouth struggle progress, but require at least 6 fresh belly punches so swallowing feels intense!
     local curStruggles = self:GetStruggleCount()
     self:SetStruggleNeeded(math.max(STRUGGLES_BELLY, curStruggles + 6))
-    self.NextDmgAt = now + 0.55
+    self.NextDmgAt = now + (ent:IsPlayer() and 0.55 or 0.35)
 
     self:EmitSound("ambient/levels/canals/toxic_slime_gurgle4.wav", 88, 78, 0.9, CHAN_AUTO)
 end
@@ -390,10 +403,10 @@ function ENT:ReleaseVictim(escapedByStruggle)
 
     local yawRad = math.rad(self:GetAimYaw())
     local fwd = Vector(math.cos(yawRad), math.sin(yawRad), 0)
-    local spitOrigin = self:GetPos() + fwd * 96 + Vector(0, 0, 44)
+    local spitOrigin = self:GetPos() + fwd * 98 + Vector(0, 0, 42)
 
     local tr = util.TraceHull({
-        start  = self:GetPos() + Vector(0, 0, 56),
+        start  = self:GetPos() + Vector(0, 0, 52),
         endpos = spitOrigin,
         mins   = Vector(-16, -16, 0),
         maxs   = Vector(16, 16, 72),
@@ -437,14 +450,24 @@ function ENT:ReleaseVictim(escapedByStruggle)
     end
 
     if not self.IsDead then
-        self.NextStrikeAllowed = now + 3.2
-        self:SetFrogState(FSTATE_SPITOUT)
-        self:SetStateStart(now)
-        self:SetJawOpen(1.0)
-        self:EmitSound("npc/barnacle/barnacle_bark2.wav", 95, 68, 1.0, CHAN_VOICE)
-        self:EmitSound("ambient/water/water_splash1.wav", 92, math.random(84, 98), 0.95, CHAN_AUTO)
-        if BARNACLE_GIANT and BARNACLE_GIANT.EmitCaption then
-            BARNACLE_GIANT.EmitCaption(self, "[Giant Frog coughs up prey!]", 2.4, 1200, "145,255,115", "frog_spit", 0.5)
+        if escapedByStruggle then
+            self.NextStrikeAllowed = now + 3.2
+            self:SetFrogState(FSTATE_SPITOUT)
+            self:SetStateStart(now)
+            self:SetJawOpen(1.0)
+            self:EmitSound("npc/barnacle/barnacle_bark2.wav", 95, 68, 1.0, CHAN_VOICE)
+            self:EmitSound("ambient/water/water_splash1.wav", 92, math.random(84, 98), 0.95, CHAN_AUTO)
+            if BARNACLE_GIANT and BARNACLE_GIANT.EmitCaption then
+                BARNACLE_GIANT.EmitCaption(self, "[Giant Frog coughs up prey!]", 2.4, 1200, "145,255,115", "frog_spit", 0.5)
+            end
+        else
+            -- Victim finished digesting inside -> satisfied burp & return to idle!
+            self.NextStrikeAllowed = now + 1.8
+            self:SetJawOpen(0.0)
+            self:SetStareTarget(NULL)
+            self:SetFrogState(FSTATE_IDLE)
+            self:SetStateStart(now)
+            self:EmitSound("npc/barnacle/barnacle_gulp2.wav", 86, 64, 0.85, CHAN_VOICE)
         end
     end
 end
@@ -468,7 +491,6 @@ function ENT:TriggerStruggleBump(ply)
     self:SetLastBumpTime(now)
     self:SetFlinchEnd(now + 0.24)
 
-    -- Rubbery amphibian drum thump when punching/kicking from inside the mouth or bloated belly!
     self:EmitSound("physics/rubber/rubber_tire_impact_soft" .. math.random(1, 3) .. ".wav", 90, math.random(82, 102), 0.95, CHAN_AUTO)
     self:EmitSound("physics/flesh/flesh_squishy_impact_hard" .. math.random(1, 4) .. ".wav", 82, math.random(76, 94), 0.65, CHAN_WEAPON)
 
@@ -523,24 +545,33 @@ hook.Add("KeyPress", "TBMG_GiantFrogStruggleKey", function(ply, key)
     end
 end)
 
-hook.Add("PlayerDeath", "TBMG_GiantFrogReleaseOnDeath", function(ply)
-    if not IsValid(ply) or not ply:GetNWBool("TBMG_FrogTrapped", false) then return end
-    local frog = ply:GetNWEntity("TBMG_FrogEnt", NULL)
-    if IsValid(frog) and frog.ReleaseVictim then
-        frog:ReleaseVictim(false)
-    else
+local function ClearFrogTrapState(ply)
+    if not IsValid(ply) then return end
+    if ply:GetNWBool("TBMG_FrogTrapped", false) then
+        local frog = ply:GetNWEntity("TBMG_FrogEnt", NULL)
+        if IsValid(frog) and frog.ReleaseVictim then
+            frog:ReleaseVictim(false)
+        end
         ply:SetNWBool("TBMG_FrogTrapped", false)
         ply:SetNWEntity("TBMG_FrogEnt", NULL)
+        ply.TBMG_FrogLastBtns = nil
         ply:SetNoDraw(false)
         ply:SetNotSolid(false)
+        if ply:Alive() and ply:GetMoveType() == MOVETYPE_NONE then
+            ply:SetMoveType(MOVETYPE_WALK)
+        end
     end
-end)
+end
+
+hook.Add("PlayerDeath", "TBMG_GiantFrogReleaseOnDeath", ClearFrogTrapState)
+hook.Add("PlayerSilentDeath", "TBMG_GiantFrogReleaseOnSilentDeath", ClearFrogTrapState)
+hook.Add("PlayerSpawn", "TBMG_GiantFrogClearOnSpawn", ClearFrogTrapState)
+hook.Add("PlayerDisconnected", "TBMG_GiantFrogClearOnDisconnect", ClearFrogTrapState)
 
 function ENT:OnTakeDamage(dmginfo)
     if self.IsDead then return end
     local att = dmginfo:GetAttacker()
     local inf = dmginfo:GetInflictor()
-    -- Trapped victim inside the frog cannot shoot/damage it — only punch & kick to escape!
     if IsValid(self.TrappedEnt) and (att == self.TrappedEnt or inf == self.TrappedEnt) then
         return
     end
@@ -571,8 +602,16 @@ function ENT:OnTakeDamage(dmginfo)
             self.Bullseye:Remove()
             self.Bullseye = nil
         end
-        self:EmitSound("npc/barnacle/barnacle_die1.wav", 95, 72, 1.0, CHAN_VOICE)
-        timer.Simple(3.2, function() if IsValid(self) then self:Remove() end end)
+        -- Death jump launch sound + wet thud when it lands back on the ground dead!
+        self:EmitSound("npc/barnacle/barnacle_die1.wav", 95, 76, 1.0, CHAN_VOICE)
+        self:EmitSound("physics/flesh/flesh_squishy_impact_hard2.wav", 86, 108, 0.8, CHAN_AUTO)
+        timer.Simple(0.62, function()
+            if IsValid(self) then
+                self:EmitSound("physics/body/body_medium_impact_soft" .. math.random(1, 7) .. ".wav", 90, 82, 0.95, CHAN_AUTO)
+                self:EmitSound("physics/flesh/flesh_squishy_impact_hard4.wav", 84, 78, 0.85, CHAN_WEAPON)
+            end
+        end)
+        timer.Simple(3.8, function() if IsValid(self) then self:Remove() end end)
     end
 end
 
@@ -587,7 +626,7 @@ function ENT:OnRemove()
 end
 
 function ENT:AimTowardPoint(pt, turnRate)
-    local eyeOrigin = self:GetPos() + Vector(0, 0, 62)
+    local eyeOrigin = self:GetPos() + Vector(0, 0, 56)
     local delta = pt - eyeOrigin
     local ang = delta:Angle()
     self:SetAimYaw(math.ApproachAngle(self:GetAimYaw(), ang.y, turnRate))
@@ -634,7 +673,6 @@ function ENT:Think()
         self:SetJawOpen(Lerp(0.25, self:GetJawOpen(), 0.0))
         self:SetAimPitch(Lerp(0.15, self:GetAimPitch(), 0.0))
 
-        -- Occasional deep idle bullfrog ribbit/croak
         if now >= (self.NextIdleCroak or 0) then
             self.NextIdleCroak = now + math.Rand(6.5, 11.5)
             self:EmitSound("npc/antlion_grub/squashed.wav", 78, math.random(52, 64), 0.55, CHAN_VOICE)
@@ -655,7 +693,6 @@ function ENT:Think()
             dt = 0.05
             self:AimTowardPoint(prey:WorldSpaceCenter(), 10.0)
             if now >= (self.SpawnGraceUntil or 0) and now >= (self.NextStrikeAllowed or 0) and dist <= TONGUE_RANGE + 55 then
-                -- Spotted a player/NPC! Lock on & stare for a couple of seconds!
                 self:SetStareTarget(prey)
                 self:SetFrogState(FSTATE_STARE)
                 self:SetStateStart(now)
@@ -670,7 +707,6 @@ function ENT:Think()
         end
 
     elseif st == FSTATE_STARE then
-        -- Looks directly at the player and waits a couple seconds (~2.2s) before suddenly shooting its red tongue!
         dt = 0.035
         local target = self:GetStareTarget()
         if not self:IsTargetValidPrey(target, now) then
@@ -699,16 +735,16 @@ function ENT:Think()
             self:SetTongueTarget(aimPt)
         end
 
-        -- Subtle anticipation: lips stay shut until the final 0.15s flash before strike
-        if elapsed >= (STARE_DURATION - 0.14) then
-            self:SetJawOpen(math.Clamp((elapsed - (STARE_DURATION - 0.14)) / 0.14, 0, 0.35))
+        -- Players get the full ~2.2s tense stare; NPCs get a slightly snappier ~1.1s lock-on!
+        local waitDur = target:IsPlayer() and STARE_DURATION or 1.10
+        if elapsed >= (waitDur - 0.14) then
+            self:SetJawOpen(math.Clamp((elapsed - (waitDur - 0.14)) / 0.14, 0, 0.35))
         else
             self:SetJawOpen(0.0)
         end
 
-        if elapsed >= STARE_DURATION then
+        if elapsed >= waitDur then
             if dist <= TONGUE_RANGE + 24 and self:HasLineOfSight(target) then
-                -- SUDDEN LIGHTNING-FAST RED TONGUE STRIKE!
                 local strikePt = target:WorldSpaceCenter() + target:GetVelocity() * 0.06
                 self:AimTowardPoint(strikePt, 45.0)
                 self:SetTongueTarget(strikePt)
@@ -718,23 +754,18 @@ function ENT:Think()
                 self:EmitSound("npc/barnacle/barnacle_tongue_pull2.wav", 95, 145, 1.0, CHAN_WEAPON)
                 self:EmitSound("weapons/crossbow/bolt_fly4.wav", 88, 128, 0.75, CHAN_AUTO)
                 dt = 0.02
-            else
-                -- Target backed just out of tongue reach -> keep staring briefly or drop back to idle
-                if elapsed >= STARE_DURATION + 1.2 then
-                    self:SetStareTarget(NULL)
-                    self:SetFrogState(FSTATE_IDLE)
-                    self:SetStateStart(now)
-                end
+            elseif elapsed >= waitDur + 1.2 then
+                self:SetStareTarget(NULL)
+                self:SetFrogState(FSTATE_IDLE)
+                self:SetStateStart(now)
             end
         end
 
     elseif st == FSTATE_TONGUE_OUT then
-        -- Red tongue shoots out VERY quickly (~0.12s)!
         dt = 0.02
         self:SetJawOpen(1.0)
         local target = self:GetStareTarget()
         if IsValid(target) and self:IsTargetValidPrey(target, now) then
-            -- Micro-track target during the lightning 0.12s snap so moving targets still feel cleanly caught!
             local livePt = target:WorldSpaceCenter()
             if self:GetPos():Distance(livePt) <= TONGUE_RANGE + 45 then
                 self:SetTongueTarget(livePt)
@@ -747,7 +778,6 @@ function ENT:Think()
         local tgtPos   = self:GetTongueTarget()
         local curTip   = LerpVector(frac, mouthPos, tgtPos)
 
-        -- Check hit along the fast extending tongue!
         local hit = nil
         if frac >= 0.35 then
             hit = self:FindTongueHitAt(curTip, 66, now)
@@ -766,7 +796,6 @@ function ENT:Think()
             self:NextThink(now + 0.02)
             return true
         elseif frac >= 1.0 then
-            -- Missed -> snap tongue right back into mouth
             self.HookedVictim = NULL
             self:SetFrogState(FSTATE_TONGUE_REEL)
             self:SetStateStart(now)
@@ -775,7 +804,6 @@ function ENT:Think()
         end
 
     elseif st == FSTATE_TONGUE_REEL then
-        -- Ultra-fast tongue retraction (~0.18s) whipping victim straight into the mouth!
         dt = 0.02
         local frac = math.Clamp(elapsed / TONGUE_REEL_DUR, 0, 1)
         local mouthPos = self:GetMouthWorldPos()
@@ -789,9 +817,9 @@ function ENT:Think()
                 return true
             end
             local eased = frac * frac * (3 - 2 * frac)
-            local pullPos = LerpVector(eased, self.ReelStartPos, mouthPos - Vector(0, 0, 32))
+            local pullPos = LerpVector(eased, self.ReelStartPos, mouthPos - Vector(0, 0, 28))
             victim:SetPos(pullPos)
-            self:SetTongueTarget(pullPos + Vector(0, 0, 32))
+            self:SetTongueTarget(pullPos + Vector(0, 0, 28))
             self:SetJawOpen(Lerp(frac, 1.0, 0.55))
         else
             self:SetJawOpen(Lerp(frac, 1.0, 0.0))
@@ -810,44 +838,35 @@ function ENT:Think()
         end
 
     elseif st == FSTATE_IN_MOUTH then
-        -- Stage 1: Kept inside the Giant Frog's mouth — slowly opening and closing jaw, VERY SLOW damage!
+        -- Stage 1 (Players only): Slowly opens and closes mouth, VERY SLOW damage!
         dt = 0.04
         local victim = self.TrappedEnt
-        local alive = IsValid(victim) and ((victim:IsPlayer() and victim:Alive()) or (TBMG_IsNPC(victim) and victim:Health() > 0))
+        local alive = IsValid(victim) and victim:IsPlayer() and victim:Alive()
         if not alive then
             self:ReleaseVictim(false)
             self:NextThink(now + dt)
             return true
         end
 
-        -- Slowly opens and closes mouth (~2.5s smooth breathing/holding wave!)
         local slowWave = 0.5 - 0.5 * math.cos(elapsed * 2.55)
         self:SetJawOpen(0.06 + slowWave * 0.44)
-        victim:SetPos(self:GetMouthWorldPos() - Vector(0, 0, 32))
+        victim:SetPos(self:GetMouthWorldPos() - Vector(0, 0, 28))
 
-        -- NPCs automatically punch & kick from inside
-        if TBMG_IsNPC(victim) and now >= (self.NextStruggleAt or 0) + 0.45 then
-            self:TriggerStruggleBump(nil)
-        end
-
-        -- VERY SLOW damage while held in the mouth!
         if now >= (self.NextDmgAt or 0) then
             self.NextDmgAt = now + MOUTH_DMG_INT
             local dmg = DamageInfo()
-            dmg:SetDamage(victim:IsPlayer() and MOUTH_DMG_PLY or MOUTH_DMG_NPC)
+            dmg:SetDamage(MOUTH_DMG_PLY)
             dmg:SetDamageType(DMG_GENERIC)
             dmg:SetAttacker(self)
             dmg:SetInflictor(self)
             victim:TakeDamageInfo(dmg)
         end
 
-        -- Eventually the Giant Frog swallows the player down!
         if elapsed >= MOUTH_HOLD_DUR then
-            self:StartSwallowStage(now)
+            self:StartSwallowStage(now, false)
         end
 
     elseif st == FSTATE_SWALLOWING then
-        -- Dramatic ~0.95s gulp transition moving victim down throat into the belly!
         dt = 0.035
         local victim = self.TrappedEnt
         local alive = IsValid(victim) and ((victim:IsPlayer() and victim:Alive()) or (TBMG_IsNPC(victim) and victim:Health() > 0))
@@ -857,9 +876,10 @@ function ENT:Think()
             return true
         end
 
-        local frac = math.Clamp(elapsed / SWALLOW_DUR, 0, 1)
+        local dur  = self.SwallowDur or SWALLOW_DUR_PLY
+        local frac = math.Clamp(elapsed / dur, 0, 1)
         self:SetJawOpen(0.0)
-        local slidePos = LerpVector(frac, self:GetMouthWorldPos() - Vector(0, 0, 32), self:GetBellyWorldPos() - Vector(0, 0, 26))
+        local slidePos = LerpVector(frac, self:GetMouthWorldPos() - Vector(0, 0, 28), self:GetBellyWorldPos() - Vector(0, 0, 24))
         victim:SetPos(slidePos)
 
         if frac >= 1.0 then
@@ -867,7 +887,6 @@ function ENT:Think()
         end
 
     elseif st == FSTATE_SWALLOWED then
-        -- Stage 2: Swallowed down inside the frog's bloated belly — NOW ALL THE HEAVY DAMAGE STARTS!
         dt = 0.04
         local victim = self.TrappedEnt
         local alive = IsValid(victim) and ((victim:IsPlayer() and victim:Alive()) or (TBMG_IsNPC(victim) and victim:Health() > 0))
@@ -878,17 +897,20 @@ function ENT:Think()
         end
 
         self:SetJawOpen(0.0)
-        victim:SetPos(self:GetBellyWorldPos() - Vector(0, 0, 26))
+        victim:SetPos(self:GetBellyWorldPos() - Vector(0, 0, 24))
 
-        -- NPCs keep struggling from inside the belly
-        if TBMG_IsNPC(victim) and now >= (self.NextStruggleAt or 0) + 0.42 then
-            self:TriggerStruggleBump(nil)
+        -- Swallowed NPCs occasionally kick inside before rapidly digesting
+        if TBMG_IsNPC(victim) and now >= (self.NextStruggleAt or 0) + 0.55 then
+            self:SetLastBumpZone(math.random(1, 6))
+            self:SetBumpSeq(self:GetBumpSeq() + 1)
+            self:SetLastBumpTime(now)
+            self.NextStruggleAt = now
         end
 
-        -- HEAVY rapid digestion damage once swallowed!
         if now >= (self.NextDmgAt or 0) then
-            self.NextDmgAt = now + BELLY_DMG_INT
-            local dmgAmount = victim:IsPlayer() and BELLY_DMG_PLY or BELLY_DMG_NPC
+            local isPly = victim:IsPlayer()
+            self.NextDmgAt = now + (isPly and BELLY_DMG_INT_PLY or BELLY_DMG_INT_NPC)
+            local dmgAmount = isPly and BELLY_DMG_PLY or BELLY_DMG_NPC
             if math.random() < 0.45 then
                 self:EmitSound("ambient/levels/canals/toxic_slime_sizzle" .. math.random(2, 4) .. ".wav", 82, math.random(84, 102), 0.72, CHAN_AUTO)
             end
@@ -896,7 +918,6 @@ function ENT:Think()
             dmg:SetDamage(dmgAmount)
             dmg:SetDamageType(DMG_ACID)
             dmg:SetAttacker(self)
-            -- Use TBMG_DigestMark on lethal digestion hit so killfeed shows the digestion icon!
             local willKill = (victim:Health() <= dmgAmount)
             dmg:SetInflictor((willKill and TBMG_DigestMark) and TBMG_DigestMark(self) or self)
             victim:TakeDamageInfo(dmg)

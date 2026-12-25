@@ -1,0 +1,13 @@
+"VertexLitGeneric"
+{
+	"$basetexture" "models/tbmg/frog/frog_skin"
+	"$bumpmap" "models/tbmg/frog/frog_eye_normal"
+	"$halflambert" "1"
+	"$phong" "1"
+	"$phongexponent" "110"
+	"$phongboost" "4.0"
+	"$phongfresnelranges" "[0.55 0.85 1.0]"
+	"$rimlight" "1"
+	"$rimlightexponent" "8"
+	"$rimlightboost" "0.65"
+}
