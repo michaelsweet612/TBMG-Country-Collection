@@ -1,41 +1,99 @@
 include("shared.lua")
 
-local GlowMat = Material("sprites/light_glow02_add")
+local MatGlow = Material("sprites/light_glow02_add")
 
 function ENT:Draw()
     self:DrawModel()
+    if not self:GetNWBool("TBMG_C4Armed", false) then return end
 
-    local armed = self:GetArmed()
-    local ledPos = self:LocalToWorld(Vector(0, 0, 2.2))
+    local now = CurTime()
+    local trig = self:GetNWBool("TBMG_C4Triggered", false)
+    local blink = trig and (math.sin(now * 36) > 0) or (math.sin(now * 4.5) > 0.65)
+    if not blink then return end
 
-    if armed then
-        local left = math.max(0, self:GetDetonateTime() - CurTime())
-        local rate = math.Clamp(16 - left * 2.4, 4, 18)
-        local blink = (math.sin(CurTime() * rate * math.pi) > 0)
-        if blink then
-            render.SetMaterial(GlowMat)
-            render.DrawSprite(ledPos, 18, 18, Color(255, 35, 35, 255))
-        end
-    else
-        render.SetMaterial(GlowMat)
-        render.DrawSprite(ledPos, 10, 10, Color(65, 255, 110, 200))
+    local ledPos = self:GetPos() + self:GetUp() * 2.4 + self:GetForward() * 1.2
+    render.SetMaterial(MatGlow)
+    render.DrawSprite(ledPos, trig and 22 or 14, trig and 22 or 14, Color(255, 35, 25, 240))
+    render.DrawSprite(ledPos, 6, 6, Color(255, 235, 210, 255))
+
+    local dl = DynamicLight(self:EntIndex())
+    if dl then
+        dl.pos        = ledPos
+        dl.r          = 255
+        dl.g          = 35
+        dl.b          = 20
+        dl.brightness = trig and 3.4 or 1.6
+        dl.decay      = 1200
+        dl.size       = trig and 140 or 80
+        dl.dietime    = now + 0.12
+    end
+end
+
+net.Receive("TBMG_C4_Boom", function()
+    local pos = net.ReadVector()
+    local nrm = net.ReadVector()
+
+    local dl = DynamicLight(math.random(72000, 78999))
+    if dl then
+        dl.pos        = pos
+        dl.r          = 255
+        dl.g          = 175
+        dl.b          = 65
+        dl.brightness = 7.5
+        dl.decay      = 2200
+        dl.size       = 680
+        dl.dietime    = CurTime() + 0.4
     end
 
-    local ply = LocalPlayer()
-    if not IsValid(ply) or ply:GetPos():DistToSqr(self:GetPos()) > (260 * 260) then return end
+    local em = ParticleEmitter(pos)
+    if not em then return end
 
-    local ang = (ply:EyePos() - self:GetPos()):Angle()
-    ang:RotateAroundAxis(ang:Forward(), 90)
-    ang:RotateAroundAxis(ang:Right(), -90)
-
-    cam.Start3D2D(self:GetPos() + Vector(0, 0, 10), Angle(0, ang.y, 90), 0.10)
-        if armed then
-            local left = math.max(0, self:GetDetonateTime() - CurTime())
-            draw.RoundedBox(6, -78, -22, 156, 40, Color(160, 18, 18, 225))
-            draw.SimpleText(string.format("C4 ARMED: %.1fs", left), "DermaDefaultBold", 0, -2, Color(255, 245, 120), TEXT_ALIGN_CENTER, TEXT_ALIGN_CENTER)
-        else
-            draw.RoundedBox(6, -72, -20, 144, 34, Color(18, 24, 32, 210))
-            draw.SimpleText("C4  [E] ARM", "DermaDefaultBold", 0, -3, Color(120, 255, 155), TEXT_ALIGN_CENTER, TEXT_ALIGN_CENTER)
+    for i = 1, 28 do
+        local p = em:Add("particles/flamelet" .. math.random(1, 5), pos + VectorRand() * 16)
+        if p then
+            p:SetVelocity(VectorRand() * math.Rand(140, 420) - nrm * math.Rand(80, 260) + Vector(0, 0, math.Rand(40, 180)))
+            p:SetDieTime(math.Rand(0.32, 0.78))
+            p:SetStartAlpha(255)
+            p:SetEndAlpha(0)
+            p:SetStartSize(math.Rand(28, 56))
+            p:SetEndSize(math.Rand(85, 145))
+            p:SetColor(255, math.random(130, 215), 55)
+            p:SetAirResistance(140)
         end
-    cam.End3D2D()
-end
+    end
+
+    for i = 1, 34 do
+        local p = em:Add("particle/smokesprites_000" .. math.random(1, 9), pos + VectorRand() * 24)
+        if p then
+            p:SetVelocity(VectorRand() * math.Rand(80, 280) - nrm * math.Rand(40, 180) + Vector(0, 0, math.Rand(60, 220)))
+            p:SetDieTime(math.Rand(1.6, 3.4))
+            p:SetStartAlpha(200)
+            p:SetEndAlpha(0)
+            p:SetStartSize(math.Rand(36, 68))
+            p:SetEndSize(math.Rand(135, 225))
+            local g = math.random(36, 72)
+            p:SetColor(g, g, g)
+            p:SetAirResistance(90)
+        end
+    end
+
+    for i = 1, 24 do
+        local p = em:Add("effects/spark", pos + VectorRand() * 10)
+        if p then
+            p:SetVelocity(VectorRand() * math.Rand(240, 680) + Vector(0, 0, math.Rand(60, 260)))
+            p:SetDieTime(math.Rand(0.35, 0.85))
+            p:SetStartAlpha(255)
+            p:SetEndAlpha(0)
+            p:SetStartSize(math.Rand(3, 6))
+            p:SetEndSize(1)
+            p:SetStartLength(22)
+            p:SetEndLength(6)
+            p:SetColor(255, 210, 120)
+            p:SetGravity(Vector(0, 0, -560))
+            p:SetCollide(true)
+            p:SetBounce(0.45)
+        end
+    end
+
+    em:Finish()
+end)

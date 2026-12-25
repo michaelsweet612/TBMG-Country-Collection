@@ -39,7 +39,7 @@ util.AddNetworkString("MCPD_SiegeBlastFX")
 
 local CV_SearchEnabled = CreateConVar("tbmg_police_search_mode", "1", bit.bor(FCVAR_ARCHIVE), "Enable automatic MCPD search mode when wanted stars flash.", 0, 1)
 local CV_SiegeEnabled  = CreateConVar("tbmg_police_barricade_siege", "1", bit.bor(FCVAR_ARCHIVE), "Enable MCPD building surround, megaphone negotiation, and SWAT door breaching.", 0, 1)
-local CV_BreachMode    = CreateConVar("tbmg_siege_breach_mode", "0", bit.bor(FCVAR_ARCHIVE), "SWAT siege breach method: 0 = Random (Shotgun/C4), 1 = Always Breaching Shotgun, 2 = Always C4.", 0, 2)
+local CV_BreachMode    = CreateConVar("tbmg_siege_breach_mode", "0", bit.bor(FCVAR_ARCHIVE), "SWAT siege breach method: 0 = Random (Shotgun/C4/Ram), 1 = Breaching Shotgun, 2 = C4, 3 = Battering Ram.", 0, 3)
 
 MCPD_SIEGE = MCPD_SIEGE or {}
 local S = MCPD_SIEGE
@@ -584,6 +584,8 @@ local function CleanupSiege(ply, reasonCooldown)
             rec.state.siegeLocked = nil
         end
         if Alive(rec.npc) then
+            rec.npc:SetNWBool("MCPD_UsingMirrorGun", false)
+            rec.npc:SetNWBool("MCPD_HoldingBatteringRam", false)
             rec.npc._TBMG_SiegeGoal = nil
             rec.npc:StopMoving()
         end
@@ -801,8 +803,11 @@ local function EscalateToSWAT(sg, ply, active, now)
         sg.breachMethod = "shotgun"
     elseif modeCV == 2 then
         sg.breachMethod = "c4"
+    elseif modeCV == 3 then
+        sg.breachMethod = "ram"
     else
-        sg.breachMethod = (math.random(1, 2) == 1) and "shotgun" or "c4"
+        local methods = { "shotgun", "c4", "ram" }
+        sg.breachMethod = methods[math.random(#methods)]
     end
 
     if #sg.swatTeam == 0 then
@@ -810,16 +815,63 @@ local function EscalateToSWAT(sg, ply, active, now)
         return
     end
 
-    -- Equip lead breacher with shotgun if breaching shotgun was chosen
+    -- Equip lead breacher with our tactical Breaching Shotgun or Battering Ram
     local breacher = sg.swatTeam[1]
     if sg.breachMethod == "shotgun" and Alive(breacher.npc) and MCPD_POLICE and MCPD_POLICE.SetMCPDWeapon then
-        MCPD_POLICE.SetMCPDWeapon(breacher.npc, breacher.state, "weapon_shotgun", false)
+        MCPD_POLICE.SetMCPDWeapon(breacher.npc, breacher.state, "weapon_tbmg_breaching_shotgun", false)
+    elseif sg.breachMethod == "ram" and Alive(breacher.npc) then
+        breacher.npc:SetNWBool("MCPD_HoldingBatteringRam", true)
     end
 
     if Alive(breacher.npc) then
         breacher.npc:EmitSound("npc/metropolice/vo/allunitsmovein.wav", 86, 98)
     end
-    SendMegaphoneBanner(ply, "MCPD DISPATCH", "No response from suspect — SWAT team deployed to breach the door!", "swat")
+    SendMegaphoneBanner(ply, "MCPD DISPATCH", "No response from suspect — SWAT team deployed to mirror & breach the door!", "swat")
+end
+
+local function ExecuteRamBreach(sg, ply, now)
+    local door = sg.door
+    local breacher = sg.swatTeam[1]
+    if not (breacher and Alive(breacher.npc)) or not IsValid(door.ent) then
+        CleanupSiege(ply, 10)
+        return
+    end
+
+    FacePos(breacher.npc, door.mid)
+    breacher.npc:StopMoving()
+    breacher.npc:SetNWBool("MCPD_HoldingBatteringRam", true)
+    if MCPD_POLICE and MCPD_POLICE.PlayOneShot then
+        MCPD_POLICE.PlayOneShot(breacher.npc, breacher.state, "kickdoorbaton", false, true)
+    end
+    breacher.npc:EmitSound("npc/metropolice/vo/breakhisdoor.wav", 90, 98)
+
+    local bNpc = breacher.npc
+    local entDoor = door.ent
+    timer.Simple(0.32, function()
+        if not IsValid(entDoor) then return end
+        entDoor:EmitSound("physics/metal/metal_solid_impact_hard4.wav", 104, 84)
+        entDoor:EmitSound("physics/wood/wood_panel_break1.wav", 98, 86)
+        entDoor:EmitSound("physics/wood/wood_crate_break2.wav", 96, 92)
+        util.ScreenShake(door.mid, 10, 10, 0.5, 480)
+
+        local ed = EffectData()
+        ed:SetOrigin(door.mid + door.out * 4)
+        ed:SetNormal(door.out)
+        ed:SetScale(2.4)
+        ed:SetMagnitude(3)
+        util.Effect("MetalSpark", ed, true, true)
+        util.Effect("GlassImpact", ed, true, true)
+
+        BlastDoorWideOpen(door, IsValid(bNpc) and bNpc or game.GetWorld(), 860, false)
+        if IsValid(bNpc) then
+            bNpc:SetNWBool("MCPD_HoldingBatteringRam", false)
+        end
+    end)
+
+    SendMegaphoneBanner(ply, "SWAT BREACH", "SWAT smashed the door open with a Battering Ram — MOVE IN!", "swat")
+    sg.phase = "swat_entry"
+    sg.phaseAt = now
+    sg.entryAt = now + 0.55
 end
 
 local function ExecuteShotgunBreach(sg, ply, now)
@@ -1134,8 +1186,47 @@ local function UpdateSiegeForPlayer(ply, stars, active, now)
         local breacherReady = liveSwat[1].npc:GetPos():DistToSqr(breacherPos) < 85 * 85
         local timedOut = (now - sg.phaseAt) >= 9.0
         if breacherReady or timedOut then
+            -- SWAT deploys Mirror Gun / Optiwand underneath the door before breaching!
+            sg.phase = "swat_mirror"
+            sg.phaseAt = now
+            sg.mirrorReported = false
+            liveSwat[1].npc:StopMoving()
+            FacePos(liveSwat[1].npc, door.mid)
+            liveSwat[1].npc:SetNWBool("MCPD_HoldingBatteringRam", false)
+            liveSwat[1].npc:SetNWBool("MCPD_UsingMirrorGun", true)
+            liveSwat[1].npc:EmitSound("buttons/blip1.wav", 78, 125)
+        end
+        return
+    end
+
+    if sg.phase == "swat_mirror" then
+        local breacher = liveSwat[1].npc
+        breacher:StopMoving()
+        FacePos(breacher, door.mid)
+        for i = 2, #liveSwat do
+            liveSwat[i].npc:SetEnemy(NULL)
+            FacePos(liveSwat[i].npc, door.mid)
+        end
+
+        local elapsed = now - sg.phaseAt
+        if not sg.mirrorReported and elapsed >= 0.95 then
+            sg.mirrorReported = true
+            local civs = CountCiviliansInside(ply, door)
+            local distToDoor = ply:GetPos():Distance(door.mid)
+            breacher:EmitSound("npc/metropolice/vo/investigating10-103.wav", 86, 100)
+            if civs > 0 then
+                SendMegaphoneBanner(ply, "SWAT POINTMAN (MIRROR GUN)", "Optiwand under the door — suspect & civilians inside! Watch your fire on breach!", "mirror")
+            elseif distToDoor < 120 then
+                SendMegaphoneBanner(ply, "SWAT POINTMAN (MIRROR GUN)", "Mirror under the door — suspect is RIGHT behind the door! Breaching now!", "mirror")
+            else
+                SendMegaphoneBanner(ply, "SWAT POINTMAN (MIRROR GUN)", "Optiwand under the door — armed suspect spotted inside! Preparing breach!", "mirror")
+            end
+        elseif elapsed >= 2.5 then
+            breacher:SetNWBool("MCPD_UsingMirrorGun", false)
             if sg.breachMethod == "c4" then
                 PlantBreachingC4(sg, ply, now)
+            elseif sg.breachMethod == "ram" then
+                ExecuteRamBreach(sg, ply, now)
             else
                 ExecuteShotgunBreach(sg, ply, now)
             end

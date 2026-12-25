@@ -25,6 +25,7 @@ local Banner = {
 local MODE_COLORS = {
     demand    = Color(55, 145, 255),
     negotiate = Color(255, 195, 45),
+    mirror    = Color(80, 240, 150),
     swat      = Color(245, 70, 55),
     c4        = Color(255, 85, 30),
     search    = Color(255, 175, 45),
@@ -122,13 +123,108 @@ local function DrawMegaphoneOnOfficer(npc)
     render.SetColorModulation(1, 1, 1)
 end
 
+local function DrawMirrorGunOnSWAT(npc)
+    local parts = CreateMegaphoneModels()
+    if not parts then return end
+
+    local faceAng = npc:GetAngles()
+    local fwd, right = faceAng:Forward(), faceAng:Right()
+    local basePos = npc:GetPos() + Vector(0, 0, 32) + fwd * 12 + right * 6
+    local wandAng = Angle(38, faceAng.y, 0)
+    local wFwd = wandAng:Forward()
+
+    -- Glowing green handheld monitor
+    if IsValid(parts.handle) then
+        local m = Matrix()
+        m:Scale(Vector(0.14, 0.42, 0.30))
+        parts.handle:EnableMatrix("RenderMultiply", m)
+        parts.handle:SetPos(basePos + Vector(0, 0, 4))
+        parts.handle:SetAngles(Angle(-18, faceAng.y, 0))
+        parts.handle:SetupBones()
+        render.SetColorModulation(0.14, 0.92, 0.48)
+        parts.handle:DrawModel()
+    end
+
+    -- Slim black fiber-optic rod angled down underneath the door!
+    if IsValid(parts.body) then
+        local m = Matrix()
+        m:Scale(Vector(0.018, 0.018, 0.65))
+        parts.body:EnableMatrix("RenderMultiply", m)
+        local rAng = Angle(wandAng.p, wandAng.y, 0)
+        rAng:RotateAroundAxis(rAng:Right(), 90)
+        parts.body:SetPos(basePos + wFwd * 16)
+        parts.body:SetAngles(rAng)
+        parts.body:SetupBones()
+        render.SetColorModulation(0.12, 0.13, 0.15)
+        parts.body:DrawModel()
+    end
+
+    -- Glowing green camera lens tip right at floor gap under door
+    local tipPos = basePos + wFwd * 34
+    render.SetMaterial(MatSpriteGlow)
+    render.DrawSprite(tipPos, 14, 14, Color(65, 255, 130, 225))
+    render.SetColorModulation(1, 1, 1)
+end
+
+local function DrawBatteringRamOnSWAT(npc)
+    local parts = CreateMegaphoneModels()
+    if not parts then return end
+
+    local faceAng = npc:GetAngles()
+    local fwd, right = faceAng:Forward(), faceAng:Right()
+    local ramPos = npc:GetPos() + Vector(0, 0, 42) + fwd * 16 + right * 4
+    local rAng = Angle(faceAng.p, faceAng.y, 0)
+    rAng:RotateAroundAxis(rAng:Right(), 90)
+
+    -- Heavy black steel ram cylinder
+    if IsValid(parts.body) then
+        local m = Matrix()
+        m:Scale(Vector(0.095, 0.095, 0.42))
+        parts.body:EnableMatrix("RenderMultiply", m)
+        parts.body:SetPos(ramPos)
+        parts.body:SetAngles(rAng)
+        parts.body:SetupBones()
+        render.SetColorModulation(0.12, 0.13, 0.15)
+        parts.body:DrawModel()
+
+        -- High-vis yellow collar near impact head
+        local ym = Matrix()
+        ym:Scale(Vector(0.102, 0.102, 0.04))
+        parts.body:EnableMatrix("RenderMultiply", ym)
+        parts.body:SetPos(ramPos + fwd * 9)
+        parts.body:SetAngles(rAng)
+        parts.body:SetupBones()
+        render.SetColorModulation(0.92, 0.72, 0.12)
+        parts.body:DrawModel()
+    end
+
+    -- Flat impact face
+    if IsValid(parts.handle) then
+        local m = Matrix()
+        m:Scale(Vector(0.18, 0.36, 0.36))
+        parts.handle:EnableMatrix("RenderMultiply", m)
+        parts.handle:SetPos(ramPos + fwd * 13)
+        parts.handle:SetAngles(faceAng)
+        parts.handle:SetupBones()
+        render.SetColorModulation(0.24, 0.26, 0.30)
+        parts.handle:DrawModel()
+    end
+    render.SetColorModulation(1, 1, 1)
+end
+
 hook.Add("PostDrawOpaqueRenderables", "MCPD_Siege_DrawMegaphoneAndC4", function()
     local now = CurTime()
 
-    -- Draw megaphone on any officer currently speaking through it
+    -- Draw megaphone, mirror gun, or battering ram on SWAT/MCPD officers
     for _, ent in ipairs(ents.FindByClass("npc_metropolice")) do
-        if IsValid(ent) and ent:GetNWBool("MCPD_HoldingMegaphone", false) then
-            DrawMegaphoneOnOfficer(ent)
+        if IsValid(ent) then
+            if ent:GetNWBool("MCPD_HoldingMegaphone", false) then
+                DrawMegaphoneOnOfficer(ent)
+            elseif ent:GetNWBool("MCPD_UsingMirrorGun", false) then
+                DrawMirrorGunOnSWAT(ent)
+            elseif ent:GetNWBool("MCPD_HoldingBatteringRam", false) then
+                DrawBatteringRamOnSWAT(ent)
+            end
         end
     end
 
