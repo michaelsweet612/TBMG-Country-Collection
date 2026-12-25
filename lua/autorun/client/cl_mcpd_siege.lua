@@ -124,92 +124,51 @@ local function DrawMegaphoneOnOfficer(npc)
 end
 
 local function DrawMirrorGunOnSWAT(npc)
-    local parts = CreateMegaphoneModels()
-    if not parts then return end
+    if TBMG_GetOptiwandMeshes then
+        local meshes, mat = TBMG_GetOptiwandMeshes()
+        if meshes and meshes.live and mat then
+            local faceAng = npc:GetAngles()
+            local fwd, right = faceAng:Forward(), faceAng:Right()
+            local basePos = npc:GetPos() + Vector(0, 0, 32) + fwd * 12 + right * 6
+            local wandAng = Angle(36, faceAng.y, 0)
 
-    local faceAng = npc:GetAngles()
-    local fwd, right = faceAng:Forward(), faceAng:Right()
-    local basePos = npc:GetPos() + Vector(0, 0, 32) + fwd * 12 + right * 6
-    local wandAng = Angle(38, faceAng.y, 0)
-    local wFwd = wandAng:Forward()
+            local m = Matrix()
+            m:Translate(basePos)
+            m:Rotate(wandAng)
+            m:Scale(Vector(0.95, 0.95, 0.95))
+            render.SetMaterial(mat)
+            render.SetColorModulation(1, 1, 1)
+            cam.PushModelMatrix(m)
+                meshes.live:Draw()
+            cam.PopModelMatrix()
 
-    -- Glowing green handheld monitor
-    if IsValid(parts.handle) then
-        local m = Matrix()
-        m:Scale(Vector(0.14, 0.42, 0.30))
-        parts.handle:EnableMatrix("RenderMultiply", m)
-        parts.handle:SetPos(basePos + Vector(0, 0, 4))
-        parts.handle:SetAngles(Angle(-18, faceAng.y, 0))
-        parts.handle:SetupBones()
-        render.SetColorModulation(0.14, 0.92, 0.48)
-        parts.handle:DrawModel()
+            local tipPos = basePos + wandAng:Forward() * 26
+            render.SetMaterial(MatSpriteGlow)
+            render.DrawSprite(tipPos, 14, 14, Color(65, 255, 130, 225))
+            return
+        end
     end
-
-    -- Slim black fiber-optic rod angled down underneath the door!
-    if IsValid(parts.body) then
-        local m = Matrix()
-        m:Scale(Vector(0.018, 0.018, 0.65))
-        parts.body:EnableMatrix("RenderMultiply", m)
-        local rAng = Angle(wandAng.p, wandAng.y, 0)
-        rAng:RotateAroundAxis(rAng:Right(), 90)
-        parts.body:SetPos(basePos + wFwd * 16)
-        parts.body:SetAngles(rAng)
-        parts.body:SetupBones()
-        render.SetColorModulation(0.12, 0.13, 0.15)
-        parts.body:DrawModel()
-    end
-
-    -- Glowing green camera lens tip right at floor gap under door
-    local tipPos = basePos + wFwd * 34
-    render.SetMaterial(MatSpriteGlow)
-    render.DrawSprite(tipPos, 14, 14, Color(65, 255, 130, 225))
-    render.SetColorModulation(1, 1, 1)
 end
 
 local function DrawBatteringRamOnSWAT(npc)
-    local parts = CreateMegaphoneModels()
-    if not parts then return end
-
-    local faceAng = npc:GetAngles()
-    local fwd, right = faceAng:Forward(), faceAng:Right()
-    local ramPos = npc:GetPos() + Vector(0, 0, 42) + fwd * 16 + right * 4
-    local rAng = Angle(faceAng.p, faceAng.y, 0)
-    rAng:RotateAroundAxis(rAng:Right(), 90)
-
-    -- Heavy black steel ram cylinder
-    if IsValid(parts.body) then
-        local m = Matrix()
-        m:Scale(Vector(0.095, 0.095, 0.42))
-        parts.body:EnableMatrix("RenderMultiply", m)
-        parts.body:SetPos(ramPos)
-        parts.body:SetAngles(rAng)
-        parts.body:SetupBones()
-        render.SetColorModulation(0.12, 0.13, 0.15)
-        parts.body:DrawModel()
-
-        -- High-vis yellow collar near impact head
-        local ym = Matrix()
-        ym:Scale(Vector(0.102, 0.102, 0.04))
-        parts.body:EnableMatrix("RenderMultiply", ym)
-        parts.body:SetPos(ramPos + fwd * 9)
-        parts.body:SetAngles(rAng)
-        parts.body:SetupBones()
-        render.SetColorModulation(0.92, 0.72, 0.12)
-        parts.body:DrawModel()
+    if TBMG_GetRamMesh then
+        local meshObj, mat = TBMG_GetRamMesh()
+        if meshObj and mat then
+            local faceAng = npc:GetAngles()
+            local fwd, right = faceAng:Forward(), faceAng:Right()
+            local ramPos = npc:GetPos() + Vector(0, 0, 44) + fwd * 16 + right * 4
+            local m = Matrix()
+            m:Translate(ramPos)
+            m:Rotate(Angle(0, faceAng.y, 0))
+            m:Scale(Vector(0.95, 0.95, 0.95))
+            render.SetMaterial(mat)
+            render.SetColorModulation(1, 1, 1)
+            cam.PushModelMatrix(m)
+                meshObj:Draw()
+            cam.PopModelMatrix()
+            return
+        end
     end
-
-    -- Flat impact face
-    if IsValid(parts.handle) then
-        local m = Matrix()
-        m:Scale(Vector(0.18, 0.36, 0.36))
-        parts.handle:EnableMatrix("RenderMultiply", m)
-        parts.handle:SetPos(ramPos + fwd * 13)
-        parts.handle:SetAngles(faceAng)
-        parts.handle:SetupBones()
-        render.SetColorModulation(0.24, 0.26, 0.30)
-        parts.handle:DrawModel()
-    end
-    render.SetColorModulation(1, 1, 1)
 end
 
 hook.Add("PostDrawOpaqueRenderables", "MCPD_Siege_DrawMegaphoneAndC4", function()
@@ -228,9 +187,24 @@ hook.Add("PostDrawOpaqueRenderables", "MCPD_Siege_DrawMegaphoneAndC4", function(
         end
     end
 
-    -- Draw blinking red armed LED on planted SWAT breaching C4 charges
+    -- Draw sleek studio-shaded C4 brick & blinking red LED on planted SWAT breaching C4 charges
     for _, ent in ipairs(ents.FindByClass("prop_dynamic")) do
         if IsValid(ent) and ent:GetNWBool("MCPD_SiegeC4", false) then
+            if TBMG_GetC4Meshes then
+                local meshes, mat = TBMG_GetC4Meshes()
+                if meshes and meshes.brick and mat then
+                    local m = Matrix()
+                    m:Translate(ent:GetPos())
+                    m:Rotate(ent:GetAngles())
+                    m:Scale(Vector(0.95, 0.95, 0.95))
+                    render.SetMaterial(mat)
+                    render.SetColorModulation(1, 1, 1)
+                    cam.PushModelMatrix(m)
+                        meshes.brick:Draw()
+                    cam.PopModelMatrix()
+                end
+            end
+
             local detTime = ent:GetNWFloat("MCPD_SiegeC4DetTime", now + 2)
             local rem = math.max(0.05, detTime - now)
             local rate = math.Clamp(3.5 + (3.4 - rem) * 3.8, 3.5, 16)
