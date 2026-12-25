@@ -1367,10 +1367,10 @@ function ENT:Draw(flags)
     -- Always draw rear mouth cavity bowl (strictly inside outer shell -> seals side/back corners with zero gaps!)
     DrawStaticIMesh(MESH_THROAT_BACK, self.LastHeadPos, headAng, headBulge)
 
-    -- 3B. VISIBLE TRAPPED PLAYER / NPC AVATAR STRUGGLING INSIDE THE MOUTH WHILE BEING EATEN!
+    -- 3B. VISIBLE TRAPPED PLAYER / NPC AVATAR STRUGGLING INSIDE THE MOUTH (other players & NPCs; hide local player's own avatar!)
     if chomping then
         local victim = self:GetTrappedVictim()
-        local avMdl  = self:EnsureTrappedAvatar(victim)
+        local avMdl  = (victim ~= LocalPlayer()) and self:EnsureTrappedAvatar(victim) or nil
         if IsValid(avMdl) then
             -- Lay avatar curled/sideways across the wide 74-unit interior mouth behind the front shark teeth!
             local thrash = math_sin(now * 16.0)

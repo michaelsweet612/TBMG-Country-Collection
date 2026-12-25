@@ -298,7 +298,27 @@ end)
 
 hook.Add("PrePlayerDraw", "BarnacleGiant_HideSwallowedPlayersFromOutsiders", function(ply)
     local lp = LocalPlayer()
-    if not IsValid(lp) or ply == lp then return end
+    if not IsValid(lp) then return end
+
+    -- Never draw the local player's own avatar while trapped/eaten inside any creature or stomach!
+    if ply == lp then
+        if ply:GetNWBool("TBMG_FrogTrapped", false)
+            or ply:GetNWBool("TBMG_FireBabaTrapped", false)
+            or ply:GetNWBool("TBMG_DekuLikeTrapped", false) then
+            return true
+        end
+        if ply:GetNWBool("TBMG_VenusTrapped", false) then
+            local trap = ply:GetNWEntity("TBMG_VenusTrapEnt", NULL)
+            if not (IsValid(trap) and trap.ShowsHeld and trap:ShowsHeld()) then
+                return true
+            end
+        end
+        if ply:GetNWBool("BG_Swallowed", false) and not ply:GetNWBool("TBMG_GobblerGrabbed", false) then
+            return true
+        end
+        return
+    end
+
     if not ply:GetNWBool("BG_Swallowed", false) then return end
     local victimStomach = ply:GetNWEntity("BG_ActiveStomach", NULL)
     if not IsValid(victimStomach) then return end

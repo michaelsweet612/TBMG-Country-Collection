@@ -945,7 +945,7 @@ function ENT:Draw(flags)
     -- 4B. VISIBLE STRUGGLING PLAYER / NPC AVATAR PEEKING INSIDE WHILE BEING CHEWED!
     if chomping then
         local victim = self:GetTrappedVictim()
-        local avMdl  = self:EnsureTrappedAvatar(victim)
+        local avMdl  = (victim ~= LocalPlayer()) and self:EnsureTrappedAvatar(victim) or nil
         if IsValid(avMdl) then
             local thrash = math_sin(now * 16.0)
             local avAng  = Angle(22 + thrash * 14, baseYaw + now * 85, math_cos(now * 13.0) * 18)

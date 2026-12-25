@@ -274,6 +274,13 @@ function BARNACLE_GIANT.CanGrabPlayer(ply, barnacle)
     if (TBMG_IsAIDisabled and TBMG_IsAIDisabled()) or (TBMG_IgnorePlayers and TBMG_IgnorePlayers()) then return false end
     if not IsValid(ply) or not ply:IsPlayer() or not ply:Alive() then return false end
     if SwallowedPlayers[ply] ~= nil then return false end
+    if ply:GetNWBool("TBMG_FrogTrapped", false)
+        or ply:GetNWBool("TBMG_VenusTrapped", false)
+        or ply:GetNWBool("TBMG_FireBabaTrapped", false)
+        or ply:GetNWBool("TBMG_DekuLikeTrapped", false)
+        or ply:GetNWBool("TBMG_GobblerGrabbed", false) then
+        return false
+    end
     if ply:InVehicle() then return false end
     if ply:GetMoveType() == MOVETYPE_NOCLIP then return false end
     if CurTime() < (ply.BG_ImmuneUntil or 0) then return false end
@@ -287,6 +294,7 @@ function BARNACLE_GIANT.CanGrabNPC(ent, barnacle)
     if not TBMG_IsNPC(ent) then return false end
     if ent:Health() <= 0 then return false end
     if SwallowedNPCs[ent] ~= nil then return false end
+    if ent.TBMG_FrogCaptured or ent.TBMG_VenusCaptured then return false end
     -- Angel has a stomach of his own, but he can still be eaten
     if (ent.IsGiantBarnacle and not ent.IsAngelWolf) or ent.BG_BullseyeOwner then return false end
     if UNEATABLE_NPC_CLASSES[ent:GetClass()] then return false end
