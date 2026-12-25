@@ -120,10 +120,10 @@ end
 
 function SWEP:Initialize()
     self:ApplyOwnerHoldType()
-    self:SetReloadStartTime(0)
-    self:SetReloadFinishTime(0)
-    self:SetLastShotTime(0)
-    self:SetBarrelHeat(0)
+    if self.SetReloadStartTime then self:SetReloadStartTime(0) end
+    if self.SetReloadFinishTime then self:SetReloadFinishTime(0) end
+    if self.SetLastShotTime then self:SetLastShotTime(0) end
+    if self.SetBarrelHeat then self:SetBarrelHeat(0) end
     self:SetColor(Color(255, 255, 255, 255))
     self._SpinAngle = 0
     self._SpinSpeed = 0
@@ -139,8 +139,8 @@ function SWEP:Deploy()
 end
 
 function SWEP:Holster()
-    self:SetReloadStartTime(0)
-    self:SetReloadFinishTime(0)
+    if self.SetReloadStartTime then self:SetReloadStartTime(0) end
+    if self.SetReloadFinishTime then self:SetReloadFinishTime(0) end
     return true
 end
 
@@ -157,7 +157,8 @@ function SWEP:StartBoxReload()
     local owner = self:GetOwner()
     if not IsValid(owner) or not owner:IsPlayer() then return end
     local now = CurTime()
-    if now < self:GetReloadFinishTime() then return end
+    local finishCur = (self.GetReloadFinishTime and self:GetReloadFinishTime()) or 0
+    if now < finishCur then return end
     if self:Clip1() >= MAG_SIZE then return end
     if owner:GetAmmoCount(self.Primary.Ammo) <= 0 then return end
 
@@ -165,8 +166,8 @@ function SWEP:StartBoxReload()
     self:EmitSound("weapons/ar2/ar2_reload_rotate.wav", 80, 76, 0.95, CHAN_WEAPON)
 
     local finish = now + RELOAD_DUR
-    self:SetReloadStartTime(now)
-    self:SetReloadFinishTime(finish)
+    if self.SetReloadStartTime then self:SetReloadStartTime(now) end
+    if self.SetReloadFinishTime then self:SetReloadFinishTime(finish) end
     self:SetNextPrimaryFire(finish)
 
     if SERVER then
@@ -175,20 +176,20 @@ function SWEP:StartBoxReload()
         -- Unlatch & pull green box off bottom
         timer.Simple(0.55, function()
             if not IsValid(wepRef) or not IsValid(plyRef) or wepRef:GetOwner() ~= plyRef then return end
-            if wepRef:GetReloadStartTime() ~= now then return end
+            if ((wepRef.GetReloadStartTime and wepRef:GetReloadStartTime()) or 0) ~= now then return end
             wepRef:EmitSound("physics/metal/weapon_impact_soft2.wav", 76, 88, 0.85, CHAN_ITEM)
         end)
         -- Slam fresh green box back onto bottom rail!
         timer.Simple(1.68, function()
             if not IsValid(wepRef) or not IsValid(plyRef) or wepRef:GetOwner() ~= plyRef then return end
-            if wepRef:GetReloadStartTime() ~= now then return end
+            if ((wepRef.GetReloadStartTime and wepRef:GetReloadStartTime()) or 0) ~= now then return end
             wepRef:EmitSound("weapons/ar2/ar2_reload_push.wav", 82, 72, 0.98, CHAN_WEAPON)
             wepRef:EmitSound("weapons/smg1/switch_single.wav", 76, 84, 0.90, CHAN_ITEM)
         end)
         -- Refill 200-round magazine cleanly at completion
         timer.Simple(RELOAD_DUR - 0.12, function()
             if not IsValid(wepRef) or not IsValid(plyRef) or wepRef:GetOwner() ~= plyRef then return end
-            if wepRef:GetReloadStartTime() ~= now then return end
+            if ((wepRef.GetReloadStartTime and wepRef:GetReloadStartTime()) or 0) ~= now then return end
             local cur  = wepRef:Clip1()
             local res  = plyRef:GetAmmoCount(wepRef.Primary.Ammo)
             local take = math.min(math.max(0, MAG_SIZE - cur), res)
@@ -206,7 +207,7 @@ end
 
 function SWEP:PrimaryAttack(npcShootPos, npcShootDir)
     local now = CurTime()
-    if now < self:GetReloadFinishTime() then return end
+    if now < ((self.GetReloadFinishTime and self:GetReloadFinishTime()) or 0) then return end
 
     local owner = self:GetOwner()
     if not IsValid(owner) then return end
@@ -217,8 +218,8 @@ function SWEP:PrimaryAttack(npcShootPos, npcShootDir)
         if not isPly then
             self:EmitSound("weapons/ar2/ar2_reload_rotate.wav", 78, 76, 0.9, CHAN_WEAPON)
             self:SetClip1(MAG_SIZE)
-            self:SetReloadStartTime(now)
-            self:SetReloadFinishTime(now + RELOAD_DUR)
+            if self.SetReloadStartTime then self:SetReloadStartTime(now) end
+            if self.SetReloadFinishTime then self:SetReloadFinishTime(now + RELOAD_DUR) end
             self:SetNextPrimaryFire(now + RELOAD_DUR)
             return
         end
@@ -265,10 +266,11 @@ function SWEP:PrimaryAttack(npcShootPos, npcShootDir)
     if isPly then owner:LagCompensation(false) end
 
     self:TakePrimaryAmmo(1)
-    self:SetLastShotTime(now)
-    local nextHeat = math.min(1, math.max(0, self:GetBarrelHeat() - (now - (self._LastHeatTick or now)) * 0.35) + 0.065)
+    if self.SetLastShotTime then self:SetLastShotTime(now) end
+    local curHeat = (self.GetBarrelHeat and self:GetBarrelHeat()) or 0
+    local nextHeat = math.min(1, math.max(0, curHeat - (now - (self._LastHeatTick or now)) * 0.35) + 0.065)
     self._LastHeatTick = now
-    self:SetBarrelHeat(nextHeat)
+    if self.SetBarrelHeat then self:SetBarrelHeat(nextHeat) end
 
     if isPly then
         owner:SetAnimation(PLAYER_ATTACK1)
@@ -284,7 +286,7 @@ end
 function SWEP:SecondaryAttack()
     local now = CurTime()
     self:SetNextSecondaryFire(now + 0.14)
-    self:SetLastShotTime(now)
+    if self.SetLastShotTime then self:SetLastShotTime(now) end
     self:EmitSound("npc/turret_floor/click1.wav", 70, 128, 0.45, CHAN_ITEM)
 end
 
@@ -296,11 +298,12 @@ end
 function SWEP:Think()
     if SERVER then
         local now = CurTime()
-        local curHeat = self:GetBarrelHeat()
-        if curHeat > 0 and (now - self:GetLastShotTime()) > 0.25 then
+        local curHeat = (self.GetBarrelHeat and self:GetBarrelHeat()) or 0
+        local lastShot = (self.GetLastShotTime and self:GetLastShotTime()) or 0
+        if curHeat > 0 and (now - lastShot) > 0.25 then
             local dt = now - (self._LastHeatTick or now)
             self._LastHeatTick = now
-            self:SetBarrelHeat(math.max(0, curHeat - dt * 0.38))
+            if self.SetBarrelHeat then self:SetBarrelHeat(math.max(0, curHeat - dt * 0.38)) end
         end
     end
 end
@@ -560,8 +563,8 @@ if CLIENT then
     --   magVisible   : false briefly while swapping the empty box for a fresh box off-screen
     local function ComputeReloadAnim(wep)
         local now = CurTime()
-        local t0 = wep:GetReloadStartTime()
-        local t1 = wep:GetReloadFinishTime()
+        local t0 = (wep.GetReloadStartTime and wep:GetReloadStartTime()) or 0
+        local t1 = (wep.GetReloadFinishTime and wep:GetReloadFinishTime()) or 0
         if t1 <= t0 or now >= t1 or now < t0 then
             return nil, nil, true
         end
@@ -622,7 +625,8 @@ if CLIENT then
         local now = CurTime()
         local dt = math.Clamp(now - (wep._LastFrame or now), 0, 0.08)
         wep._LastFrame = now
-        local firing = (now - wep:GetLastShotTime()) < 0.16
+        local lastShot = (wep.GetLastShotTime and wep:GetLastShotTime()) or 0
+        local firing = (now - lastShot) < 0.16
         local targetSpeed = firing and 1180 or 0
         local rate = firing and 10.0 or 2.4
         wep._SpinSpeed = Lerp(math.min(1, dt * rate), wep._SpinSpeed or 0, targetSpeed)
@@ -638,7 +642,8 @@ if CLIENT then
         local gunMatrix = gunOff and (baseMatrix * gunOff) or baseMatrix
 
         -- Crisp backward recoil kick along -X when firing
-        local shotAge = CurTime() - wep:GetLastShotTime()
+        local lastShot = (wep.GetLastShotTime and wep:GetLastShotTime()) or 0
+        local shotAge = CurTime() - lastShot
         if shotAge >= 0 and shotAge < 0.065 then
             local k = math.sin((shotAge / 0.065) * math.pi)
             local kick = Matrix()
@@ -676,7 +681,7 @@ if CLIENT then
             meshes.barrel:Draw()
         cam.PopModelMatrix()
 
-        local heat = wep:GetBarrelHeat()
+        local heat = (wep.GetBarrelHeat and wep:GetBarrelHeat()) or 0
         if heat > 0.18 then
             render.SetBlend(math.Clamp((heat - 0.18) * 0.85, 0, 0.72))
             render.SetColorModulation(1, 1, 1)
