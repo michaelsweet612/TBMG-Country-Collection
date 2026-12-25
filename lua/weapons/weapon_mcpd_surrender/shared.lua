@@ -50,6 +50,18 @@ SWEP.Secondary.DefaultClip  = -1
 SWEP.Secondary.Automatic    = false
 SWEP.Secondary.Ammo         = "none"
 
+if CLIENT then
+    local SelectIconMat = Material("entities/weapon_mcpd_surrender.png", "noclamp smooth")
+    function SWEP:DrawWeaponSelection(x, y, wide, tall, alpha)
+        local size = math.min(wide, tall) - 8
+        local ix = x + math.floor((wide - size) * 0.5)
+        local iy = y + math.floor((tall - size) * 0.5)
+        surface.SetDrawColor(255, 255, 255, alpha)
+        surface.SetMaterial(SelectIconMat)
+        surface.DrawTexturedRect(ix, iy, size, size)
+    end
+end
+
 -- Exact c_hands finger & arm bone pose (hides SMG model via ValveBiped.base scale)
 SWEP.ViewModelBoneMods = {
     ["ValveBiped.base"]            = { scale = Vector(0.009, 0.009, 0.009), pos = Vector(0, 0, 0), angle = Angle(0, 0, 0) },
