@@ -23,12 +23,12 @@ local VSTATE_DIZZY    = 5
 local VSTATE_DEAD     = 6
 
 local STRUGGLES_NEEDED = 10
-local MAX_NECK_REACH   = 192   -- Strict physical vine length limit (cannot lunge past its neck!)
-local LUNGE_RANGE      = 192
-local COOLDOWN_CLOSE   = 9.0   -- 9s when target is right up close (<= 95u)
-local COOLDOWN_FAR     = 16.0  -- 16s when target is at outer neck reach (>= 192u)
-local CD_DIST_CLOSE    = 95
-local CD_DIST_FAR      = 192
+local MAX_NECK_REACH   = 265   -- Extended articulated zig-zag vine lunge reach!
+local LUNGE_RANGE      = 265
+local COOLDOWN_CLOSE   = 9.0   -- 9s when target is right up close (<= 110u)
+local COOLDOWN_FAR     = 15.0  -- 15s when target is at outer neck reach (>= 265u)
+local CD_DIST_CLOSE    = 110
+local CD_DIST_FAR      = 265
 
 function ENT:GetDynamicLungeCooldown(dist)
     local frac = math.Clamp((dist - CD_DIST_CLOSE) / (CD_DIST_FAR - CD_DIST_CLOSE), 0, 1)
@@ -155,9 +155,10 @@ function ENT:GetHeadWorldPos()
     local yawRad = math.rad(self:GetAimYaw())
     local fwd = Vector(math.cos(yawRad), math.sin(yawRad), 0)
     if self:GetTrapState() == VSTATE_CHOMPING then
-        return self:GetPos() + fwd * 6 + Vector(0, 0, 80)
+        -- Lays its head down lower while gently chewing & containing prey
+        return self:GetPos() + fwd * 48 + Vector(0, 0, 56)
     end
-    return self:GetPos() + fwd * 56 + Vector(0, 0, 82)
+    return self:GetPos() + fwd * 54 + Vector(0, 0, 92)
 end
 
 function ENT:CaptureVictim(ent)
@@ -745,9 +746,10 @@ function ENT:Think()
         end
 
     elseif st == VSTATE_LUNGE then
-        -- Sweeps jaws forward and slams shut — checks CONTINUOUSLY along the lunge path so close targets NEVER get missed!
+        -- Sweeps jaws way out forward and slams shut — checks CONTINUOUSLY along the extended lunge path!
         dt = 0.025
-        local frac = math.Clamp(elapsed / 0.22, 0, 1)
+        local lungeDur = 0.26
+        local frac = math.Clamp(elapsed / lungeDur, 0, 1)
         self:SetJawOpen(Lerp(frac, 1.0, 0.02))
 
         local basePos   = self:GetPos()
@@ -758,19 +760,19 @@ function ENT:Think()
         local curHead   = LerpVector(frac, startPos, strikePos)
 
         -- Mid-sweep contact grab: if the lunging head passes through a close-up player/NPC, chomp immediately!
-        if frac >= 0.22 then
-            local midHit = self:FindBiteVictimAt(curHead, 72, now)
+        if frac >= 0.18 then
+            local midHit = self:FindBiteVictimAt(curHead, 74, now)
             if IsValid(midHit) and self:HandleBiteHit(midHit, now) then
                 self:NextThink(now + 0.04)
                 return true
             end
         end
 
-        if elapsed >= 0.22 then
+        if elapsed >= lungeDur then
             -- Final snap check at BOTH the lunge endpoint AND the close-front bite zone directly in front of the plant!
-            local caught = self:FindBiteVictimAt(strikePos, 92, now)
+            local caught = self:FindBiteVictimAt(strikePos, 96, now)
             if not IsValid(caught) then
-                caught = self:FindBiteVictimAt(basePos + fwd * 64 + Vector(0, 0, 44), 86, now)
+                caught = self:FindBiteVictimAt(basePos + fwd * 68 + Vector(0, 0, 44), 88, now)
             end
             if not IsValid(caught) and IsValid(self.LungeTarget) then
                 local lt = self.LungeTarget
@@ -779,7 +781,7 @@ function ENT:Think()
                 if ok and not self:IsVictimSelfImmune(lt, now) then
                     local nearStrike = lt:NearestPoint(strikePos):Distance(strikePos)
                     local nearBase   = lt:NearestPoint(basePos + fwd * 50 + Vector(0, 0, 48)):Distance(basePos + fwd * 50 + Vector(0, 0, 48))
-                    if nearStrike <= 96 or nearBase <= 92 then
+                    if nearStrike <= 102 or nearBase <= 94 then
                         caught = lt
                     end
                 end
@@ -806,10 +808,10 @@ function ENT:Think()
             return true
         end
 
-        -- Tight chewing jaw motion while neck crunches back and head leans steeply downward (slight avatar peek!)
-        local chewWave = math.max(0, math.sin(now * 5.5))
-        self:SetJawOpen(0.09 + chewWave * chewWave * 0.13)
-        victim:SetPos(self:GetHeadWorldPos() - Vector(0, 0, 36))
+        -- Keeps jaws mostly closed, chewing very lightly to keep the victim tightly contained!
+        local chewWave = 0.5 - 0.5 * math.cos(now * 4.4)
+        self:SetJawOpen(0.015 + chewWave * 0.085)
+        victim:SetPos(self:GetHeadWorldPos() - Vector(0, 0, 30))
 
         -- NPCs automatically struggle & make visible bumps on the plant's head!
         if TBMG_IsNPC(victim) and now >= (self.NextStruggleAt or 0) + 0.35 then
