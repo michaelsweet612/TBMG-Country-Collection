@@ -7015,7 +7015,7 @@ end
 local CREATURE_SAFE_DIST = {
     ent_barnacle_hydra         = 610, -- Safely outside Hydra's massive 540u triple-head grab range!
     ent_barnacle_plant         = 360, -- Well outside 240u lunge!
-    ent_tbmg_venus_flytrap     = 265, -- Safely outside Venus Flytrap's 192u lunge!
+    ent_tbmg_venus_flytrap     = 315, -- Safely outside Venus Flytrap's extended 265u zig-zag lunge!
     ent_tbmg_civilian_gobbler  = 255, -- Safely outside Civilian Gobbler grab/bite reach!
     ent_zelda_firebaba         = 295, -- Outside Fire Baba's chomp reach!
     ent_zelda_firebaba_head    = 255, -- Outside detached head leap reach!
