@@ -22,7 +22,15 @@ Do **not** use GitHub's green "Code → Download ZIP" button or the "Source code
 
 Keep the folder named exactly `npc_grigori_brother`, or the addon won't find itself. If you have an old standalone `mcpd_police` addon, delete it first, they fight each other.
 
-To update, delete the old folder and put the new one in.
+To update, delete the old folder and put the new one in — or run the PowerShell one-command updater below.
+
+### Quick Update (PowerShell)
+
+Close Garry's Mod, open **PowerShell**, and paste this command to automatically download and install the latest release into your `garrysmod/addons/npc_grigori_brother` folder (works even if Steam is on another drive):
+
+```powershell
+$ErrorActionPreference='Stop'; [Net.ServicePointManager]::SecurityProtocol=[Net.SecurityProtocolType]::Tls12; if(Get-Process gmod -ErrorAction SilentlyContinue){Write-Warning 'Close Garrys Mod first, then re-run this command.'; return}; $libs=@('C:\Program Files (x86)\Steam','C:\Program Files\Steam'); $vdf='C:\Program Files (x86)\Steam\steamapps\libraryfolders.vdf'; if(Test-Path $vdf){$libs+=([regex]::Matches((Get-Content $vdf -Raw),'"path"\s+"([^"]+)"')|%{$_.Groups[1].Value -replace '\\\\','\'})}; $addons=$libs|Select-Object -Unique|ForEach-Object{Join-Path $_ 'steamapps\common\GarrysMod\garrysmod\addons'}|Where-Object{Test-Path $_}|Select-Object -First 1; if(-not $addons){throw 'Could not find GarrysMod\garrysmod\addons automatically.'}; $rel=Invoke-RestMethod 'https://api.github.com/repos/michaelsweet612/TBMG-Country-Collection/releases/latest' -Headers @{'User-Agent'='TBMG-Updater'}; $asset=$rel.assets|Where-Object{$_.name -eq 'npc_grigori_brother.zip'}|Select-Object -First 1; if(-not $asset){throw 'npc_grigori_brother.zip not found on latest release.'}; $zip=Join-Path $env:TEMP 'npc_grigori_brother_latest.zip'; $dst=Join-Path $addons 'npc_grigori_brother'; Write-Host "Downloading $($rel.tag_name)..." -ForegroundColor Cyan; Invoke-WebRequest -Uri $asset.browser_download_url -OutFile $zip -UseBasicParsing; if(Test-Path $dst){Remove-Item $dst -Recurse -Force}; New-Item -ItemType Directory -Path $dst -Force|Out-Null; Write-Host "Extracting to $dst..." -ForegroundColor Cyan; Expand-Archive -Path $zip -DestinationPath $dst -Force; Remove-Item $zip -Force; Write-Host "Updated TBMG Country Collection to $($rel.tag_name)!" -ForegroundColor Green
+```
 
 ## What's in it
 
