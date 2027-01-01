@@ -27,6 +27,20 @@ TBMG_ROE = {
         "299 Dollar Hotdog", "One Cent Discount", "TBMG Coin", "Free Tier Respawn", "Definitely Not IA",
         "Internal Affairs Ghost", "Fake Static", "Loud Music Hater", "Big Chair", "Hollow Ketchup",
         "Beef Trigger", "Rocket",
+        -- random household & hardware nonsense
+        "Soggy Cardboard", "Ceiling Tile", "Wobbly Table", "Carpet Sample", "Loose Doorknob",
+        "Garage Opener", "Blender Lid", "Unplugged Router", "Broken Escalator", "Squeaky Wheel",
+        "Plywood Sheet", "Garden Hose", "Step Ladder", "Duct Tape", "Zip Tie",
+        "Screen Door", "Window Blinds", "Pool Noodle", "Folding Chair", "Shopping Receipt",
+        -- chaotic food & snack nonsense
+        "Lukewarm Soup", "Mystery Meatball", "Gas Station Sushi", "Burnt Toast", "Extra Pickles",
+        "Stale Crouton", "Warm Mayonnaise", "Emergency Bagel", "Suspicious Meatloaf", "Floor Pretzel",
+        "Crunchy Water", "Half Eaten Taco", "Soggy Waffle", "Cold Fries", "Free Refill",
+        -- pure unhinged nonsense & street absurdities
+        "Sideways Brick", "Leftover WiFi", "Expired Coupon", "Bluetooth Toaster", "Haunted Printer",
+        "Check Engine Light", "Low Battery", "Speed Bump", "Pothole Inspector", "Parking Ticket",
+        "Unpaid Toll", "Plastic Fork", "Rubber Duck", "Traffic Light", "Wet Floor Sign",
+        "Fire Hydrant", "Dumpster Fire", "Cardboard Box", "Lost Luggage", "Missing Texture",
     },
 
     Surnames = {
@@ -42,6 +56,8 @@ TBMG_ROE = {
     RareNames = {
         "Officer Officer", "Normal Guy", "Richie McGee VI (Undercover)", "Tonko McGee",
         "Internal Affairs (Real?)", "[NAMETAG MISSING]",
+        "Error 404 McGee", "Chief Microwave", "Definitely A Civilian",
+        "Three Raccoons In A Vest", "Forgot My Badge",
     },
 
     -- ---------------------------------------------------------------- warnings
