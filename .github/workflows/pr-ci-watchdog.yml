@@ -17,6 +17,7 @@ on:
       - "Code report"
       - "Security report"
       - "Audits"
+      - "Workflow lint"
     types: [completed]
   schedule:
     - cron: "0 */6 * * *"
@@ -40,7 +41,7 @@ jobs:
   watchdog:
     if: >-
       github.event_name != 'workflow_run' ||
-      github.event.workflow_run.conclusion != 'success'
+      contains(fromJSON('["failure", "timed_out", "startup_failure", "action_required"]'), github.event.workflow_run.conclusion)
     runs-on: ubuntu-latest
     timeout-minutes: 10
     permissions:
@@ -49,11 +50,14 @@ jobs:
       issues: write
       pull-requests: read
     concurrency:
-      group: pr-ci-watchdog
-      cancel-in-progress: false
+      group: pr-ci-watchdog-${{ github.event.pull_request.number || 'live' }}
+      cancel-in-progress: ${{ github.event_name == 'pull_request' }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
+          filter: blob:none
+          sparse-checkout: |
+            .github/scripts
           persist-credentials: false
 
       - name: "Run PR & CI Watchdog"
