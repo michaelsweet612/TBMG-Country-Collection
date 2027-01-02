@@ -2,9 +2,17 @@ name: Release zip
 
 # When a release is published, attach two zips: the full mod (drop into garrysmod/addons) and the GM Publisher
 # one (game files only, checked against what a GMA accepts, for uploading to the Workshop).
+# To rebuild them for a release that already exists (a failed upload, a missing file), run this by hand and
+# give it the tag, for example v1.3.7.
 on:
   release:
     types: [published]
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: "Release tag to build and attach the zips to, e.g. v1.3.7"
+        required: true
+        type: string
 
 permissions:
   contents: read
@@ -12,18 +20,23 @@ permissions:
 jobs:
   zip:
     runs-on: ubuntu-latest
-    timeout-minutes: 15
+    timeout-minutes: 10
     permissions:
-      contents: write          # to attach the zip to the release
+      contents: write          # to attach the zips to the release
+    # one build per release; a second one waits instead of both uploading at once
+    concurrency:
+      group: release-zip-${{ github.event.release.tag_name || inputs.tag }}
+      cancel-in-progress: false
+    env:
+      GH_TOKEN: ${{ github.token }}
+      TAG: ${{ github.event.release.tag_name || inputs.tag }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
+          ref: ${{ github.event.release.tag_name || inputs.tag }}    # build exactly what was released
           persist-credentials: false
 
       - name: Build both zips and attach them
-        env:
-          GH_TOKEN: ${{ github.token }}
-          TAG: ${{ github.event.release.tag_name }}
         run: |
           # fails on its own if a file that a GMA can't hold got in
           python3 tools/package_release.py .
