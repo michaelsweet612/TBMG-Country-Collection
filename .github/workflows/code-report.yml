@@ -5,7 +5,7 @@ on:
   push:
     branches: [main]
   pull_request:          # a practice run: prints what it finds, opens nothing
-    paths: ["lua/**", "gamemodes/**", "tools/**", ".github/scripts/report.py", ".github/scripts/glualint.json", ".github/workflows/code-report.yml", ".github/actions/glualint/**"]
+    paths: ["lua/**", "gamemodes/**", "tools/**", "materials/**", "models/**", "sound/**", ".github/scripts/report.py", ".github/scripts/glualint.json", ".github/workflows/code-report.yml", ".github/actions/glualint/**"]
   schedule:
     - cron: "0 13 * * 3"
   workflow_dispatch:
@@ -29,6 +29,16 @@ jobs:
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
+          filter: blob:none
+          sparse-checkout: |
+            .github/actions
+            .github/scripts
+            gamemodes
+            lua
+            materials
+            models
+            sound
+            tools
           persist-credentials: false
 
       - uses: ./.github/actions/glualint
@@ -37,7 +47,7 @@ jobs:
         run: |
           echo "pyflakes==4.1.0 --hash=sha256:b2e05e6bac8e49b67be2a6ffa63422c60f7193fc72e8180255907b41ec997dc1" > "$RUNNER_TEMP/requirements.txt"
           python3 -m venv "$RUNNER_TEMP/venv"
-          "$RUNNER_TEMP/venv/bin/pip" install -q --require-hashes -r "$RUNNER_TEMP/requirements.txt"
+          "$RUNNER_TEMP/venv/bin/pip" install -q --no-cache-dir --require-hashes -r "$RUNNER_TEMP/requirements.txt"
           echo "$RUNNER_TEMP/venv/bin" >> "$GITHUB_PATH"
 
       - name: Look for code mistakes
