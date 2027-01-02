@@ -41,6 +41,8 @@ local NextRequestId  = 1
 
 local HOSTILE_CREATURE_CLASSES = {
     ent_tbmg_venus_flytrap     = "a giant Venus Flytrap",
+    ent_tbmg_giant_frog        = "a Giant Bullfrog",
+    ent_tbmg_big_furry         = "a Big Furry",
     ent_tbmg_highland_worm     = "the giant Highland Worm boss",
     ent_tbmg_queen_bee         = "the Queen Bee boss",
     ent_tbmg_killer_bee        = "a Killer Bee",

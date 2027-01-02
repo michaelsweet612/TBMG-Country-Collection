@@ -72,9 +72,13 @@ if SERVER then
             if ent:GetMoveType() == MOVETYPE_NOCLIP then return false end
             if ent:GetNWBool("TBMG_EchidnaTrapped", false) then return false end
             if ent:GetNWBool("TBMG_FrogTrapped", false) then return false end
-            if ent:GetNWBool("BarnacleSwallowed", false) then return false end
+            if ent:GetNWBool("BG_Swallowed", false) then return false end
             if ent:GetNWBool("TBMG_VenusTrapped", false) then return false end
-            if ent:GetNWBool("TBMG_FurryTrapped", false) then return false end
+            if ent:GetNWBool("TBMG_BigFurryTrapped", false) then return false end
+            if ent:GetNWBool("TBMG_FurryGrabbed", false) then return false end
+            if ent:GetNWBool("TBMG_DekuTrapped", false) then return false end
+            if ent:GetNWBool("TBMG_FireBabaTrapped", false) then return false end
+            if ent:GetNWBool("TBMG_GobblerGrabbed", false) then return false end
             if (ent._tbmgEchidnaEscapeImmunity or 0) > CurTime() then return false end
             return true
         end
@@ -104,7 +108,13 @@ if SERVER then
                 if IsValid(ply) and ply:Alive() and ply:GetMoveType() ~= MOVETYPE_NOCLIP
                     and not ply:GetNWBool("TBMG_EchidnaTrapped", false)
                     and not ply:GetNWBool("TBMG_FrogTrapped", false)
-                    and not ply:GetNWBool("BarnacleSwallowed", false)
+                    and not ply:GetNWBool("BG_Swallowed", false)
+                    and not ply:GetNWBool("TBMG_VenusTrapped", false)
+                    and not ply:GetNWBool("TBMG_BigFurryTrapped", false)
+                    and not ply:GetNWBool("TBMG_FurryGrabbed", false)
+                    and not ply:GetNWBool("TBMG_DekuTrapped", false)
+                    and not ply:GetNWBool("TBMG_FireBabaTrapped", false)
+                    and not ply:GetNWBool("TBMG_GobblerGrabbed", false)
                 then
                     local d = myPos:Distance(ply:GetPos())
                     if d < bestDist then

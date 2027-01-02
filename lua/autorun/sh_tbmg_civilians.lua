@@ -5,6 +5,8 @@
     Stock `npc_citizen` and `npc_metropolice` remain 100% untouched!
 ===========================================================================--]]
 
+if SERVER then AddCSLuaFile() end
+
 TBMG_CIVILIANS = TBMG_CIVILIANS or {}
 
 CreateConVar("tbmg_civ_random_call_cops", "0", bit.bor(FCVAR_ARCHIVE, FCVAR_REPLICATED), "Rare 5% chance civilians randomly call MCPD on you for silly neighborhood accusations (0 = off [default], 1 = on).")

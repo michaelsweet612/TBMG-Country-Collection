@@ -304,8 +304,10 @@ hook.Add("PrePlayerDraw", "BarnacleGiant_HideSwallowedPlayersFromOutsiders", fun
     if ply == lp then
         if ply:GetNWBool("TBMG_FrogTrapped", false)
             or ply:GetNWBool("TBMG_EchidnaTrapped", false)
+            or ply:GetNWBool("TBMG_BigFurryTrapped", false)
+            or ply:GetNWBool("TBMG_FurryGrabbed", false)
             or ply:GetNWBool("TBMG_FireBabaTrapped", false)
-            or ply:GetNWBool("TBMG_DekuLikeTrapped", false) then
+            or ply:GetNWBool("TBMG_DekuTrapped", false) then
             return true
         end
         if ply:GetNWBool("TBMG_VenusTrapped", false) then

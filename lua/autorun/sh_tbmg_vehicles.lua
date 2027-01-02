@@ -7,6 +7,8 @@
     and smooth player driving physics!
 ===========================================================================--]]
 
+if SERVER then AddCSLuaFile() end
+
 TBMG_VEHICLES = TBMG_VEHICLES or {}
 
 local VEHICLE_CATALOG = {

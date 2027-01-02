@@ -55,7 +55,10 @@ function SWEP:PrimaryAttack()
             rocket:SetOwner(owner)
             rocket.Shooter = owner
             rocket:Spawn()
-            rocket:GetPhysicsObject():SetVelocity(owner:GetAimVector() * 1500)
+            local phys = rocket:GetPhysicsObject()
+            if IsValid(phys) then
+                phys:SetVelocity(owner:GetAimVector() * 1500)
+            end
         end
     end
     owner:ViewPunch(Angle(-2, 0, 0))

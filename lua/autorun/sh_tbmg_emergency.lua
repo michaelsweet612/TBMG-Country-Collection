@@ -5,6 +5,8 @@
       Q -> NPCs -> TbMg's Country Collection -> 4C. Emergency Services (EMS & Fire)
 ===========================================================================--]]
 
+if SERVER then AddCSLuaFile() end
+
 TBMG_EMERGENCY = TBMG_EMERGENCY or {}
 
 CreateConVar("tbmg_ems_enabled",           "1",    bit.bor(FCVAR_ARCHIVE, FCVAR_REPLICATED), "Enable Witness -> MCPD -> EMS Ambulance body dispatch & movable dead NPC ragdolls (1 = on [default], 0 = off).")

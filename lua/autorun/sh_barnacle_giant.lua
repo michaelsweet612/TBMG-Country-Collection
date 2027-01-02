@@ -14,6 +14,8 @@
       - Hold 'C' right-click "Barnacle Options" + Context Menu settings icon
 ===========================================================================--]]
 
+if SERVER then AddCSLuaFile() end
+
 BARNACLE_GIANT = BARNACLE_GIANT or {}
 
 -- ============================================================================

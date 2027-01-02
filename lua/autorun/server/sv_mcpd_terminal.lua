@@ -84,6 +84,9 @@ local OVERWATCH_PA_PRESETS = {
 
 local TBMG_CREATURE_LABELS = {
     ent_tbmg_venus_flytrap     = "Venus Flytrap",
+    ent_tbmg_giant_frog        = "Giant Bullfrog",
+    ent_tbmg_big_furry         = "Big Furry",
+    ent_tbmg_civilian_gobbler  = "Civilian Gobbler",
     ent_tbmg_highland_worm     = "Highland Worm (Boss)",
     ent_tbmg_queen_bee         = "Queen Bee (Boss)",
     ent_tbmg_killer_bee        = "Killer Bee",
@@ -537,6 +540,9 @@ function MCPD_POLICE.StartCivilWar(reason, initiatorPly, isPermanent)
 
     local CIVIL_WAR_HOSTILE_CREATURES = {
         ent_tbmg_venus_flytrap     = true,
+        ent_tbmg_giant_frog        = true,
+        ent_tbmg_big_furry         = true,
+        ent_tbmg_civilian_gobbler  = true,
         ent_tbmg_highland_worm     = true,
         ent_tbmg_queen_bee         = true,
         ent_tbmg_killer_bee        = true,

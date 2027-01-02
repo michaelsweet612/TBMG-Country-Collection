@@ -5,6 +5,7 @@
     worked out a little each frame so there is no hitch, then kept for every visit.
 ===========================================================================--]]
 
+if SERVER then AddCSLuaFile() return end
 if not CLIENT then return end
 
 TBMG_INTESTINE = TBMG_INTESTINE or {}

@@ -15,6 +15,8 @@
           * `lipsync = "..."` (10 Hz amplitude digits 0-9 driving facial flexes).
 ===========================================================================--]]
 
+if SERVER then AddCSLuaFile() end
+
 NPC_GRIGORI_BROTHER = NPC_GRIGORI_BROTHER or {}
 
 -- ============================================================================
