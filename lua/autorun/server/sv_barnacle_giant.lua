@@ -275,6 +275,7 @@ function BARNACLE_GIANT.CanGrabPlayer(ply, barnacle)
     if not IsValid(ply) or not ply:IsPlayer() or not ply:Alive() then return false end
     if SwallowedPlayers[ply] ~= nil then return false end
     if ply:GetNWBool("TBMG_FrogTrapped", false)
+        or ply:GetNWBool("TBMG_EchidnaTrapped", false)
         or ply:GetNWBool("TBMG_VenusTrapped", false)
         or ply:GetNWBool("TBMG_FireBabaTrapped", false)
         or ply:GetNWBool("TBMG_DekuLikeTrapped", false)

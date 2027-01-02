@@ -7016,6 +7016,10 @@ local CREATURE_SAFE_DIST = {
     ent_barnacle_hydra         = 610, -- Safely outside Hydra's massive 540u triple-head grab range!
     ent_barnacle_plant         = 360, -- Well outside 240u lunge!
     ent_tbmg_venus_flytrap     = 315, -- Safely outside Venus Flytrap's extended 265u zig-zag lunge!
+    ent_tbmg_highland_worm     = 390, -- Safely outside Highland Worm's Canyon/Cliff Crunch lunge!
+    ent_tbmg_queen_bee         = 340, -- Safely outside Queen Bee's Royal Slam & Hive Grab!
+    ent_tbmg_killer_bee        = 240, -- Engage buzzing Killer Bee minions!
+    ent_tbmg_ouroboros         = 420, -- Safely outside Ouroboros's Tail-Maw Lunge & Serpent Bind!
     ent_tbmg_civilian_gobbler  = 255, -- Safely outside Civilian Gobbler grab/bite reach!
     ent_zelda_firebaba         = 295, -- Outside Fire Baba's chomp reach!
     ent_zelda_firebaba_head    = 255, -- Outside detached head leap reach!
@@ -7972,6 +7976,7 @@ concommand.Add("tbmg_cleanup_creatures", function(ply)
         "ent_zelda_firebaba", "ent_zelda_firebaba_head",
         "ent_tbmg_venus_flytrap", "ent_tbmg_carnivorous_plant", "ent_tbmg_stalk_plant", "ent_tbmg_carnivorous_platform", "ent_tbmg_juniper", "ent_tbmg_suspicious_plant", "ent_tbmg_suspicious_flower",
         "ent_tbmg_furry", "ent_tbmg_furry_hostile", "ent_tbmg_headcrab_dumb", "ent_tbmg_headcrab_smart",
+        "ent_tbmg_highland_worm", "ent_tbmg_queen_bee", "ent_tbmg_killer_bee", "ent_tbmg_ouroboros",
     }
     local n = 0
     for _, cls in ipairs(classes) do
