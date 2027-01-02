@@ -21,7 +21,7 @@ if not CLIENT then return end
 
 TBMG_LIVE_ICONS = TBMG_LIVE_ICONS or {}
 
-local STUDIO_VERSION  = 19
+local STUDIO_VERSION  = 20
 local ICON_SIZE       = 256
 local FRAMES_PER_SNAP = 2
 local CACHE_ROOT      = "tbmg_live_icons"
@@ -638,6 +638,10 @@ local KEY_ALIASES = {
     ent_tbmg_suspicious_plant   = "tbmg_suspicious_plant",
     ent_tbmg_suspicious_flower  = "tbmg_suspicious_flower",
     ent_tbmg_venus_flytrap      = "tbmg_venus_flytrap",
+    ent_tbmg_highland_worm      = "tbmg_highland_worm",
+    ent_tbmg_queen_bee          = "tbmg_queen_bee",
+    ent_tbmg_killer_bee         = "tbmg_killer_bee",
+    ent_tbmg_ouroboros          = "tbmg_ouroboros",
     ent_zelda_dekulike          = "zelda_dekulike",
     ent_zelda_firebaba          = "zelda_firebaba",
     -- Q -> Vehicles tab aliases (all 17 TBMG vehicles)
@@ -1432,6 +1436,38 @@ local STUDIO_SPECS = {
         lookOffset = Vector(18, 0, 68),
         fov = 43,
         backdrop = "emerald",
+    },
+    tbmg_highland_worm = {
+        kind = "simple_model",
+        model = "models/tbmg/echidna/highland_worm.mdl",
+        camOffset = Vector(185, -185, 115),
+        lookOffset = Vector(12, 0, 86),
+        fov = 42,
+        backdrop = "emerald",
+    },
+    tbmg_queen_bee = {
+        kind = "simple_model",
+        model = "models/tbmg/echidna/queen_bee.mdl",
+        camOffset = Vector(145, -125, 86),
+        lookOffset = Vector(-8, 0, 64),
+        fov = 41,
+        backdrop = "warm",
+    },
+    tbmg_killer_bee = {
+        kind = "simple_model",
+        model = "models/tbmg/echidna/killer_bee.mdl",
+        camOffset = Vector(64, -52, 42),
+        lookOffset = Vector(-4, 0, 26),
+        fov = 40,
+        backdrop = "warm",
+    },
+    tbmg_ouroboros = {
+        kind = "simple_model",
+        model = "models/tbmg/echidna/ouroboros.mdl",
+        camOffset = Vector(195, -120, 102),
+        lookOffset = Vector(-8, 8, 74),
+        fov = 42,
+        backdrop = "cool",
     },
     tbmg_furry = {
         kind = "entity",

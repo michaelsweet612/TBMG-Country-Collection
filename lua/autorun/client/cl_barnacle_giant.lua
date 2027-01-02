@@ -303,6 +303,7 @@ hook.Add("PrePlayerDraw", "BarnacleGiant_HideSwallowedPlayersFromOutsiders", fun
     -- Never draw the local player's own avatar while trapped/eaten inside any creature or stomach!
     if ply == lp then
         if ply:GetNWBool("TBMG_FrogTrapped", false)
+            or ply:GetNWBool("TBMG_EchidnaTrapped", false)
             or ply:GetNWBool("TBMG_FireBabaTrapped", false)
             or ply:GetNWBool("TBMG_DekuLikeTrapped", false) then
             return true

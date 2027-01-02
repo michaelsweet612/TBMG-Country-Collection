@@ -84,6 +84,10 @@ local OVERWATCH_PA_PRESETS = {
 
 local TBMG_CREATURE_LABELS = {
     ent_tbmg_venus_flytrap     = "Venus Flytrap",
+    ent_tbmg_highland_worm     = "Highland Worm (Boss)",
+    ent_tbmg_queen_bee         = "Queen Bee (Boss)",
+    ent_tbmg_killer_bee        = "Killer Bee",
+    ent_tbmg_ouroboros         = "Ouroboros (Final Boss)",
     ent_tbmg_carnivorous_plant = "Carnivorous Plant",
     ent_tbmg_stalk_plant = "Carnivorous Stalk",
     ent_tbmg_carnivorous_platform = "Carnivorous Platform",
@@ -533,6 +537,10 @@ function MCPD_POLICE.StartCivilWar(reason, initiatorPly, isPermanent)
 
     local CIVIL_WAR_HOSTILE_CREATURES = {
         ent_tbmg_venus_flytrap     = true,
+        ent_tbmg_highland_worm     = true,
+        ent_tbmg_queen_bee         = true,
+        ent_tbmg_killer_bee        = true,
+        ent_tbmg_ouroboros         = true,
         ent_tbmg_carnivorous_plant = true,
         ent_tbmg_stalk_plant       = true,
         ent_tbmg_carnivorous_platform       = true,

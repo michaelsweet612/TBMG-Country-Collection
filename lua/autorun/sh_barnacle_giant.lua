@@ -924,6 +924,52 @@ list.Set("NPC", "tbmg_the_g", {
     IconOverride = "entities/tbmg_the_g.png",
 })
 
+list.Set("NPC", "tbmg_highland_worm", {
+    Name         = "Highland Worm (Boss)",
+    Class        = "ent_tbmg_highland_worm",
+    Category     = CONFIG.Category,
+    SubCategory  = "5. Wild Creatures & Anomalies",
+    OnFloor      = true,
+    NoDrop       = true,
+    Offset       = 0,
+    Health       = 1000,
+    IconOverride = "entities/tbmg_highland_worm.png",
+})
+
+list.Set("NPC", "tbmg_queen_bee", {
+    Name         = "Queen Bee (Boss)",
+    Class        = "ent_tbmg_queen_bee",
+    Category     = CONFIG.Category,
+    SubCategory  = "5. Wild Creatures & Anomalies",
+    OnFloor      = false,
+    Offset       = 42,
+    Health       = 1200,
+    IconOverride = "entities/tbmg_queen_bee.png",
+})
+
+list.Set("NPC", "tbmg_killer_bee", {
+    Name         = "Killer Bee",
+    Class        = "ent_tbmg_killer_bee",
+    Category     = CONFIG.Category,
+    SubCategory  = "5. Wild Creatures & Anomalies",
+    OnFloor      = false,
+    Offset       = 48,
+    Health       = 80,
+    IconOverride = "entities/tbmg_killer_bee.png",
+})
+
+list.Set("NPC", "tbmg_ouroboros", {
+    Name         = "Ouroboros (Final Boss)",
+    Class        = "ent_tbmg_ouroboros",
+    Category     = CONFIG.Category,
+    SubCategory  = "5. Wild Creatures & Anomalies",
+    OnFloor      = true,
+    NoDrop       = true,
+    Offset       = 0,
+    Health       = 1800,
+    IconOverride = "entities/tbmg_ouroboros.png",
+})
+
 if SERVER then
     -- Guarantee EVERY floor plant/creature snaps cleanly onto the ground RIGHT AFTER Sandbox's
     -- TryFixPropPosition() runs (prevents GMod's upward fixupProp trace from EVER burying plants)!
@@ -987,4 +1033,12 @@ if CLIENT then
     language.Add("ent_tbmg_missing_figure",    "The Missing Figure")
     language.Add("tbmg_the_g",                 "The G-Man")
     language.Add("ent_tbmg_the_g",             "The G-Man")
+    language.Add("tbmg_highland_worm",         "Highland Worm")
+    language.Add("ent_tbmg_highland_worm",     "Highland Worm")
+    language.Add("tbmg_queen_bee",             "Queen Bee")
+    language.Add("ent_tbmg_queen_bee",         "Queen Bee")
+    language.Add("tbmg_killer_bee",            "Killer Bee")
+    language.Add("ent_tbmg_killer_bee",        "Killer Bee")
+    language.Add("tbmg_ouroboros",             "Ouroboros")
+    language.Add("ent_tbmg_ouroboros",         "Ouroboros")
 end

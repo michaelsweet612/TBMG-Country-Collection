@@ -1,0 +1,13 @@
+"VertexLitGeneric"
+{
+	"$basetexture" "models/tbmg/echidna/queen_bee_skin"
+	"$bumpmap" "models/tbmg/echidna/queen_bee_normal"
+	"$halflambert" "1"
+	"$phong" "1"
+	"$phongexponent" "22"
+	"$phongboost" "0.8"
+	"$phongfresnelranges" "[0.18 0.55 1.0]"
+	"$rimlight" "1"
+	"$rimlightexponent" "4"
+	"$rimlightboost" "0.45"
+}
