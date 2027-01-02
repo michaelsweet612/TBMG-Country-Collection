@@ -39,63 +39,63 @@ jobs:
 
       - name: "Audit: AddCSLuaFile Coverage"
         if: ${{ !cancelled() }}
-        run: python3 .github/scripts/audit_addcsluafile.py $DRY_RUN --log-dir "$RUNNER_TEMP/audit-logs"
+        run: python3 .github/scripts/audit_addcsluafile.py ${DRY_RUN:+"$DRY_RUN"} --log-dir "$RUNNER_TEMP/audit-logs"
 
       - name: "Audit: Assets & Entity Classes"
         if: ${{ !cancelled() }}
-        run: python3 .github/scripts/audit_assets_and_classes.py $DRY_RUN --log-dir "$RUNNER_TEMP/audit-logs"
+        run: python3 .github/scripts/audit_assets_and_classes.py ${DRY_RUN:+"$DRY_RUN"} --log-dir "$RUNNER_TEMP/audit-logs"
 
       - name: "Audit: ConVars & Hooks"
         if: ${{ !cancelled() }}
-        run: python3 .github/scripts/audit_convars_and_hooks.py $DRY_RUN --log-dir "$RUNNER_TEMP/audit-logs"
+        run: python3 .github/scripts/audit_convars_and_hooks.py ${DRY_RUN:+"$DRY_RUN"} --log-dir "$RUNNER_TEMP/audit-logs"
 
       - name: "Audit: Creature & Trap Safety"
         if: ${{ !cancelled() }}
-        run: python3 .github/scripts/audit_creature_safety.py $DRY_RUN --log-dir "$RUNNER_TEMP/audit-logs"
+        run: python3 .github/scripts/audit_creature_safety.py ${DRY_RUN:+"$DRY_RUN"} --log-dir "$RUNNER_TEMP/audit-logs"
 
       - name: "Audit: Docs & Workflows"
         if: ${{ !cancelled() }}
-        run: python3 .github/scripts/audit_docs_and_workflows.py $DRY_RUN --log-dir "$RUNNER_TEMP/audit-logs"
+        run: python3 .github/scripts/audit_docs_and_workflows.py ${DRY_RUN:+"$DRY_RUN"} --log-dir "$RUNNER_TEMP/audit-logs"
 
       - name: "Audit: DataTables & NW Vars"
         if: ${{ !cancelled() }}
-        run: python3 .github/scripts/audit_dt_and_nwvars.py $DRY_RUN --log-dir "$RUNNER_TEMP/audit-logs"
+        run: python3 .github/scripts/audit_dt_and_nwvars.py ${DRY_RUN:+"$DRY_RUN"} --log-dir "$RUNNER_TEMP/audit-logs"
 
       - name: "Audit: GMA & Workshop Packaging"
         if: ${{ !cancelled() }}
-        run: python3 .github/scripts/audit_gma_packaging.py $DRY_RUN --log-dir "$RUNNER_TEMP/audit-logs"
+        run: python3 .github/scripts/audit_gma_packaging.py ${DRY_RUN:+"$DRY_RUN"} --log-dir "$RUNNER_TEMP/audit-logs"
 
       - name: "Audit: Lua Syntax & Balance"
         if: ${{ !cancelled() }}
-        run: python3 .github/scripts/audit_lua_syntax.py $DRY_RUN --log-dir "$RUNNER_TEMP/audit-logs"
+        run: python3 .github/scripts/audit_lua_syntax.py ${DRY_RUN:+"$DRY_RUN"} --log-dir "$RUNNER_TEMP/audit-logs"
 
       - name: "Audit: Models & Bone Rigs"
         if: ${{ !cancelled() }}
-        run: python3 .github/scripts/audit_models_and_bones.py $DRY_RUN --log-dir "$RUNNER_TEMP/audit-logs"
+        run: python3 .github/scripts/audit_models_and_bones.py ${DRY_RUN:+"$DRY_RUN"} --log-dir "$RUNNER_TEMP/audit-logs"
 
       - name: "Audit: Net Messages"
         if: ${{ !cancelled() }}
-        run: python3 .github/scripts/audit_net_messages.py $DRY_RUN --log-dir "$RUNNER_TEMP/audit-logs"
+        run: python3 .github/scripts/audit_net_messages.py ${DRY_RUN:+"$DRY_RUN"} --log-dir "$RUNNER_TEMP/audit-logs"
 
       - name: "Audit: Python Tooling"
         if: ${{ !cancelled() }}
-        run: python3 .github/scripts/audit_python_tools.py $DRY_RUN --log-dir "$RUNNER_TEMP/audit-logs"
+        run: python3 .github/scripts/audit_python_tools.py ${DRY_RUN:+"$DRY_RUN"} --log-dir "$RUNNER_TEMP/audit-logs"
 
       - name: "Audit: Client/Server Realms"
         if: ${{ !cancelled() }}
-        run: python3 .github/scripts/audit_realm_leaks.py $DRY_RUN --log-dir "$RUNNER_TEMP/audit-logs"
+        run: python3 .github/scripts/audit_realm_leaks.py ${DRY_RUN:+"$DRY_RUN"} --log-dir "$RUNNER_TEMP/audit-logs"
 
       - name: "Audit: Spawnmenu & Icons"
         if: ${{ !cancelled() }}
-        run: python3 .github/scripts/audit_spawnmenu_icons.py $DRY_RUN --log-dir "$RUNNER_TEMP/audit-logs"
+        run: python3 .github/scripts/audit_spawnmenu_icons.py ${DRY_RUN:+"$DRY_RUN"} --log-dir "$RUNNER_TEMP/audit-logs"
 
       - name: "Audit: Timers & Nil Safety"
         if: ${{ !cancelled() }}
-        run: python3 .github/scripts/audit_timer_and_nil.py $DRY_RUN --log-dir "$RUNNER_TEMP/audit-logs"
+        run: python3 .github/scripts/audit_timer_and_nil.py ${DRY_RUN:+"$DRY_RUN"} --log-dir "$RUNNER_TEMP/audit-logs"
 
       - name: "Audit: VMT & Textures"
         if: ${{ !cancelled() }}
-        run: python3 .github/scripts/audit_vmt_materials.py $DRY_RUN --log-dir "$RUNNER_TEMP/audit-logs"
+        run: python3 .github/scripts/audit_vmt_materials.py ${DRY_RUN:+"$DRY_RUN"} --log-dir "$RUNNER_TEMP/audit-logs"
 
       - name: Upload audit log artifact
         if: ${{ !cancelled() }}

@@ -44,4 +44,4 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
           DRY_RUN: ${{ github.event_name == 'pull_request' && '--dry-run' || '' }}
-        run: python3 .github/scripts/report.py code $DRY_RUN
+        run: python3 .github/scripts/report.py code ${DRY_RUN:+"$DRY_RUN"}
