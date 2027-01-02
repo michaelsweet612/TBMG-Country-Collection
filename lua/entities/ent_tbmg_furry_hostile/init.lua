@@ -218,6 +218,7 @@ function ENT:BeginGrabShake(ply)
     if not IsValid(ply) or not ply:IsPlayer() or not ply:Alive() then return false end
     if IsValid(self.GrabbedPlayer) then return false end
     if ply:GetNWBool("TBMG_FurryGrabbed", false) then return false end
+    if BARNACLE_GIANT and BARNACLE_GIANT.IsPlayerTrappedAnywhere and BARNACLE_GIANT.IsPlayerTrappedAnywhere(ply) then return false end
     local now = CurTime()
     if now < (ply.TBMG_FurryGrabImmuneUntil or 0) then return false end
 
@@ -314,7 +315,7 @@ hook.Add("KeyPress", "TBMG_HostileFurryGrabStruggle", function(ply, key)
     end
 end)
 
-hook.Add("PlayerDeath", "TBMG_HostileFurryReleaseOnDeath", function(ply)
+local function ClearHostileFurryGrab(ply)
     if not IsValid(ply) or not ply:GetNWBool("TBMG_FurryGrabbed", false) then return end
     local grabber = ply:GetNWEntity("TBMG_FurryGrabber", NULL)
     if IsValid(grabber) and grabber.ReleaseGrabbedPlayer then
@@ -322,8 +323,15 @@ hook.Add("PlayerDeath", "TBMG_HostileFurryReleaseOnDeath", function(ply)
     else
         ply:SetNWBool("TBMG_FurryGrabbed", false)
         ply:SetNWEntity("TBMG_FurryGrabber", NULL)
+        if ply:Alive() and ply:GetMoveType() == MOVETYPE_NONE then
+            ply:SetMoveType(MOVETYPE_WALK)
+        end
     end
-end)
+end
+
+hook.Add("PlayerDeath",       "TBMG_HostileFurryReleaseOnDeath",       ClearHostileFurryGrab)
+hook.Add("PlayerSilentDeath", "TBMG_HostileFurryReleaseOnSilentDeath", ClearHostileFurryGrab)
+hook.Add("PlayerSpawn",       "TBMG_HostileFurryClearOnSpawn",         ClearHostileFurryGrab)
 
 hook.Add("PlayerDisconnected", "TBMG_HostileFurryReleaseOnDisc", function(ply)
     if not IsValid(ply) then return end

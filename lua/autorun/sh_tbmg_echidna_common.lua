@@ -79,6 +79,7 @@ if SERVER then
             if ent:GetNWBool("TBMG_DekuTrapped", false) then return false end
             if ent:GetNWBool("TBMG_FireBabaTrapped", false) then return false end
             if ent:GetNWBool("TBMG_GobblerGrabbed", false) then return false end
+            if ent:GetNWBool("TBMG_InDragon", false) then return false end
             if (ent._tbmgEchidnaEscapeImmunity or 0) > CurTime() then return false end
             return true
         end
@@ -115,6 +116,7 @@ if SERVER then
                     and not ply:GetNWBool("TBMG_DekuTrapped", false)
                     and not ply:GetNWBool("TBMG_FireBabaTrapped", false)
                     and not ply:GetNWBool("TBMG_GobblerGrabbed", false)
+                    and not ply:GetNWBool("TBMG_InDragon", false)
                 then
                     local d = myPos:Distance(ply:GetPos())
                     if d < bestDist then

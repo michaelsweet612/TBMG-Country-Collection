@@ -102,6 +102,7 @@ local function Free(e)
     if not Alive(e) then return false end
     if e:IsPlayer() then
         return not e:GetNWBool("TBMG_VenusTrapped", false) and not e:GetNWBool("TBMG_InDragon", false)
+            and not (BARNACLE_GIANT and BARNACLE_GIANT.IsPlayerTrappedAnywhere and BARNACLE_GIANT.IsPlayerTrappedAnywhere(e))
             and not (BARNACLE_GIANT and BARNACLE_GIANT.IsPlayerSwallowed(e))
             and e:GetMoveType() ~= MOVETYPE_NOCLIP and not (TBMG_IgnorePlayers and TBMG_IgnorePlayers())
     end

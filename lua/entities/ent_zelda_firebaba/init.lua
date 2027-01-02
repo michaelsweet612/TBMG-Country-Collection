@@ -668,6 +668,7 @@ function ENT:FindNearestPrey(maxRange)
                             and not ent:GetNWBool("TBMG_VenusTrapped", false)
                             and not ent:GetNWBool("TBMG_DekuTrapped", false)
                             and not ent:GetNWBool("TBMG_HiddenInBush", false)
+                            and not (BARNACLE_GIANT and BARNACLE_GIANT.IsPlayerTrappedAnywhere and BARNACLE_GIANT.IsPlayerTrappedAnywhere(ent))
                             and not (BARNACLE_GIANT and BARNACLE_GIANT.IsPlayerSwallowed(ent))
                             and not self:IsVictimSelfImmune(ent, now)
                     else
@@ -739,6 +740,7 @@ function ENT:FindBiteVictimAt(centerPos, radius, now)
                 and not ent:GetNWBool("TBMG_VenusTrapped", false)
                 and not ent:GetNWBool("TBMG_DekuTrapped", false)
                 and not ent:GetNWBool("TBMG_HiddenInBush", false)
+                and not (BARNACLE_GIANT and BARNACLE_GIANT.IsPlayerTrappedAnywhere and BARNACLE_GIANT.IsPlayerTrappedAnywhere(ent))
                 and not (BARNACLE_GIANT and BARNACLE_GIANT.IsPlayerSwallowed(ent))
                 and not self:IsVictimSelfImmune(ent, now)
             local okNpc = (not ent:IsPlayer()) and TBMG_IsNPC(ent) and ent:Health() > 0
@@ -1003,7 +1005,8 @@ function ENT:Think()
             end
             if not IsValid(caught) and IsValid(self.LungeTarget) then
                 local lt = self.LungeTarget
-                local ok = (lt:IsPlayer() and lt:Alive() and not lt:GetNWBool("TBMG_FireBabaTrapped", false))
+                local ok = (lt:IsPlayer() and lt:Alive() and not lt:GetNWBool("TBMG_FireBabaTrapped", false)
+                    and not (BARNACLE_GIANT and BARNACLE_GIANT.IsPlayerTrappedAnywhere and BARNACLE_GIANT.IsPlayerTrappedAnywhere(lt)))
                     or (TBMG_IsNPC(lt) and lt:Health() > 0 and not lt.TBMG_FireBabaCaptured)
                 if ok and not self:IsVictimSelfImmune(lt, now) then
                     if lt:NearestPoint(strikePos):Distance(strikePos) <= 98 then

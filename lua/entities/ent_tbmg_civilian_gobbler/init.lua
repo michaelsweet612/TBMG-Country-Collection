@@ -359,6 +359,7 @@ function ENT:BeginGobblerGrab(ply)
     if not IsValid(ply) or not ply:IsPlayer() or not ply:Alive() then return false end
     if IsValid(self.GrabbedPlayer) then return false end
     if ply:GetNWBool("TBMG_GobblerGrabbed", false) then return false end
+    if BARNACLE_GIANT and BARNACLE_GIANT.IsPlayerTrappedAnywhere and BARNACLE_GIANT.IsPlayerTrappedAnywhere(ply) then return false end
     if BARNACLE_GIANT and BARNACLE_GIANT.IsPlayerSwallowed and BARNACLE_GIANT.IsPlayerSwallowed(ply) then return false end
     local now = CurTime()
     if now < (ply.TBMG_GobblerImmuneUntil or 0) then return false end
@@ -563,7 +564,7 @@ hook.Add("KeyPress", "TBMG_CivilianGobblerStruggle", function(ply, key)
     end
 end)
 
-hook.Add("PlayerDeath", "TBMG_CivilianGobblerReleaseOnDeath", function(ply)
+local function ClearCivilianGobblerGrab(ply)
     if not IsValid(ply) then return end
     if ply:GetNWBool("TBMG_GobblerGrabbed", false) then
         local grabber = ply:GetNWEntity("TBMG_GobblerGrabber", NULL)
@@ -575,7 +576,10 @@ hook.Add("PlayerDeath", "TBMG_CivilianGobblerReleaseOnDeath", function(ply)
             ResetPlayerGobblerBones(ply)
         end
     end
-end)
+end
+
+hook.Add("PlayerDeath",       "TBMG_CivilianGobblerReleaseOnDeath",       ClearCivilianGobblerGrab)
+hook.Add("PlayerSilentDeath", "TBMG_CivilianGobblerReleaseOnSilentDeath", ClearCivilianGobblerGrab)
 
 hook.Add("PlayerSpawn", "TBMG_CivilianGobblerResetBonesOnSpawn", function(ply)
     if not IsValid(ply) then return end
@@ -611,6 +615,7 @@ function ENT:FindNearestPrey(pos, maxDist)
             if ent:IsPlayer() then
                 if (not ignorePly) and ent:Alive() and not ent:InVehicle() and ent:GetMoveType() ~= MOVETYPE_NOCLIP then
                     if not ent:GetNWBool("TBMG_GobblerGrabbed", false)
+                        and not (BARNACLE_GIANT and BARNACLE_GIANT.IsPlayerTrappedAnywhere and BARNACLE_GIANT.IsPlayerTrappedAnywhere(ent))
                         and not (BARNACLE_GIANT and BARNACLE_GIANT.IsPlayerSwallowed(ent))
                     then
                         local hiddenInBush = ent:GetNWBool("TBMG_HiddenInBush", false)

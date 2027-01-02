@@ -454,6 +454,7 @@ function ENT:FindNearestPrey(maxRange)
                             and not ent:GetNWBool("TBMG_VenusTrapped", false)
                             and not ent:GetNWBool("TBMG_FrogTrapped", false)
                             and not ent:GetNWBool("TBMG_HiddenInBush", false)
+                            and not (BARNACLE_GIANT and BARNACLE_GIANT.IsPlayerTrappedAnywhere and BARNACLE_GIANT.IsPlayerTrappedAnywhere(ent))
                             and not (BARNACLE_GIANT and BARNACLE_GIANT.IsPlayerSwallowed(ent))
                             and not self:IsVictimSelfImmune(ent, now)
                     else
@@ -787,7 +788,8 @@ function ENT:Think()
             end
             if not IsValid(caught) and IsValid(self.LungeTarget) then
                 local lt = self.LungeTarget
-                local ok = (lt:IsPlayer() and lt:Alive() and not lt:GetNWBool("TBMG_VenusTrapped", false))
+                local ok = (lt:IsPlayer() and lt:Alive() and not lt:GetNWBool("TBMG_VenusTrapped", false)
+                    and not (BARNACLE_GIANT and BARNACLE_GIANT.IsPlayerTrappedAnywhere and BARNACLE_GIANT.IsPlayerTrappedAnywhere(lt)))
                     or (TBMG_IsNPC(lt) and lt:Health() > 0 and not lt.TBMG_VenusCaptured)
                 if ok and not self:IsVictimSelfImmune(lt, now) then
                     local nearStrike = lt:NearestPoint(strikePos):Distance(strikePos)

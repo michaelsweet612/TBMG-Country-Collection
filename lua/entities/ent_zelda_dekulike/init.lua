@@ -586,6 +586,7 @@ function ENT:ScanOverhead()
                             and not ent:GetNWBool("TBMG_DekuTrapped", false)
                             and not ent:GetNWBool("TBMG_VenusTrapped", false)
                             and not ent:GetNWBool("TBMG_HiddenInBush", false)
+                            and not (BARNACLE_GIANT and BARNACLE_GIANT.IsPlayerTrappedAnywhere and BARNACLE_GIANT.IsPlayerTrappedAnywhere(ent))
                             and not (BARNACLE_GIANT and BARNACLE_GIANT.IsPlayerSwallowed(ent))
                             and not self:IsVictimSelfImmune(ent, now)
                     else

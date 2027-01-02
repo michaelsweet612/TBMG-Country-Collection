@@ -270,6 +270,21 @@ function BARNACLE_GIANT.GetNPCHolder(npc)
     if state then return state.barnacle, state.phase == "eaten" end
 end
 
+function BARNACLE_GIANT.IsPlayerTrappedAnywhere(ply)
+    if not IsValid(ply) or not ply:IsPlayer() then return false end
+    if SwallowedPlayers[ply] ~= nil then return true end
+    return ply:GetNWBool("BG_Swallowed", false)
+        or ply:GetNWBool("TBMG_FrogTrapped", false)
+        or ply:GetNWBool("TBMG_EchidnaTrapped", false)
+        or ply:GetNWBool("TBMG_BigFurryTrapped", false)
+        or ply:GetNWBool("TBMG_FurryGrabbed", false)
+        or ply:GetNWBool("TBMG_VenusTrapped", false)
+        or ply:GetNWBool("TBMG_FireBabaTrapped", false)
+        or ply:GetNWBool("TBMG_DekuTrapped", false)
+        or ply:GetNWBool("TBMG_GobblerGrabbed", false)
+        or ply:GetNWBool("TBMG_InDragon", false)
+end
+
 function BARNACLE_GIANT.CanGrabPlayer(ply, barnacle)
     if (TBMG_IsAIDisabled and TBMG_IsAIDisabled()) or (TBMG_IgnorePlayers and TBMG_IgnorePlayers()) then return false end
     if not IsValid(ply) or not ply:IsPlayer() or not ply:Alive() then return false end
@@ -281,7 +296,8 @@ function BARNACLE_GIANT.CanGrabPlayer(ply, barnacle)
         or ply:GetNWBool("TBMG_VenusTrapped", false)
         or ply:GetNWBool("TBMG_FireBabaTrapped", false)
         or ply:GetNWBool("TBMG_DekuTrapped", false)
-        or ply:GetNWBool("TBMG_GobblerGrabbed", false) then
+        or ply:GetNWBool("TBMG_GobblerGrabbed", false)
+        or ply:GetNWBool("TBMG_InDragon", false) then
         return false
     end
     if ply:InVehicle() then return false end
@@ -937,6 +953,12 @@ hook.Add("KeyPress", "BarnacleGiant_PunchEscapeQTE", function(ply, key)
 end)
 
 hook.Add("PlayerDeath", "BarnacleGiant_CleanupOnDeath", function(ply)
+    if IsValid(ply) and SwallowedPlayers[ply] then
+        BARNACLE_GIANT.ReleaseVictim(ply, false, true)
+    end
+end)
+
+hook.Add("PlayerSilentDeath", "BarnacleGiant_CleanupOnSilentDeath", function(ply)
     if IsValid(ply) and SwallowedPlayers[ply] then
         BARNACLE_GIANT.ReleaseVictim(ply, false, true)
     end

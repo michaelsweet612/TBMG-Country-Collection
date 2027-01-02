@@ -247,6 +247,7 @@ local function Gone(ply)
     if tour and IsValid(tour) then tour:PopOut(true) end
 end
 hook.Add("PlayerDeath", "TBMG_Juniper_Inside", Gone)
+hook.Add("PlayerSilentDeath", "TBMG_Juniper_Inside", Gone)
 hook.Add("PlayerDisconnected", "TBMG_Juniper_Inside", Gone)
 hook.Add("PlayerSpawn", "TBMG_Juniper_Inside", Gone)
 hook.Add("PlayerNoClip", "TBMG_Juniper_Inside", function(ply, want)
