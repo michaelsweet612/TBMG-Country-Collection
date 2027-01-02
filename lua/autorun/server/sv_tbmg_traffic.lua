@@ -1224,8 +1224,68 @@ end
 
 -- ============================================================================
 -- 4. UNIVERSAL STEALABLE VEHICLE DRIVING (Civilian Cars, Cop Cars, Vans, SWAT Vans, & Semi!)
---    Press [E] to hijack & drive with W/A/S/D/Space, [R] for Siren/Horn, [E] to exit!
+--    Press [E] to hijack & drive with W/A/S/D/Space, [LMB] Horn, [RMB] Siren/Flashers,
+--    [Scroll] / [E] / [R] Car Radio, Hold [E] to exit!
 -- ============================================================================
+
+local VEHICLE_ENGINE_SOUNDS = {
+    ent_tbmg_civilian_car  = { snd = "vehicles/v8/v8_idle_loop1.wav",         vol = 0.32, pitch = 96  },
+    ent_tbmg_van           = { snd = "vehicles/v8/v8_idle_loop1.wav",         vol = 0.34, pitch = 88  },
+    ent_tbmg_ambulance     = { snd = "vehicles/v8/v8_idle_loop1.wav",         vol = 0.36, pitch = 92  },
+    ent_tbmg_firetruck     = { snd = "vehicles/v8/v8_idle_loop1.wav",         vol = 0.42, pitch = 78  },
+    ent_tbmg_coroner_van   = { snd = "vehicles/v8/v8_idle_loop1.wav",         vol = 0.34, pitch = 88  },
+    ent_tbmg_detective_car = { snd = "vehicles/v8/v8_idle_loop1.wav",         vol = 0.34, pitch = 92  },
+    ent_mcpd_cruiser       = { snd = "vehicles/apc/apc_cruise_loop3.wav",     vol = 0.40, pitch = 92  },
+    ent_mcpd_swat_van      = { snd = "vehicles/apc/apc_cruise_loop3.wav",     vol = 0.44, pitch = 86  },
+    ent_mcpd_apc           = { snd = "vehicles/apc/apc_cruise_loop3.wav",     vol = 0.45, pitch = 92  },
+    ent_mcpd_semi          = { snd = "vehicles/apc/apc_cruise_loop3.wav",     vol = 0.42, pitch = 92  },
+    ent_tbmg_truck_driver  = { snd = "vehicles/apc/apc_cruise_loop3.wav",     vol = 0.42, pitch = 92  },
+    ent_mcpd_suspect_car   = { snd = "vehicles/v8/v8_firstgear_rev_loop1.wav", vol = 0.45, pitch = 108 },
+}
+
+--- Unified car ignition toggle: every parked/exited car stays OFF (silent + dark lights)
+--- and only turns ON when a player gets in!
+function TBMG_TRAFFIC.SetVehicleIgnition(veh, on, stopLights)
+    if not IsValid(veh) then return end
+    local wantOn = (on == true)
+    veh:SetNWBool("TBMG_EngineOn", wantOn)
+
+    if veh.SetEngine then
+        veh:SetEngine(wantOn)
+    else
+        if veh.SetEngineActive then veh:SetEngineActive(wantOn) end
+        if wantOn then
+            if not veh.EnginePatch then
+                local cfg = VEHICLE_ENGINE_SOUNDS[veh:GetClass()] or { snd = "vehicles/v8/v8_idle_loop1.wav", vol = 0.34, pitch = 92 }
+                veh.EnginePatch = CreateSound(veh, cfg.snd)
+                if veh.EnginePatch then
+                    veh.EnginePatch:PlayEx(cfg.vol, cfg.pitch)
+                end
+            end
+        else
+            if veh.EnginePatch then
+                veh.EnginePatch:Stop()
+                veh.EnginePatch = nil
+            end
+        end
+    end
+
+    if wantOn then
+        veh:EmitSound("doors/latchunlocked1.wav", 68, 125, 0.45, CHAN_AUTO)
+    else
+        veh:SetNWBool("TBMG_Braking", false)
+        veh:SetNWBool("TBMG_Reversing", false)
+        if stopLights then
+            if veh.SetSirenState then
+                veh:SetSirenState(false)
+            elseif veh.StopSiren then
+                veh:StopSiren()
+            end
+            if veh.StopFlashers then veh:StopFlashers() end
+            veh:SetNWInt("TBMG_TurnSignal", 0)
+        end
+    end
+end
 
 --- Semis are moved by script, so a player would otherwise drive them through walls
 function TBMG_TRAFFIC.SemiHitsWall(veh, pos, nextPos, fwd, speed, dt)
@@ -1282,6 +1342,7 @@ function TBMG_TRAFFIC.EnterStolenVehicle(veh, ply, seatLocalPos, seatLocalAng, h
     veh.PlayerSeat   = seat
     veh.PlayerDriver = ply
     veh:SetNWBool("TBMG_PlayerDriven", true)
+    TBMG_TRAFFIC.SetVehicleIgnition(veh, true, false)
 
     -- Unfreeze/switch to slick tire material if vehicle was parked!
     local phys = veh:GetPhysicsObject()
@@ -1378,11 +1439,11 @@ end
 
 local function MarkVehicleReadyForPlayer(veh, ply, label)
     if not IsValid(veh) then return end
-    veh.BailedOut  = true
-    veh.Dismounted = true
-    if veh.SetEngineActive then veh:SetEngineActive(false) end
-    if veh.StopSiren then veh:StopSiren() end
-    if veh.StopFlashers then veh:StopFlashers() end
+    veh.BailedOut      = true
+    veh.Dismounted     = true
+    veh.DriverHijacked = true
+    if veh.SetDriverPresent then veh:SetDriverPresent(false) end
+    TBMG_TRAFFIC.SetVehicleIgnition(veh, false, true)
     local phys = veh:GetPhysicsObject()
     if IsValid(phys) then phys:SetMaterial("metalvehicle") end
     if IsValid(ply) then
@@ -1391,7 +1452,7 @@ local function MarkVehicleReadyForPlayer(veh, ply, label)
             if IsValid(veh.Trailer) then undo.AddEntity(veh.Trailer) end
             undo.SetPlayer(ply)
         undo.Finish()
-        ply:ChatPrint("[" .. (label or "TBMG Vehicle") .. "] Spawned & ready! Press [E] to drive, [CTRL] or [V] to toggle 1st/3rd person.")
+        ply:ChatPrint("[" .. (label or "TBMG Vehicle") .. "] Spawned parked (engine OFF)! Press [E] to start & drive, [Scroll]/[E]/[R] radio, Hold [E] to exit.")
     end
 end
 
@@ -1541,16 +1602,22 @@ hook.Add("PlayerLeaveVehicle", "TBMG_StolenVehExit", function(ply, seat)
     if veh.OnPlayerExitVehicle then
         veh:OnPlayerExitVehicle(ply)
     end
+    -- Every player-driven car shuts its engine OFF on exit (except the AI-driven taxi!)
+    if veh:GetClass() ~= "ent_tbmg_taxi" then
+        TBMG_TRAFFIC.SetVehicleIgnition(veh, false, false)
+    end
 end)
 
 hook.Add("KeyPress", "TBMG_StolenVehHornSiren", function(ply, key)
-    if key ~= IN_RELOAD and key ~= IN_ATTACK then return end
+    -- [R] (IN_RELOAD) is reserved for Next Radio Channel; use Left Click (Horn/Winch) & Right Click (Siren/Flashers/Menu)
+    if key ~= IN_ATTACK and key ~= IN_ATTACK2 then return end
     if not IsValid(ply) or not ply:Alive() or not ply:InVehicle() then return end
     local seat = ply:GetVehicle()
     if not IsValid(seat) or not IsValid(seat.TBMG_ParentVehicle) then return end
     local veh = seat.TBMG_ParentVehicle
     if veh.OnPlayerHornOrSiren then
-        veh:OnPlayerHornOrSiren(ply, key)
+        local mappedKey = (key == IN_ATTACK2) and IN_RELOAD or IN_ATTACK
+        veh:OnPlayerHornOrSiren(ply, mappedKey)
     end
 end)
 

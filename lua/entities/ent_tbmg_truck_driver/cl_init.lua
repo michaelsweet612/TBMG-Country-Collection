@@ -69,8 +69,8 @@ function ENT:DrawTranslucent()
     local honking = CurTime() < (self:GetHornUntil() or 0)
     local headSz  = honking and 54 or 38
 
-    local engineRunning = (not self:GetDriverDead()) or self:GetNWBool("TBMG_PlayerDriven", false)
-    -- Bright Dual Semi Headlights (off when driver is dead and unoccupied)
+    local engineRunning = ((not self:GetDriverDead()) and self:GetDriverPresent()) or self:GetNWBool("TBMG_PlayerDriven", false)
+    -- Bright Dual Semi Headlights (off when parked empty or driver is dead)
     if engineRunning then
         render.DrawSprite(self:LocalToWorld(Vector(132,  38, 44)), headSz, headSz, Color(255, 248, 215, 235))
         render.DrawSprite(self:LocalToWorld(Vector(132, -38, 44)), headSz, headSz, Color(255, 248, 215, 235))

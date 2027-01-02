@@ -1161,6 +1161,18 @@ list.Set("NPC", "tbmg_undine", {
     IconOverride = "entities/tbmg_undine.png",
 })
 
+list.Set("NPC", "tbmg_hungry_housewife", {
+    Name         = "The Hungry Housewife",
+    Class        = "ent_tbmg_hungry_housewife",
+    Category     = CONFIG.Category,
+    SubCategory  = "5. Wild Creatures & Anomalies",
+    OnFloor      = true,
+    NoDrop       = true,
+    Offset       = 0,
+    Health       = 1400,
+    IconOverride = "entities/tbmg_hungry_housewife.png",
+})
+
 if SERVER then
     -- Guarantee EVERY floor plant/creature snaps cleanly onto the ground RIGHT AFTER Sandbox's
     -- TryFixPropPosition() runs (prevents GMod's upward fixupProp trace from EVER burying plants)!
@@ -1264,4 +1276,6 @@ if CLIENT then
     language.Add("ent_tbmg_dryad",             "Dryad")
     language.Add("tbmg_undine",                "Undine")
     language.Add("ent_tbmg_undine",            "Undine")
+    language.Add("tbmg_hungry_housewife",      "The Hungry Housewife")
+    language.Add("ent_tbmg_hungry_housewife",  "The Hungry Housewife")
 end

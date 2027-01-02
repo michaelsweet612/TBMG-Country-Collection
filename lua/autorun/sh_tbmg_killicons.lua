@@ -35,6 +35,7 @@ for _, class in ipairs({
     "ent_tbmg_lamia", "ent_tbmg_lamia_mage", "ent_tbmg_arachne",
     "ent_tbmg_lizardman", "ent_tbmg_lizardman_general",
     "ent_tbmg_salamander", "ent_tbmg_cybele", "ent_tbmg_dryad", "ent_tbmg_undine",
+    "ent_tbmg_hungry_housewife",
     "ent_zelda_ceiling_likelike", "ent_zelda_dekulike", "ent_zelda_firebaba", "ent_zelda_firebaba_head",
     "ent_zelda_likelike",
 }) do

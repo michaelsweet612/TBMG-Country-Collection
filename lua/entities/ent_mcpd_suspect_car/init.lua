@@ -33,8 +33,11 @@ function ENT:Initialize()
     self:PhysicsInit(SOLID_VPHYSICS)
     self:SetMoveType(MOVETYPE_VPHYSICS)
     self:SetSolid(SOLID_VPHYSICS)
+    self:SetUseType(SIMPLE_USE)
     self:SetHealth(self.MaxHP)
     self:SetMaxHealth(self.MaxHP)
+    self.PlayerDriver = NULL
+    self.PlayerSeat   = NULL
 
     local phys = self:GetPhysicsObject()
     if IsValid(phys) then
@@ -54,6 +57,37 @@ function ENT:OnRemove()
     if self.EnginePatch then
         self.EnginePatch:Stop()
         self.EnginePatch = nil
+    end
+    if IsValid(self.PlayerSeat) then
+        self.PlayerSeat:Remove()
+        self.PlayerSeat = nil
+    end
+end
+
+function ENT:OnPlayerHornOrSiren(ply, key)
+    self:EmitSound("ambient/alarms/klaxon1.wav", 78, math.random(122, 136), 0.45, CHAN_AUTO)
+end
+
+function ENT:OnPlayerExitVehicle(ply)
+    self.BailedOut = true
+    self:SetEngineActive(false)
+    local phys = self:GetPhysicsObject()
+    if IsValid(phys) then phys:SetMaterial("metalvehicle") end
+end
+
+function ENT:Use(activator, caller)
+    if self.IsDestroyed or not IsValid(activator) or not activator:IsPlayer() or not activator:Alive() then return end
+    if IsValid(self.PlayerDriver) or activator:InVehicle() then return end
+
+    if not self.BailedOut then
+        self:BailOutSuspect()
+    end
+    self.BailedOut = true
+    self:SetEngineActive(true)
+
+    if TBMG_TRAFFIC and TBMG_TRAFFIC.EnterStolenVehicle then
+        TBMG_TRAFFIC.EnterStolenVehicle(self, activator, TBMG_VehSeatPos("suspect"), Angle(0, 0, 0),
+            "[Fugitive Getaway Car] W/A/S/D drive, [SPACE] brake, [Scroll]/[E]/[R] radio, Hold [E] to exit.")
     end
 end
 
@@ -123,13 +157,23 @@ function ENT:OnTakeDamage(dmginfo)
 end
 
 function ENT:Think()
-
-    if TBMG_IsAIDisabled and TBMG_IsAIDisabled() then
-        self:NextThink(CurTime() + 0.25)
-        return true
-    end
     local now = CurTime()
     local dt  = 0.025
+
+    if IsValid(self.PlayerDriver) then
+        local phys = self:GetPhysicsObject()
+        if IsValid(phys) and TBMG_TRAFFIC then
+            phys:Wake()
+            TBMG_TRAFFIC.DriveStolenJeep(self, phys, dt, 760)
+        end
+        self:NextThink(now)
+        return true
+    end
+
+    if TBMG_IsAIDisabled and TBMG_IsAIDisabled() then
+        self:NextThink(now + 0.25)
+        return true
+    end
     if self.BailedOut then
         self:NextThink(now + 0.25)
         return true

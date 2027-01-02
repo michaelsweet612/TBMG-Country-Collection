@@ -21,7 +21,7 @@ if not CLIENT then return end
 
 TBMG_LIVE_ICONS = TBMG_LIVE_ICONS or {}
 
-local STUDIO_VERSION  = 21
+local STUDIO_VERSION  = 22
 local ICON_SIZE       = 256
 local FRAMES_PER_SNAP = 2
 local CACHE_ROOT      = "tbmg_live_icons"
@@ -658,6 +658,7 @@ local KEY_ALIASES = {
     ent_tbmg_cybele             = "tbmg_cybele",
     ent_tbmg_dryad              = "tbmg_dryad",
     ent_tbmg_undine             = "tbmg_undine",
+    ent_tbmg_hungry_housewife   = "tbmg_hungry_housewife",
     ent_zelda_dekulike          = "zelda_dekulike",
     ent_zelda_firebaba          = "zelda_firebaba",
     -- Q -> Vehicles tab aliases (all 17 TBMG vehicles)
@@ -1588,6 +1589,14 @@ local STUDIO_SPECS = {
         lookOffset = Vector(-14, 0, 28),
         fov = 42,
         backdrop = "cool",
+    },
+    tbmg_hungry_housewife = {
+        kind = "simple_model",
+        model = "models/tbmg/housewife/hungry_housewife.mdl",
+        camOffset = Vector(270, -145, 178),
+        lookOffset = Vector(0, 0, 142),
+        fov = 45,
+        backdrop = "warm",
     },
     tbmg_cybele = {
         kind = "simple_model",

@@ -63,6 +63,7 @@ local HOSTILE_CREATURE_CLASSES = {
     ent_tbmg_cybele            = "a Cybele",
     ent_tbmg_dryad             = "a Dryad",
     ent_tbmg_undine            = "an Undine",
+    ent_tbmg_hungry_housewife  = "The Hungry Housewife",
     ent_tbmg_carnivorous_plant = "a Carnivorous Plant",
     ent_tbmg_stalk_plant = "a Carnivorous Stalk",
     ent_tbmg_carnivorous_platform = "a Carnivorous Platform",

@@ -2,6 +2,17 @@
 
 What changed in each release.
 
+## v1.3.21
+
+- **Added:**
+  - **The Hungry Housewife (`ent_tbmg_hungry_housewife`)**: Full 22-bone, 277.5u-tall articulated 3D giant lady NPC with sculpted legs and red heels, crimson 1950s belted dress with 6 waist buttons, wide lapel collar, ruffled cuffs, bouffant hair, emerald eyes, sultry crimson eyelids, articulated jaw/tongue/throat, giant walking stride with footsteps and screen shake, Hand Sweep grab -> Hand Hold (struggle) -> Mouth Hold (struggle) -> Swallow (respects `tbmg_global_eating`), and Giant Fist Slam shockwave. Built via `tools/housewife/build_housewife.py` and wired into spawnmenu, killicons, live studio icons, MCPD police, civilian panic, and Civil War rosters.
+  - **Milkymilk 3D Physics Prop & Custom Door Physics Props**: 8 compiled physics props (`milkymilk`, `vault_door`, `scp_blast_door`, `cell_door`, `mansion_gate`, `police_gate`, `sheriff_gate`, `curtain_panel`) with custom `.phy` collisions and VTF/VMT materials via `tools/props/build_props.py`.
+  - **Dedicated `Props` Spawnlist Category**: Added `lua/autorun/client/cl_tbmg_props_spawnlist.lua` registering a dedicated `Props` spawnmenu category with a custom 16×16 Milkymilk logo (`materials/icon16/tbmg_props.png`) featuring Milkymilk, all custom doors/gates, and TBMG street/map props.
+  - **GTA 5-Style Car Radio (`C:\Users\Michael\Music`)**: Added `sv_tbmg_car_radio.lua`, `cl_tbmg_car_radio.lua`, `sh_tbmg_radio_catalog.lua`, and 42 transcoded MP3 tracks across 4 channels on a GTA 5 radial wheel: **TBMG FM** (29 music tracks + automatic commercial breaks from 11 advertisements every 2–5 songs), **TBMG Interview** (dedicated live broadcast clock for *The Bureaucratic Madness of TBMG Country*), **TBMG 6 News** (dedicated news channel), and **Radio Off**. Scroll wheel only switches radio while inside a car; tap `E` goes back a channel, hold `E` (0.35s) exits the car, `R` goes forward a channel, and `LMB`/`RMB` control horn/siren/flashers. Includes incremental updater `tools/radio/sync_music.py` + `tools/radio/Update_TBMG_Radio.ps1` and live in-game `tbmg_radio_reload`.
+  - **Unified Car Ignition Fixes**: Added `TBMG_TRAFFIC.SetVehicleIgnition` and vanilla driveable vehicle ignition hooks so every spawned or exited car stays OFF (engine, sound, and headlights off) and only turns ON when a player gets inside. Also fixed player-driven headlights on cruisers, SWAT vans, and semis, and made `ent_mcpd_suspect_car` drivable.
+- **Changed:**
+  - Moved TBMG vehicle siren/flasher/taxi-menu trigger from `R` (`IN_RELOAD`) to Right Click (`IN_ATTACK2`) so `R` is dedicated to advancing car radio channels without accidentally triggering sirens or horns.
+
 ## v1.3.20
 
 - **Added:**
