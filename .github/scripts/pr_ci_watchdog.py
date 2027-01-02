@@ -59,7 +59,6 @@ HARD_FAIL_CONCLUSIONS = {
 RESTARTABLE_CONCLUSIONS = {
     "failure",
     "timed_out",
-    "cancelled",
     "action_required",
 }
 PENDING_STATUSES = {
@@ -477,7 +476,7 @@ def inspect_open_prs(open_prs, run_cache, handled_run_ids, dry_run, allow_restar
             m_run = RUN_ID_URL_RE.search(details_url)
             run_id = int(m_run.group(1)) if m_run else None
 
-            is_failed = conclusion in HARD_FAIL_CONCLUSIONS or conclusion == "cancelled"
+            is_failed = conclusion in HARD_FAIL_CONCLUSIONS
             is_stalled = (
                 status in PENDING_STATUSES
                 and not conclusion
@@ -656,7 +655,7 @@ def inspect_workflow_runs(
             continue
 
         is_hard_fail = conclusion in HARD_FAIL_CONCLUSIONS
-        is_important_cancel = conclusion == "cancelled" and (event == "release" or linked_pr is not None)
+        is_important_cancel = conclusion == "cancelled" and event == "release"
         is_stalled = (
             status in PENDING_STATUSES
             and not conclusion
