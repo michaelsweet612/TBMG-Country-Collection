@@ -106,6 +106,7 @@ function ENT:FindStepper(radius)
             if ent:IsPlayer() then
                 ok = (not ignorePly) and ent:Alive() and ent:GetMoveType() ~= MOVETYPE_NOCLIP
                     and not ent:GetNWBool("TBMG_VenusTrapped", false)
+                    and not (BARNACLE_GIANT and BARNACLE_GIANT.IsPlayerTrappedAnywhere and BARNACLE_GIANT.IsPlayerTrappedAnywhere(ent))
                     and not (BARNACLE_GIANT and BARNACLE_GIANT.IsPlayerSwallowed(ent))
             elseif TBMG_IsNPC(ent) then
                 local mins, maxs = ent:OBBMins(), ent:OBBMaxs()

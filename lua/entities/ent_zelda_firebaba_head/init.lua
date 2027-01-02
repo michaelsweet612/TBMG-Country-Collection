@@ -192,6 +192,7 @@ function ENT:FindNearestPrey(maxRange)
                     and not ent:GetNWBool("TBMG_FireBabaTrapped", false)
                     and not ent:GetNWBool("TBMG_VenusTrapped", false)
                     and not ent:GetNWBool("TBMG_HiddenInBush", false)
+                    and not (BARNACLE_GIANT and BARNACLE_GIANT.IsPlayerTrappedAnywhere and BARNACLE_GIANT.IsPlayerTrappedAnywhere(ent))
                     and not (BARNACLE_GIANT and BARNACLE_GIANT.IsPlayerSwallowed(ent))
             elseif TBMG_IsNPC(ent) then
                 ok = ent:Health() > 0
@@ -231,7 +232,9 @@ function ENT:LaunchAirborneLunge(preferredTarget)
     local now = CurTime()
     local target = preferredTarget
     if not IsValid(target)
-        or (target:IsPlayer() and (not target:Alive() or target:GetNWBool("TBMG_FireBabaTrapped", false) or (TBMG_IgnorePlayers and TBMG_IgnorePlayers())))
+        or (target:IsPlayer() and (not target:Alive() or target:GetNWBool("TBMG_FireBabaTrapped", false)
+            or (BARNACLE_GIANT and BARNACLE_GIANT.IsPlayerTrappedAnywhere and BARNACLE_GIANT.IsPlayerTrappedAnywhere(target))
+            or (TBMG_IgnorePlayers and TBMG_IgnorePlayers())))
         or (TBMG_IsNPC(target) and (target:Health() <= 0 or target.BG_BullseyeOwner))
     then
         target = self:FindNearestPrey(IsValid(self.ParentStem) and 380 or 720)
@@ -670,6 +673,7 @@ function ENT:Think()
                             and not ent:GetNWBool("TBMG_FireBabaTrapped", false)
                             and not ent:GetNWBool("TBMG_VenusTrapped", false)
                             and not ent:GetNWBool("TBMG_HiddenInBush", false)
+                            and not (BARNACLE_GIANT and BARNACLE_GIANT.IsPlayerTrappedAnywhere and BARNACLE_GIANT.IsPlayerTrappedAnywhere(ent))
                             and not (BARNACLE_GIANT and BARNACLE_GIANT.IsPlayerSwallowed(ent))
                     elseif TBMG_IsNPC(ent) then
                         ok = ent:Health() > 0

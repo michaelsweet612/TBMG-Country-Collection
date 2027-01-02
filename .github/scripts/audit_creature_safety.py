@@ -116,7 +116,7 @@ def collect_findings():
             yield Finding("trap-missing-cangrab", "lua/autorun/server/sv_barnacle_giant.lua", 273, f"NWBool '{flag}' (set in {primary_rel}) is not checked in CanGrabPlayer")
 
         combined = "\n".join(c for _, c in entries)
-        for req_hook in ("PlayerDeath", "PlayerDisconnected"):
+        for req_hook in ("PlayerDeath", "PlayerSilentDeath", "PlayerSpawn", "PlayerDisconnected"):
             if f'"{req_hook}"' not in combined and f"'{req_hook}'" not in combined:
                 yield Finding("trap-missing-cleanup-hook", primary_rel, 1, f"Trap flag '{flag}' has no '{req_hook}' cleanup hook")
 
