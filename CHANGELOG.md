@@ -2,6 +2,24 @@
 
 What changed in each release.
 
+## v1.3.19
+
+- **Added:**
+  - Consolidated all 15 bug-hunting audits into a single `Audits` workflow (`.github/workflows/audits.yml`) backed by `.github/scripts/run_audits.py` and shared cached Lua helpers in `.github/scripts/_audit_common.py`, plus one combined `audit-reports` artifact.
+  - Shared `.github/actions/glualint` composite action with SHA-256 verification and `--retry 3` download retries.
+  - `Workflow lint` (`.github/workflows/actionlint.yml`) running pinned `actionlint` + ShellCheck on workflow changes, and safe `${DRY_RUN:+"$DRY_RUN"}` quoting across audit and report workflows.
+  - Per-PR/per-branch concurrency cancellation across `Check`, `Audits`, `Code report`, `Security report`, `Wiki check`, and `Workflow lint`, plus tighter job timeouts.
+  - Blobless partial clones (`filter: blob:none`) with `sparse-checkout`, shallow wiki cloning, deleted-page sync, and safe `workflow_dispatch` fallback in `Publish wiki` and `Wiki check`.
+  - Manual `workflow_dispatch` tag-based zip rebuilds in `Release zip` (`.github/workflows/release-zip.yml`), checking out the exact release tag with per-tag concurrency.
+  - Updated `PR & CI Watchdog` to watch `Audits` and `Workflow lint`, trigger only on real failure conclusions (`failure`, `timed_out`, `startup_failure`, `action_required`), and use sparse checkout.
+- **Removed:**
+  - 15 separate `audit-*.yml` workflow files and 15 per-audit artifact uploads.
+  - Duplicated inline `glualint` download blocks from `check.yml` and `code-report.yml`.
+  - Shared fixed-name concurrency groups on `code-report.yml` and `security-report.yml`, and watchdog triggers on `cancelled`/`skipped` runs and unrelated PRs.
+  - Full-repository binary asset checkouts from workflows that only inspect scripts or wiki Markdown.
+- **Why removed:**
+  - Running 15 separate workflows spawned 15 runners and woke the watchdog 15 times per push for ~20 seconds of total Python execution. Fixed concurrency names allowed PR practice runs to evict queued `main` issue-filing runs, unquoted `$DRY_RUN` broke ShellCheck, and full checkouts downloaded ~150–335 MB of `.bsp`/`.vtf`/`.mdl`/`.wav` assets unnecessarily.
+
 ## v1.3.7
 
 - Every release now carries two zips: `npc_grigori_brother.zip` (the full mod, drop into `garrysmod/addons`, with README, changelog and an `INSTALL.txt`) and `npc_grigori_brother_gmpublisher.zip` (game files only, for GM Publisher and the Workshop). Both are built by `tools/package_release.py`, which stops if a file a GMA addon can't hold gets in.
