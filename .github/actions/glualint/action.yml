@@ -1,0 +1,17 @@
+name: Set up glualint
+description: Downloads the pinned glualint release, checks its hash, and puts the path in $GLUALINT.
+
+# One place to bump the version. Check and Code report both used to carry their own copy of this.
+runs:
+  using: composite
+  steps:
+    - shell: bash
+      env:
+        GLUALINT_URL: https://github.com/FPtje/GLuaFixer/releases/download/1.30.0/glualint-1.30.0-x86_64-linux.zip
+        GLUALINT_SHA256: ddceb69c949a8a09d320b4f810e1baae1b46f0efa77aa31ca326a14dc4f6193a
+      run: |
+        curl -fsSL --retry 3 -o "$RUNNER_TEMP/glualint.zip" "$GLUALINT_URL"
+        echo "$GLUALINT_SHA256  $RUNNER_TEMP/glualint.zip" | sha256sum -c -
+        unzip -q "$RUNNER_TEMP/glualint.zip" -d "$RUNNER_TEMP/glualint"
+        chmod +x "$RUNNER_TEMP/glualint/glualint"
+        echo "GLUALINT=$RUNNER_TEMP/glualint/glualint" >> "$GITHUB_ENV"
