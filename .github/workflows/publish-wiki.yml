@@ -1,7 +1,7 @@
 name: Publish wiki
 
 # Wiki changes go through pull requests. When one is merged, this copies the pages
-# that changed in docs/wiki to the wiki itself.
+# that changed in docs/wiki to the wiki itself (and removes deleted ones).
 on:
   push:
     branches: [main]
@@ -14,15 +14,19 @@ permissions:
 jobs:
   publish:
     runs-on: ubuntu-latest
-    timeout-minutes: 10
+    timeout-minutes: 5
     permissions:
       contents: write          # the wiki is its own repository
     concurrency:
       group: publish-wiki
+      cancel-in-progress: false
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           fetch-depth: 0
+          filter: blob:none
+          sparse-checkout: |
+            docs/wiki
           persist-credentials: false
 
       - name: Copy the changed pages to the wiki
@@ -30,16 +34,24 @@ jobs:
           GH_TOKEN: ${{ github.token }}
           BEFORE: ${{ github.event.before }}
         run: |
-          git clone -q "https://x-access-token:$GH_TOKEN@github.com/$GITHUB_REPOSITORY.wiki.git" "$RUNNER_TEMP/wiki"
+          git clone -q --depth 1 "https://x-access-token:$GH_TOKEN@github.com/$GITHUB_REPOSITORY.wiki.git" "$RUNNER_TEMP/wiki"
           # start from the last commit that reached the wiki, so nothing is missed when
           # several pull requests are merged close together
           base=$(git -C "$RUNNER_TEMP/wiki" log -1 --grep='^Update pages from ' --format=%s | awk '{print $NF}')
           if [ -z "$base" ] || ! git cat-file -e "$base^{commit}" 2>/dev/null; then
             base="$BEFORE"
           fi
-          git diff --name-only --diff-filter=AM "$base" "$GITHUB_SHA" -- docs/wiki | while read -r page; do
-            cp "$page" "$RUNNER_TEMP/wiki/"
-          done
+          if [ -n "$base" ] && git cat-file -e "$base^{commit}" 2>/dev/null; then
+            git diff --name-only --diff-filter=AM "$base" "$GITHUB_SHA" -- docs/wiki | while IFS= read -r page; do
+              [ -n "$page" ] && cp "$page" "$RUNNER_TEMP/wiki/"
+            done
+            git diff --name-only --diff-filter=D "$base" "$GITHUB_SHA" -- docs/wiki | while IFS= read -r page; do
+              [ -n "$page" ] && rm -f "$RUNNER_TEMP/wiki/$(basename "$page")"
+            done
+          else
+            # manual dispatch fallback when no prior base commit is available
+            find docs/wiki -maxdepth 1 -type f -name '*.md' -exec cp {} "$RUNNER_TEMP/wiki/" \;
+          fi
           cd "$RUNNER_TEMP/wiki"
           git add -A
           if git diff --cached --quiet; then
