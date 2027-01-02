@@ -15,18 +15,19 @@ permissions:
 jobs:
   report:
     runs-on: ubuntu-latest
-    timeout-minutes: 15
+    timeout-minutes: 10
     permissions:
       contents: read
       issues: write
       security-events: read      # to read the CodeQL alerts
+    # one run per pull request or branch, so a practice run can't push out the queued run on main that opens the issues
     concurrency:
-      group: security-report
+      group: security-report-${{ github.event.pull_request.number || github.ref }}
+      cancel-in-progress: ${{ github.event_name == 'pull_request' }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
-
 
       - name: Look for security mistakes
         env:
