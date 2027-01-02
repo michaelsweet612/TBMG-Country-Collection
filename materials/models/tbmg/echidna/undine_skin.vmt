@@ -1,0 +1,13 @@
+"VertexLitGeneric"
+{
+	"$basetexture" "models/tbmg/echidna/undine_skin"
+	"$bumpmap" "models/tbmg/echidna/undine_normal"
+	"$halflambert" "1"
+	"$phong" "1"
+	"$phongexponent" "48"
+	"$phongboost" "1.85"
+	"$phongfresnelranges" "[0.18 0.55 1.0]"
+	"$rimlight" "1"
+	"$rimlightexponent" "4"
+	"$rimlightboost" "1.15"
+}

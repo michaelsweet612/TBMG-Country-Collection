@@ -81,6 +81,8 @@ function ENT:Initialize()
     self.NextTremorAt = 0
     self.NextChewTick = 0
     self.BurrowLungesLeft = 0
+    self.AssistHarpies = {}
+    self.DidHarpyAssist = false
     self.DidAttackHit = false
     self.DidSpit = false
     self:SnapToFloor()
@@ -110,6 +112,21 @@ function ENT:OnTakeDamage(dmginfo)
         util.ScreenShake(self:GetPos(), 11, 5, 1.4, 1400)
         self.NextBurrowAt = CurTime() + 1.5
         self.NextLeapAt = CurTime() + 0.6
+        -- Wiki Stage 1 Boss Phase 2 assist: 2 Harpies swoop in to harass the player!
+        if not self.DidHarpyAssist then
+            self.DidHarpyAssist = true
+            for i = 1, 2 do
+                local side = (i == 1) and 1 or -1
+                local hPos = self:GetPos() + self:GetRight() * (side * 165) + Vector(0, 0, 185)
+                local harpy = ents.Create("ent_tbmg_harpy")
+                if IsValid(harpy) then
+                    harpy:SetPos(hPos)
+                    harpy:SetAngles(Angle(0, self:GetAngles().y, 0))
+                    harpy:Spawn()
+                    self.AssistHarpies[#self.AssistHarpies + 1] = harpy
+                end
+            end
+        end
     end
 
     if self:Health() <= 0 then
@@ -269,6 +286,9 @@ function ENT:Die(dmginfo)
     self:SetSolid(SOLID_NONE)
     self:EmitSound("npc/antlion_guard/antlion_guard_die" .. math.random(1, 2) .. ".wav", 100, 68, 1.0)
     util.ScreenShake(self:GetPos(), 14, 6, 1.8, 1500)
+    for _, h in ipairs(self.AssistHarpies or {}) do
+        if IsValid(h) and not h.IsDead and h.Die then h:Die() end
+    end
     SafeRemoveEntityDelayed(self, 5.5)
 end
 
@@ -351,7 +371,7 @@ function ENT:Think()
         if frac >= 0.35 and frac <= 0.85 and not self.DidAttackHit then
             for _, ent in ipairs(ents.FindInSphere(curPos + Vector(0, 0, 65), 115)) do
                 if IsValid(ent) and ent ~= self and (ent:IsPlayer() or ent:IsNPC() or ent:IsNextBot()) then
-                    if ent:GetClass() ~= "ent_tbmg_highland_worm" then
+                    if not TBMG_ECHIDNA.ALL_CLASSES[ent:GetClass()] then
                         self.DidAttackHit = true
                         local dmg = DamageInfo()
                         dmg:SetDamage(30)
@@ -378,7 +398,7 @@ function ENT:Think()
             -- Colossal landing slam AoE!
             for _, ent in ipairs(ents.FindInSphere(p1 + Vector(0, 0, 48), 210)) do
                 if IsValid(ent) and ent ~= self and (ent:IsPlayer() or ent:IsNPC() or ent:IsNextBot()) then
-                    if ent:GetClass() ~= "ent_tbmg_highland_worm" then
+                    if not TBMG_ECHIDNA.ALL_CLASSES[ent:GetClass()] then
                         local dmg = DamageInfo()
                         dmg:SetDamage(38)
                         dmg:SetDamageType(DMG_CRUSH)
@@ -416,7 +436,7 @@ function ENT:Think()
             for _, ent in ipairs(ents.FindInSphere(hitCenter, 138)) do
                 if IsValid(ent) and ent ~= self and (ent:IsPlayer() or ent:IsNPC() or ent:IsNextBot()) then
                     local cls = ent:GetClass()
-                    if cls ~= "ent_tbmg_highland_worm" and cls ~= "ent_tbmg_queen_bee" and cls ~= "ent_tbmg_killer_bee" and cls ~= "ent_tbmg_ouroboros" then
+                    if not TBMG_ECHIDNA.ALL_CLASSES[cls] then
                         self.DidAttackHit = true
                         if ent:IsPlayer() then
                             if TBMG_ECHIDNA.CanGrabEntity(ent) and TBMG_ECHIDNA.IsEatingAllowed() and math.random() < 0.58 then
@@ -521,7 +541,7 @@ function ENT:Think()
         if elapsed >= 0.12 and not self.DidAttackHit then
             for _, ent in ipairs(ents.FindInSphere(self:GetPos() + Vector(0, 0, 72), 185)) do
                 if IsValid(ent) and ent ~= self and (ent:IsPlayer() or ent:IsNPC() or ent:IsNextBot()) then
-                    if ent:GetClass() ~= "ent_tbmg_highland_worm" then
+                    if not TBMG_ECHIDNA.ALL_CLASSES[ent:GetClass()] then
                         self.DidAttackHit = true
                         -- Wiki rule: successful Seismic Crunch hit cancels remaining burrow lunges & re-emerges!
                         self.BurrowLungesLeft = 0

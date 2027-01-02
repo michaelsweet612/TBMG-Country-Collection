@@ -106,7 +106,7 @@ function ENT:ImpactGround()
 
     for _, ent in ipairs(ents.FindInSphere(hitPos + Vector(0, 0, 28), 150)) do
         if IsValid(ent) and ent ~= self and ent ~= boss and (ent:IsPlayer() or ent:IsNPC() or ent:IsNextBot()) then
-            if ent:GetClass() ~= "ent_tbmg_ouroboros" then
+            if not (TBMG_ECHIDNA and TBMG_ECHIDNA.ALL_CLASSES and TBMG_ECHIDNA.ALL_CLASSES[ent:GetClass()]) then
                 local dmg = DamageInfo()
                 dmg:SetDamage(self:GetIsFinalMeteor() and 34 or 26)
                 dmg:SetDamageType(DMG_ENERGYBEAM)

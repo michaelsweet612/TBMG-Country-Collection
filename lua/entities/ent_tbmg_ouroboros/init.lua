@@ -346,7 +346,7 @@ function ENT:TickBolts(dt)
             })
             if tr.Hit then
                 local ent = tr.Entity
-                if IsValid(ent) and (ent:IsPlayer() or ent:IsNPC() or ent:IsNextBot()) and ent:GetClass() ~= "ent_tbmg_ouroboros" then
+                if IsValid(ent) and (ent:IsPlayer() or ent:IsNPC() or ent:IsNextBot()) and not TBMG_ECHIDNA.ALL_CLASSES[ent:GetClass()] then
                     local dmg = DamageInfo()
                     dmg:SetDamage(18)
                     dmg:SetDamageType(DMG_ENERGYBEAM)
@@ -498,7 +498,7 @@ function ENT:Think()
             local hugPos = self:GetPos() + self:GetForward() * 145 + Vector(0, 0, 82)
             for _, ent in ipairs(ents.FindInSphere(hugPos, 130)) do
                 if IsValid(ent) and ent ~= self and (ent:IsPlayer() or ent:IsNPC() or ent:IsNextBot()) then
-                    if ent:GetClass() ~= "ent_tbmg_ouroboros" then
+                    if not TBMG_ECHIDNA.ALL_CLASSES[ent:GetClass()] then
                         if ent:IsPlayer() and (ent:Crouching() or ent:KeyDown(IN_DUCK)) then
                             -- Exact wiki dodge: ducking under Ouroboros's Fierce Embrace avoids it completely!
                             self.DidAttackHit = true
@@ -538,7 +538,7 @@ function ENT:Think()
             local hitPos = self:GetPos() + self:GetForward() * 175 + Vector(0, 0, 88)
             for _, ent in ipairs(ents.FindInSphere(hitPos, 132)) do
                 if IsValid(ent) and ent ~= self and (ent:IsPlayer() or ent:IsNPC() or ent:IsNextBot()) then
-                    if ent:GetClass() ~= "ent_tbmg_ouroboros" then
+                    if not TBMG_ECHIDNA.ALL_CLASSES[ent:GetClass()] then
                         self.DidAttackHit = true
                         if ent:IsPlayer() and TBMG_ECHIDNA.CanGrabEntity(ent) and TBMG_ECHIDNA.IsEatingAllowed() and math.random() < 0.48 then
                             self:BindVictim(ent, "OUROBOROS — BOUND IN SERPENT COILS!")
