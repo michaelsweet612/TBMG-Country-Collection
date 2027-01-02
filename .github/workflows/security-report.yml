@@ -5,6 +5,7 @@ on:
   push:
     branches: [main]
   pull_request:          # a practice run: prints what it finds, opens nothing
+    paths: ["lua/**", "gamemodes/**", ".github/scripts/report.py", ".github/workflows/security-report.yml"]
   schedule:
     - cron: "0 13 * * 1"
   workflow_dispatch:
@@ -27,6 +28,11 @@ jobs:
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
+          filter: blob:none
+          sparse-checkout: |
+            .github/scripts
+            gamemodes
+            lua
           persist-credentials: false
 
       - name: Look for security mistakes
