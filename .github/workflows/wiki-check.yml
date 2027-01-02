@@ -4,7 +4,7 @@ name: Wiki check
 # settings that no longer match the code. It never changes anything.
 on:
   pull_request:
-    paths: ["docs/wiki/**", ".github/scripts/wiki_check.py"]
+    paths: ["docs/wiki/**", ".github/scripts/wiki_check.py", ".github/workflows/wiki-check.yml"]
   schedule:
     - cron: "0 13 * * 5"
   workflow_dispatch:
@@ -12,27 +12,40 @@ on:
 permissions:
   contents: read
 
+concurrency:
+  group: wiki-check-${{ github.event.pull_request.number || github.event_name }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
 jobs:
   pages:
     if: github.event_name == 'pull_request'
     runs-on: ubuntu-latest
-    timeout-minutes: 10
+    timeout-minutes: 5
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
+          filter: blob:none
+          sparse-checkout: |
+            .github/scripts
+            docs/wiki
+            lua
           persist-credentials: false
       - run: python3 .github/scripts/wiki_check.py
 
   live:
     if: github.event_name != 'pull_request'
     runs-on: ubuntu-latest
-    timeout-minutes: 10
+    timeout-minutes: 5
     permissions:
       contents: read
       issues: write          # to report problems on the live wiki
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
+          filter: blob:none
+          sparse-checkout: |
+            .github/scripts
+            lua
           persist-credentials: false
       - name: Check the live wiki
         env:
