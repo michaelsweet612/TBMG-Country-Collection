@@ -43,8 +43,9 @@ function ENT:Initialize()
 
     self.IsDead = false
     self.Minions = {}
-    self.NextAttackAt = CurTime() + 1.4
-    self.NextSummonAt = CurTime() + 2.0
+    self.DidInitialSummon = false
+    self.NextAttackAt = CurTime() + 0.65
+    self.NextSummonAt = CurTime() + 0.45
     self.NextGrabTick = 0
     self.DidAttackHit = false
     self.DidSummon = false
@@ -81,7 +82,8 @@ end
 
 function ENT:SpawnKillerBees(count)
     local cur = self:CountLiveMinions()
-    local toSpawn = math.min(count, 4 - cur)
+    local maxBees = (self:GetPhase() >= 2) and 6 or 4
+    local toSpawn = math.min(count, maxBees - cur)
     if toSpawn <= 0 then return end
 
     self:EmitSound("npc/antlion/fly1.wav", 90, 92, 1.0)
@@ -252,14 +254,15 @@ function ENT:Think()
     if state == QSTATE_SUMMON then
         local gz = self:GetGroundZ(pos)
         self:SetPos(Vector(pos.x, pos.y, Lerp(dt * 4, pos.z, gz + 54)))
-        if elapsed >= 0.45 and not self.DidSummon then
+        if elapsed >= 0.42 and not self.DidSummon then
             self.DidSummon = true
-            self:SpawnKillerBees((self:GetPhase() >= 2) and 3 or 2)
+            self.DidInitialSummon = true
+            self:SpawnKillerBees((self:GetPhase() >= 2) and 3 or 3)
         end
-        if elapsed >= 1.1 then
+        if elapsed >= 1.05 then
             self:EnterState(QSTATE_HOVER)
-            self.NextAttackAt = now + 1.1
-            self.NextSummonAt = now + ((self:GetPhase() >= 2) and 9.5 or 13.0)
+            self.NextAttackAt = now + 0.95
+            self.NextSummonAt = now + ((self:GetPhase() >= 2) and 8.5 or 12.0)
         end
         return true
     end
@@ -268,7 +271,7 @@ function ENT:Think()
         if IsValid(target) then
             local tp = target:GetPos() + Vector(0, 0, 28)
             local dir = (tp - pos):GetNormalized()
-            local nextP = pos + dir * (420 * dt)
+            local nextP = pos + dir * (465 * dt)
             local tr = util.TraceHull({
                 start  = pos + Vector(0, 0, 48),
                 endpos = nextP + Vector(0, 0, 48),
@@ -279,9 +282,12 @@ function ENT:Think()
             })
             if not tr.Hit then self:SetPos(nextP) end
 
-            if not self.DidAttackHit and pos:Distance(tp) < 92 then
+            -- Narrow, fast bite hitbox; higher Honey Grab chance if player is honey-slowed by Killer Bees!
+            if not self.DidAttackHit and pos:Distance(tp) < 86 then
                 self.DidAttackHit = true
-                if target:IsPlayer() and TBMG_ECHIDNA.CanGrabEntity(target) and TBMG_ECHIDNA.IsEatingAllowed() and math.random() < 0.48 then
+                local honeySlowed = target:IsPlayer() and (target:GetNWFloat("TBMG_EchidnaHoneyUntil", 0) > now)
+                local grabChance = honeySlowed and 0.78 or 0.45
+                if target:IsPlayer() and TBMG_ECHIDNA.CanGrabEntity(target) and TBMG_ECHIDNA.IsEatingAllowed() and math.random() < grabChance then
                     self:GrabVictim(target)
                     return true
                 else
@@ -292,13 +298,13 @@ function ENT:Think()
                     dmg:SetInflictor(self)
                     target:TakeDamageInfo(dmg)
                     target:SetVelocity(self:GetForward() * 280 + Vector(0, 0, 180))
-                    self:EmitSound("npc/fast_zombie/claw_strike1.wav", 86, 118, 1.0)
+                    self:EmitSound("npc/fast_zombie/claw_strike1.wav", 86, 122, 1.0)
                 end
             end
         end
-        if elapsed >= 0.72 then
+        if elapsed >= 0.65 then
             self:EnterState(QSTATE_HOVER)
-            self.NextAttackAt = now + 1.1
+            self.NextAttackAt = now + 1.05
         end
         return true
     end
@@ -383,11 +389,13 @@ function ENT:Think()
         end
 
         if now >= self.NextAttackAt then
-            if now >= self.NextSummonAt and self:CountLiveMinions() < 3 then
+            local maxBees = (self:GetPhase() >= 2) and 5 or 3
+            -- Wiki behavior: immediately summons a hive swarm when battle starts!
+            if (not self.DidInitialSummon) or (now >= self.NextSummonAt and self:CountLiveMinions() < maxBees) then
                 self:EnterState(QSTATE_SUMMON)
-            elseif fd < 250 and math.random() < 0.55 then
+            elseif fd < 260 and math.random() < 0.58 then
                 self:EnterState(QSTATE_SWOOP_BITE)
-                self:EmitSound("npc/antlion/attack_single1.wav", 86, 130, 0.9)
+                self:EmitSound("npc/antlion/attack_single1.wav", 86, 134, 0.9)
             elseif fd < 650 then
                 self:EnterState(QSTATE_SLAM_UP)
                 self:EmitSound("npc/antlion/fly1.wav", 90, 82, 1.0)
