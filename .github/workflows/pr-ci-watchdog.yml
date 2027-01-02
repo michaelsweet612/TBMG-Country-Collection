@@ -16,25 +16,12 @@ on:
       - "Wiki check"
       - "Code report"
       - "Security report"
-      - "Audit: AddCSLuaFile Coverage"
-      - "Audit: Assets & Entity Classes"
-      - "Audit: Client/Server Realms"
-      - "Audit: ConVars & Hooks"
-      - "Audit: Creature & Trap Safety"
-      - "Audit: DataTables & NW Vars"
-      - "Audit: Docs & Workflows"
-      - "Audit: GMA & Workshop Packaging"
-      - "Audit: Lua Syntax & Balance"
-      - "Audit: Models & Bone Rigs"
-      - "Audit: Net Messages"
-      - "Audit: Python Tooling"
-      - "Audit: Spawnmenu & Icons"
-      - "Audit: Timers & Nil Safety"
-      - "Audit: VMT & Textures"
+      - "Audits"
     types: [completed]
   schedule:
     - cron: "0 */6 * * *"
-  pull_request:
+  pull_request:          # a practice run, only when the watchdog itself changes
+    paths: [".github/workflows/pr-ci-watchdog.yml", ".github/scripts/pr_ci_watchdog.py"]
   workflow_dispatch:
     inputs:
       auto_restart:
