@@ -2,6 +2,21 @@
 
 What changed in each release.
 
+## v1.3.20
+
+- **Added:**
+  - Blobless partial clones (`filter: blob:none`) with targeted `sparse-checkout` across `Check`, `Code report`, `Security report`, and `Workflow lint`, plus `materials/**`, `models/**`, and `sound/**` path triggers and `--no-cache-dir` in `Code report`.
+  - Grouped monthly `github-actions` updates (`open-pull-requests-limit: 3`, `ci` commit prefix) in `.github/dependabot.yml`.
+  - Scoped cancellation alerting in `.github/scripts/pr_ci_watchdog.py` to `release` workflows only.
+  - Migrated all 15 `.github/scripts/audit_*.py` scripts onto `.github/scripts/_audit_common.py` so every audit shares the in-process Lua file discovery and comment-stripping cache.
+- **Removed:**
+  - ~3,833 lines of duplicated boilerplate across the 15 `audit_*.py` scripts.
+  - Full-repository binary asset checkouts (~150–335 MB of maps, textures, models, sounds, and wiki docs) from `Check`, `Code report`, `Security report`, and `Workflow lint`.
+  - Watchdog auto-restarts and failure alerts on concurrency-cancelled PR runs (`RESTARTABLE_CONCLUSIONS`, `inspect_open_prs`, `inspect_workflow_runs`).
+  - Ungrouped per-action Dependabot PRs and redundant pip disk caching on ephemeral runners.
+- **Why removed:**
+  - Eliminating 15 copies of identical audit infrastructure makes the suite easier to maintain and cuts single-process audit runtime by ~37% via shared caching. Skipping unneeded assets slashes CI checkout time and bandwidth, grouping Dependabot updates prevents redundant CI runs, and ignoring cancelled PR runs stops the watchdog from restarting intentionally superseded PR checks.
+
 ## v1.3.19
 
 - **Added:**
