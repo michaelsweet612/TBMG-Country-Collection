@@ -1440,9 +1440,9 @@ local STUDIO_SPECS = {
     tbmg_highland_worm = {
         kind = "simple_model",
         model = "models/tbmg/echidna/highland_worm.mdl",
-        camOffset = Vector(185, -185, 115),
-        lookOffset = Vector(12, 0, 86),
-        fov = 42,
+        camOffset = Vector(430, -560, 265),
+        lookOffset = Vector(-135, 0, 145),
+        fov = 44,
         backdrop = "emerald",
     },
     tbmg_queen_bee = {
@@ -1464,9 +1464,9 @@ local STUDIO_SPECS = {
     tbmg_ouroboros = {
         kind = "simple_model",
         model = "models/tbmg/echidna/ouroboros.mdl",
-        camOffset = Vector(195, -120, 102),
-        lookOffset = Vector(-8, 8, 74),
-        fov = 42,
+        camOffset = Vector(420, -330, 230),
+        lookOffset = Vector(-95, 36, 115),
+        fov = 44,
         backdrop = "cool",
     },
     tbmg_furry = {

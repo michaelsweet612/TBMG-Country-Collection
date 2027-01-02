@@ -2,10 +2,10 @@
     Echidna Wars DX 3D Bosses — Shared Bone Rig Solver, Boss HP HUD, & Safety
     ---------------------------------------------------------------------------
     Powers:
-      • Highland Worm  (`ent_tbmg_highland_worm`)  — Stage 1 Boss
+      • Highland Worm  (`ent_tbmg_highland_worm`)  — Stage 1 Boss (Colossal!)
       • Queen Bee      (`ent_tbmg_queen_bee`)      — Stage 2 Boss
       • Killer Bee     (`ent_tbmg_killer_bee`)     — Hive Minion
-      • Ouroboros      (`ent_tbmg_ouroboros`)      — Final Boss
+      • Ouroboros      (`ent_tbmg_ouroboros`)      — Final Boss (Colossal!)
 ===========================================================================--]]
 
 if SERVER then AddCSLuaFile() end
@@ -13,7 +13,7 @@ if SERVER then AddCSLuaFile() end
 TBMG_ECHIDNA = TBMG_ECHIDNA or {}
 
 -- ============================================================================
--- SHARED TRAPPED / RESTRAINED PLAYER MOVEMENT LOCK & CLEANUP SAFETY
+-- SHARED TRAPPED / RESTRAINED PLAYER MOVEMENT LOCK, DEBUFFS & CLEANUP SAFETY
 -- ============================================================================
 
 hook.Add("StartCommand", "TBMG_EchidnaTrappedLockCmd", function(ply, cmd)
@@ -24,7 +24,41 @@ hook.Add("StartCommand", "TBMG_EchidnaTrappedLockCmd", function(ply, cmd)
     cmd:RemoveKey(IN_SPEED)
 end)
 
+-- Safe non-destructive slow debuff hook (Highland Worm "Slimy" saliva + Killer Bee Honey Pack Slow!)
+-- Never mutates permanent WalkSpeed/RunSpeed, so players can NEVER get permanently slowed.
+hook.Add("SetupMove", "TBMG_EchidnaDebuffSlow", function(ply, mv, cmd)
+    if not IsValid(ply) or not ply:Alive() then return end
+    if ply:GetNWBool("TBMG_EchidnaTrapped", false) then return end
+    local now = CurTime()
+    local slimy = (ply:GetNWFloat("TBMG_EchidnaSlimyUntil", 0) > now)
+    local honey = (ply:GetNWFloat("TBMG_EchidnaHoneyUntil", 0) > now)
+    if not slimy and not honey then return end
+
+    local mult = 1.0
+    if slimy then mult = math.min(mult, 0.52) end
+    if honey then mult = math.min(mult, 0.62) end
+    local maxSpd = mv:GetMaxSpeed() * mult
+    mv:SetMaxSpeed(maxSpd)
+    mv:SetMaxClientSpeed(maxSpd)
+end)
+
 if SERVER then
+    function TBMG_ECHIDNA.ApplySlimyDebuff(ply, duration)
+        if not IsValid(ply) or not ply:IsPlayer() or not ply:Alive() then return end
+        local untilT = CurTime() + (duration or 4.5)
+        if untilT > ply:GetNWFloat("TBMG_EchidnaSlimyUntil", 0) then
+            ply:SetNWFloat("TBMG_EchidnaSlimyUntil", untilT)
+        end
+    end
+
+    function TBMG_ECHIDNA.ApplyHoneyDebuff(ply, duration)
+        if not IsValid(ply) or not ply:IsPlayer() or not ply:Alive() then return end
+        local untilT = CurTime() + (duration or 3.0)
+        if untilT > ply:GetNWFloat("TBMG_EchidnaHoneyUntil", 0) then
+            ply:SetNWFloat("TBMG_EchidnaHoneyUntil", untilT)
+        end
+    end
+
     function TBMG_ECHIDNA.ClearPlayerTrap(ply)
         if not IsValid(ply) then return end
         ply:SetNWBool("TBMG_EchidnaTrapped", false)
@@ -37,6 +71,8 @@ if SERVER then
 
     local function EmergencyCleanupTrap(ply)
         if not IsValid(ply) then return end
+        ply:SetNWFloat("TBMG_EchidnaSlimyUntil", 0)
+        ply:SetNWFloat("TBMG_EchidnaHoneyUntil", 0)
         if ply:GetNWBool("TBMG_EchidnaTrapped", false) then
             local cap = ply:GetNWEntity("TBMG_EchidnaCaptor", NULL)
             if IsValid(cap) and cap.ReleaseTrappedVictim then
@@ -47,10 +83,10 @@ if SERVER then
         end
     end
 
-    hook.Add("PlayerDeath",        "TBMG_EchidnaTrapDeath",      EmergencyCleanupTrap)
-    hook.Add("PlayerSilentDeath",  "TBMG_EchidnaTrapSilentDeath",EmergencyCleanupTrap)
-    hook.Add("PlayerSpawn",        "TBMG_EchidnaTrapSpawn",      EmergencyCleanupTrap)
-    hook.Add("PlayerDisconnected", "TBMG_EchidnaTrapDisconnect", EmergencyCleanupTrap)
+    hook.Add("PlayerDeath",        "TBMG_EchidnaTrapDeath",       EmergencyCleanupTrap)
+    hook.Add("PlayerSilentDeath",  "TBMG_EchidnaTrapSilentDeath", EmergencyCleanupTrap)
+    hook.Add("PlayerSpawn",        "TBMG_EchidnaTrapSpawn",       EmergencyCleanupTrap)
+    hook.Add("PlayerDisconnected", "TBMG_EchidnaTrapDisconnect",  EmergencyCleanupTrap)
 
     -- Route struggle clicks (LMB / RMB / SPACE / E) to the active Echidna captor
     hook.Add("KeyPress", "TBMG_EchidnaTrapStruggle", function(ply, key)
@@ -91,7 +127,7 @@ if SERVER then
         return false
     end
 
-    -- Shared helper: check if global eating is enabled (for Highland Worm swallow)
+    -- Shared helper: check if global eating is enabled (for Highland Worm swallow / boss restraints)
     function TBMG_ECHIDNA.IsEatingAllowed()
         local cv = GetConVar("tbmg_global_eating")
         return cv and cv:GetBool() or false
@@ -100,7 +136,7 @@ if SERVER then
     -- Shared target acquisition for Echidna Wars DX bosses & minions
     function TBMG_ECHIDNA.FindNearestTarget(selfEnt, maxRange, includeNPCs)
         local myPos = selfEnt:GetPos()
-        local best, bestDist = nil, maxRange or 1600
+        local best, bestDist = nil, maxRange or 2200
         local aiIgnore = GetConVar("ai_ignoreplayers")
         local ignorePlys = aiIgnore and aiIgnore:GetBool()
 
@@ -128,7 +164,7 @@ if SERVER then
         end
 
         if includeNPCs then
-            for _, ent in ipairs(ents.FindInSphere(myPos, math.min(bestDist, 1200))) do
+            for _, ent in ipairs(ents.FindInSphere(myPos, math.min(bestDist, 1400))) do
                 if IsValid(ent) and ent ~= selfEnt and (ent:IsNPC() or ent:IsNextBot()) then
                     local cls = ent:GetClass()
                     if cls ~= "ent_tbmg_highland_worm"
@@ -295,7 +331,7 @@ if CLIENT then
 
         local focus = cap:GetPos() + Vector(0, 0, cap.CameraFocusZ or 95)
         local dist = cap.CameraDist or 240
-        local desired = focus - angles:Forward() * dist + Vector(0, 0, 24)
+        local desired = focus - angles:Forward() * dist + Vector(0, 0, 32)
         local tr = util.TraceHull({
             start  = focus,
             endpos = desired,
@@ -312,7 +348,7 @@ if CLIENT then
         }
     end)
 
-    -- Boss HP Bar + Escape Hint HUD
+    -- Boss HP Bar + Debuff Indicators + Tactical Boss Hints + Escape Prompt HUD
     local BOSS_CLASSES = {
         ent_tbmg_highland_worm = { name = "HIGHLAND WORM", sub = "STAGE 1 BOSS  •  ECHIDNA WARS DX", col = Color(96, 212, 92) },
         ent_tbmg_queen_bee     = { name = "QUEEN BEE",     sub = "STAGE 2 BOSS  •  ECHIDNA WARS DX", col = Color(255, 168, 52) },
@@ -322,7 +358,29 @@ if CLIENT then
     hook.Add("HUDPaint", "TBMG_EchidnaBossHUD", function()
         local lp = LocalPlayer()
         if not IsValid(lp) then return end
+        local now = CurTime()
         local myPos = lp:GetPos()
+
+        -- 0. Slimy (Highland Worm saliva) & Sticky Honey (Killer Bee swarm) slow debuff indicators
+        if lp:Alive() then
+            local slimyRem = lp:GetNWFloat("TBMG_EchidnaSlimyUntil", 0) - now
+            local honeyRem = lp:GetNWFloat("TBMG_EchidnaHoneyUntil", 0) - now
+            if slimyRem > 0 then
+                local a = math.Clamp(slimyRem * 22, 0, 42)
+                surface.SetDrawColor(85, 205, 65, a)
+                surface.DrawRect(0, 0, ScrW(), 18)
+                surface.DrawRect(0, ScrH() - 18, ScrW(), 18)
+                draw.RoundedBox(6, ScrW() * 0.5 - 128, ScrH() - 88, 256, 28, Color(20, 42, 18, 205))
+                draw.SimpleText(string.format("SLIMY! SLOWED (%.1fs)", slimyRem), "DermaDefaultBold", ScrW() * 0.5, ScrH() - 74, Color(145, 255, 110), TEXT_ALIGN_CENTER, TEXT_ALIGN_CENTER)
+            elseif honeyRem > 0 then
+                local a = math.Clamp(honeyRem * 22, 0, 38)
+                surface.SetDrawColor(245, 180, 40, a)
+                surface.DrawRect(0, 0, ScrW(), 16)
+                surface.DrawRect(0, ScrH() - 16, ScrW(), 16)
+                draw.RoundedBox(6, ScrW() * 0.5 - 145, ScrH() - 88, 290, 28, Color(46, 32, 10, 205))
+                draw.SimpleText(string.format("BEE SWARM HONEY! SLOWED (%.1fs)", honeyRem), "DermaDefaultBold", ScrW() * 0.5, ScrH() - 74, Color(255, 212, 85), TEXT_ALIGN_CENTER, TEXT_ALIGN_CENTER)
+            end
+        end
 
         -- 1. Escape prompt when grabbed/held by an Echidna boss
         if lp:Alive() and lp:GetNWBool("TBMG_EchidnaTrapped", false) then
@@ -332,8 +390,8 @@ if CLIENT then
                 local cur = IsValid(cap) and cap.GetStruggleCount and cap:GetStruggleCount() or 0
                 local need = IsValid(cap) and cap.GetStruggleNeeded and cap:GetStruggleNeeded() or 10
                 local lbl = lp:GetNWString("TBMG_EchidnaTrapLabel", "TRAPPED BY BOSS!")
-                local w, h = 420, 64
-                local x, y = (ScrW() - w) * 0.5, ScrH() - 150
+                local w, h = 440, 64
+                local x, y = (ScrW() - w) * 0.5, ScrH() - 160
                 draw.RoundedBox(8, x, y, w, h, Color(16, 12, 22, 215))
                 draw.SimpleText(lbl, "DermaDefaultBold", ScrW() * 0.5, y + 14, Color(255, 196, 92), TEXT_ALIGN_CENTER, TEXT_ALIGN_CENTER)
                 draw.SimpleText("SPAM [LEFT CLICK / SPACE / E] TO BREAK FREE! (" .. cur .. "/" .. need .. ")", "DermaDefault", ScrW() * 0.5, y + 32, Color(245, 245, 255), TEXT_ALIGN_CENTER, TEXT_ALIGN_CENTER)
@@ -343,8 +401,8 @@ if CLIENT then
             end
         end
 
-        -- 2. Nearest Living Boss HP Bar (top-center!)
-        local bestBoss, bestMeta, bestDist = nil, nil, 1500
+        -- 2. Nearest Living Boss HP Bar (top-center, wide 2800u detection for colossal bosses!)
+        local bestBoss, bestMeta, bestDist = nil, nil, 2800
         for cls, meta in pairs(BOSS_CLASSES) do
             for _, ent in ipairs(ents.FindByClass(cls)) do
                 if IsValid(ent) and ent.GetBossHealth and ent:GetBossHealth() > 0 then
@@ -363,11 +421,12 @@ if CLIENT then
             local maxHp = math.max(1, bestBoss:GetBossMaxHealth())
             local frac = math.Clamp(hp / maxHp, 0, 1)
             local phaseTxt = bestBoss.GetPhaseLabel and bestBoss:GetPhaseLabel() or ""
+            local hintTxt = bestBoss.GetBossHint and bestBoss:GetBossHint() or ""
 
-            local bw, bh = math.min(540, ScrW() * 0.48), 54
+            local bw, bh = math.min(580, ScrW() * 0.52), 54
             local bx, by = (ScrW() - bw) * 0.5, 22
-            draw.RoundedBox(8, bx, by, bw, bh, Color(14, 12, 20, 205))
-            surface.SetDrawColor(bestMeta.col.r, bestMeta.col.g, bestMeta.col.b, 180)
+            draw.RoundedBox(8, bx, by, bw, bh, Color(14, 12, 20, 208))
+            surface.SetDrawColor(bestMeta.col.r, bestMeta.col.g, bestMeta.col.b, 185)
             surface.DrawOutlinedRect(bx, by, bw, bh, 1)
 
             draw.SimpleText(bestMeta.name, "DermaDefaultBold", bx + 14, by + 13, bestMeta.col, TEXT_ALIGN_LEFT, TEXT_ALIGN_CENTER)
@@ -378,6 +437,12 @@ if CLIENT then
             draw.RoundedBox(4, barX, barY, barW, barH, Color(34, 30, 44, 230))
             draw.RoundedBox(4, barX, barY, barW * frac, barH, bestMeta.col)
             draw.RoundedBox(4, barX, barY, barW * frac, 5, Color(255, 255, 255, 70))
+
+            if hintTxt ~= "" then
+                local pulse = 200 + math.sin(now * 9) * 55
+                draw.RoundedBox(6, bx + 44, by + bh + 6, bw - 88, 24, Color(24, 14, 34, 215))
+                draw.SimpleText(hintTxt, "DermaDefaultBold", ScrW() * 0.5, by + bh + 18, Color(255, 220, 120, pulse), TEXT_ALIGN_CENTER, TEXT_ALIGN_CENTER)
+            end
         end
     end)
 end
