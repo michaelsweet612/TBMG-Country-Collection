@@ -3,10 +3,13 @@ if SERVER then AddCSLuaFile() end
 
 TBMG_KILLER_BEE_BONES = {
     { "root", "", 0.00, 0.00, 0.00 },
-    { "body", "root", 0.00, 0.00, 24.00 },
-    { "head", "body", 3.00, 0.00, 36.00 },
-    { "wing_L", "body", -2.00, 3.50, 30.00 },
-    { "wing_R", "body", -2.00, -3.50, 30.00 },
-    { "abdomen", "body", -5.00, 0.00, 21.00 },
+    { "body", "root", 0.00, 0.00, 31.68 },
+    { "head", "body", 1.98, 0.00, 46.20 },
+    { "wing_L", "body", -5.94, 5.94, 39.60 },
+    { "wing_R", "body", -5.94, -5.94, 39.60 },
+    { "abdomen", "body", -7.92, 0.00, 26.40 },
+    { "arm_R", "body", 1.32, -8.18, 38.28 },
+    { "arm_L", "body", 1.32, 8.18, 38.28 },
+    { "spear", "arm_R", 13.20, -10.56, 35.64 },
 }
 TBMG_KILLER_BEE_SCALE = 1.000

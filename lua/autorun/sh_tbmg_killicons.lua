@@ -30,6 +30,11 @@ for _, class in ipairs({
     "ent_tbmg_angel", "ent_tbmg_carnivorous_plant", "ent_tbmg_carnivorous_platform", "ent_tbmg_civilian_gobbler", "ent_tbmg_furry_hostile",
     "ent_tbmg_headcrab_smart", "ent_tbmg_suspicious_flower", "ent_tbmg_suspicious_plant", "ent_tbmg_venus_flytrap", "ent_tbmg_giant_frog", "ent_tbmg_big_furry",
     "ent_tbmg_highland_worm", "ent_tbmg_queen_bee", "ent_tbmg_killer_bee", "ent_tbmg_ouroboros",
+    "ent_tbmg_delta", "ent_tbmg_lambda", "ent_tbmg_worm", "ent_tbmg_honey_worm",
+    "ent_tbmg_honey_bee", "ent_tbmg_harpy", "ent_tbmg_queen_harpy",
+    "ent_tbmg_lamia", "ent_tbmg_lamia_mage", "ent_tbmg_arachne",
+    "ent_tbmg_lizardman", "ent_tbmg_lizardman_general",
+    "ent_tbmg_salamander", "ent_tbmg_cybele", "ent_tbmg_dryad", "ent_tbmg_undine",
     "ent_zelda_ceiling_likelike", "ent_zelda_dekulike", "ent_zelda_firebaba", "ent_zelda_firebaba_head",
     "ent_zelda_likelike",
 }) do
@@ -37,6 +42,7 @@ for _, class in ipairs({
 end
 
 Icon("tbmg_kill_digest", "digest")
+Icon("ent_tbmg_echidna_proj", "bite")
 
 Icon("weapon_mcpd_glock", "glock")
 Icon("weapon_mcpd_rifle", "rifle")

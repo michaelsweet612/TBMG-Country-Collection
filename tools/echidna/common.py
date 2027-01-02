@@ -892,3 +892,46 @@ def render_sheet(bones, V, N, W, T, UV_norm, albedo_img, shots, out_path, panel_
     os.makedirs(os.path.dirname(out_path), exist_ok=True)
     sheet.save(out_path)
     return out_path
+
+
+def render_auto_sheet(out_path, bones, V, N, W, T, UV, albedo_img, views, bg=(26, 30, 38), panel_w=360, panel_h=380):
+    """Auto-framed 2x2 preview sheet from views=[(title, az_deg, el_deg, turns_dict), ...]."""
+    from PIL import ImageDraw
+
+    lo, hi = V.min(0), V.max(0)
+    tgt = 0.5 * (lo + hi)
+    span = np.linalg.norm(hi - lo)
+    dist = max(span * 1.48, 48.0)
+
+    shots = [(turns, az, el, dist, tgt) for (_title, az, el, turns) in views]
+    tmp_strip = out_path + ".strip.png"
+    render_sheet(bones, V, N, W, T, UV / TEX, albedo_img, shots, tmp_strip, panel_w=panel_w, panel_h=panel_h)
+    strip = Image.open(tmp_strip).convert("RGB")
+    cols = 2
+    rows = (len(views) + 1) // 2
+    grid = Image.new("RGB", (panel_w * cols, panel_h * rows), bg)
+    draw = ImageDraw.Draw(grid)
+    for idx, (title, _az, _el, _turns) in enumerate(views):
+        panel = strip.crop((idx * panel_w, 0, (idx + 1) * panel_w, panel_h))
+        gx = (idx % cols) * panel_w
+        gy = (idx // cols) * panel_h
+        grid.paste(panel, (gx, gy))
+        draw.rectangle([gx + 6, gy + 6, gx + 10 + len(title) * 7, gy + 24], fill=(12, 14, 20))
+        draw.text((gx + 10, gy + 9), title, fill=(240, 244, 250))
+    grid.save(out_path)
+    if os.path.exists(tmp_strip):
+        os.remove(tmp_strip)
+    return out_path
+
+
+def save_spawn_icon(preview_path, icon_name):
+    """Save 256x256 square crop of top-left hero panel as materials/entities/tbmg_<icon_name>.png."""
+    img = Image.open(preview_path).convert("RGBA")
+    w, h = img.size
+    crop = img.crop((0, 0, w // 2, h // 2))
+    side = min(crop.size)
+    cx, cy = crop.size[0] // 2, crop.size[1] // 2
+    sq = crop.crop((cx - side // 2, cy - side // 2, cx + side // 2, cy + side // 2)).resize((256, 256), Image.LANCZOS)
+    out_dir = os.path.join(REPO, "materials", "entities")
+    os.makedirs(out_dir, exist_ok=True)
+    sq.save(os.path.join(out_dir, f"tbmg_{icon_name}.png"))

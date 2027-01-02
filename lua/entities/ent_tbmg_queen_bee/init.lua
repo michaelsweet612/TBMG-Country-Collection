@@ -87,10 +87,13 @@ function ENT:SpawnKillerBees(count)
     if toSpawn <= 0 then return end
 
     self:EmitSound("npc/antlion/fly1.wav", 90, 92, 1.0)
+    local isP2 = (self:GetPhase() >= 2)
     for i = 1, toSpawn do
         local ang = Angle(0, self:GetAngles().y + (i - (toSpawn + 1) * 0.5) * 65, 0)
         local spawnPos = self:GetPos() + ang:Forward() * 72 + Vector(0, 0, 48 + i * 10)
-        local bee = ents.Create("ent_tbmg_killer_bee")
+        -- Wiki-accurate royal hive mix: Honey Bees swarm & hug while Killer Bees guard with Golden Spears!
+        local cls = (isP2 and i <= 2 or (not isP2 and i == 1)) and "ent_tbmg_killer_bee" or "ent_tbmg_honey_bee"
+        local bee = ents.Create(cls)
         if IsValid(bee) then
             bee:SetPos(spawnPos)
             bee:SetAngles(Angle(0, self:GetAngles().y, 0))
@@ -339,7 +342,7 @@ function ENT:Think()
             for _, ent in ipairs(ents.FindInSphere(dropPos + Vector(0, 0, 32), 165)) do
                 if IsValid(ent) and ent ~= self and (ent:IsPlayer() or ent:IsNPC() or ent:IsNextBot()) then
                     local cls = ent:GetClass()
-                    if cls ~= "ent_tbmg_queen_bee" and cls ~= "ent_tbmg_killer_bee" then
+                    if not TBMG_ECHIDNA.ALL_CLASSES[cls] then
                         local dmg = DamageInfo()
                         dmg:SetDamage(30)
                         dmg:SetDamageType(DMG_BLAST)

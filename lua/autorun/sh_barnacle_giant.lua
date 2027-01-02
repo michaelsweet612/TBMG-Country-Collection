@@ -955,8 +955,8 @@ list.Set("NPC", "tbmg_killer_bee", {
     Category     = CONFIG.Category,
     SubCategory  = "5. Wild Creatures & Anomalies",
     OnFloor      = false,
-    Offset       = 48,
-    Health       = 80,
+    Offset       = 50,
+    Health       = 135,
     IconOverride = "entities/tbmg_killer_bee.png",
 })
 
@@ -970,6 +970,195 @@ list.Set("NPC", "tbmg_ouroboros", {
     Offset       = 0,
     Health       = 1800,
     IconOverride = "entities/tbmg_ouroboros.png",
+})
+
+list.Set("NPC", "tbmg_delta", {
+    Name         = "Delta",
+    Class        = "ent_tbmg_delta",
+    Category     = CONFIG.Category,
+    SubCategory  = "5. Wild Creatures & Anomalies",
+    OnFloor      = true,
+    NoDrop       = true,
+    Offset       = 0,
+    Health       = 70,
+    IconOverride = "entities/tbmg_delta.png",
+})
+
+list.Set("NPC", "tbmg_lambda", {
+    Name         = "Lambda",
+    Class        = "ent_tbmg_lambda",
+    Category     = CONFIG.Category,
+    SubCategory  = "5. Wild Creatures & Anomalies",
+    OnFloor      = true,
+    NoDrop       = true,
+    Offset       = 0,
+    Health       = 90,
+    IconOverride = "entities/tbmg_lambda.png",
+})
+
+list.Set("NPC", "tbmg_worm", {
+    Name         = "Worm",
+    Class        = "ent_tbmg_worm",
+    Category     = CONFIG.Category,
+    SubCategory  = "5. Wild Creatures & Anomalies",
+    OnFloor      = true,
+    NoDrop       = true,
+    Offset       = 0,
+    Health       = 280,
+    IconOverride = "entities/tbmg_worm.png",
+})
+
+list.Set("NPC", "tbmg_honey_worm", {
+    Name         = "Honey Worm",
+    Class        = "ent_tbmg_honey_worm",
+    Category     = CONFIG.Category,
+    SubCategory  = "5. Wild Creatures & Anomalies",
+    OnFloor      = true,
+    NoDrop       = true,
+    Offset       = 0,
+    Health       = 210,
+    IconOverride = "entities/tbmg_honey_worm.png",
+})
+
+list.Set("NPC", "tbmg_honey_bee", {
+    Name         = "Honey Bee",
+    Class        = "ent_tbmg_honey_bee",
+    Category     = CONFIG.Category,
+    SubCategory  = "5. Wild Creatures & Anomalies",
+    OnFloor      = false,
+    Offset       = 44,
+    Health       = 65,
+    IconOverride = "entities/tbmg_honey_bee.png",
+})
+
+list.Set("NPC", "tbmg_harpy", {
+    Name         = "Harpy",
+    Class        = "ent_tbmg_harpy",
+    Category     = CONFIG.Category,
+    SubCategory  = "5. Wild Creatures & Anomalies",
+    OnFloor      = false,
+    Offset       = 52,
+    Health       = 140,
+    IconOverride = "entities/tbmg_harpy.png",
+})
+
+list.Set("NPC", "tbmg_queen_harpy", {
+    Name         = "Queen Harpy",
+    Class        = "ent_tbmg_queen_harpy",
+    Category     = CONFIG.Category,
+    SubCategory  = "5. Wild Creatures & Anomalies",
+    OnFloor      = false,
+    Offset       = 72,
+    Health       = 360,
+    IconOverride = "entities/tbmg_queen_harpy.png",
+})
+
+list.Set("NPC", "tbmg_lamia", {
+    Name         = "Lamia",
+    Class        = "ent_tbmg_lamia",
+    Category     = CONFIG.Category,
+    SubCategory  = "5. Wild Creatures & Anomalies",
+    OnFloor      = true,
+    NoDrop       = true,
+    Offset       = 0,
+    Health       = 260,
+    IconOverride = "entities/tbmg_lamia.png",
+})
+
+list.Set("NPC", "tbmg_lamia_mage", {
+    Name         = "Lamia Mage",
+    Class        = "ent_tbmg_lamia_mage",
+    Category     = CONFIG.Category,
+    SubCategory  = "5. Wild Creatures & Anomalies",
+    OnFloor      = true,
+    NoDrop       = true,
+    Offset       = 0,
+    Health       = 320,
+    IconOverride = "entities/tbmg_lamia_mage.png",
+})
+
+list.Set("NPC", "tbmg_arachne", {
+    Name         = "Arachne",
+    Class        = "ent_tbmg_arachne",
+    Category     = CONFIG.Category,
+    SubCategory  = "5. Wild Creatures & Anomalies",
+    OnFloor      = true,
+    NoDrop       = true,
+    Offset       = 0,
+    Health       = 310,
+    IconOverride = "entities/tbmg_arachne.png",
+})
+
+list.Set("NPC", "tbmg_lizardman", {
+    Name         = "Lizardman",
+    Class        = "ent_tbmg_lizardman",
+    Category     = CONFIG.Category,
+    SubCategory  = "5. Wild Creatures & Anomalies",
+    OnFloor      = true,
+    NoDrop       = true,
+    Offset       = 0,
+    Health       = 250,
+    IconOverride = "entities/tbmg_lizardman.png",
+})
+
+list.Set("NPC", "tbmg_lizardman_general", {
+    Name         = "Lizardman General",
+    Class        = "ent_tbmg_lizardman_general",
+    Category     = CONFIG.Category,
+    SubCategory  = "5. Wild Creatures & Anomalies",
+    OnFloor      = true,
+    NoDrop       = true,
+    Offset       = 0,
+    Health       = 520,
+    IconOverride = "entities/tbmg_lizardman_general.png",
+})
+
+list.Set("NPC", "tbmg_salamander", {
+    Name         = "Salamander",
+    Class        = "ent_tbmg_salamander",
+    Category     = CONFIG.Category,
+    SubCategory  = "5. Wild Creatures & Anomalies",
+    OnFloor      = true,
+    NoDrop       = true,
+    Offset       = 0,
+    Health       = 460,
+    IconOverride = "entities/tbmg_salamander.png",
+})
+
+list.Set("NPC", "tbmg_cybele", {
+    Name         = "Cybele",
+    Class        = "ent_tbmg_cybele",
+    Category     = CONFIG.Category,
+    SubCategory  = "5. Wild Creatures & Anomalies",
+    OnFloor      = true,
+    NoDrop       = true,
+    Offset       = 0,
+    Health       = 380,
+    IconOverride = "entities/tbmg_cybele.png",
+})
+
+list.Set("NPC", "tbmg_dryad", {
+    Name         = "Dryad",
+    Class        = "ent_tbmg_dryad",
+    Category     = CONFIG.Category,
+    SubCategory  = "5. Wild Creatures & Anomalies",
+    OnFloor      = true,
+    NoDrop       = true,
+    Offset       = 0,
+    Health       = 280,
+    IconOverride = "entities/tbmg_dryad.png",
+})
+
+list.Set("NPC", "tbmg_undine", {
+    Name         = "Undine",
+    Class        = "ent_tbmg_undine",
+    Category     = CONFIG.Category,
+    SubCategory  = "5. Wild Creatures & Anomalies",
+    OnFloor      = true,
+    NoDrop       = true,
+    Offset       = 0,
+    Health       = 340,
+    IconOverride = "entities/tbmg_undine.png",
 })
 
 if SERVER then
@@ -1043,4 +1232,36 @@ if CLIENT then
     language.Add("ent_tbmg_killer_bee",        "Killer Bee")
     language.Add("tbmg_ouroboros",             "Ouroboros")
     language.Add("ent_tbmg_ouroboros",         "Ouroboros")
+    language.Add("tbmg_delta",                 "Delta")
+    language.Add("ent_tbmg_delta",             "Delta")
+    language.Add("tbmg_lambda",                "Lambda")
+    language.Add("ent_tbmg_lambda",            "Lambda")
+    language.Add("tbmg_worm",                  "Worm")
+    language.Add("ent_tbmg_worm",              "Worm")
+    language.Add("tbmg_honey_worm",            "Honey Worm")
+    language.Add("ent_tbmg_honey_worm",        "Honey Worm")
+    language.Add("tbmg_honey_bee",             "Honey Bee")
+    language.Add("ent_tbmg_honey_bee",         "Honey Bee")
+    language.Add("tbmg_harpy",                 "Harpy")
+    language.Add("ent_tbmg_harpy",             "Harpy")
+    language.Add("tbmg_queen_harpy",           "Queen Harpy")
+    language.Add("ent_tbmg_queen_harpy",       "Queen Harpy")
+    language.Add("tbmg_lamia",                 "Lamia")
+    language.Add("ent_tbmg_lamia",             "Lamia")
+    language.Add("tbmg_lamia_mage",            "Lamia Mage")
+    language.Add("ent_tbmg_lamia_mage",        "Lamia Mage")
+    language.Add("tbmg_arachne",               "Arachne")
+    language.Add("ent_tbmg_arachne",           "Arachne")
+    language.Add("tbmg_lizardman",             "Lizardman")
+    language.Add("ent_tbmg_lizardman",         "Lizardman")
+    language.Add("tbmg_lizardman_general",     "Lizardman General")
+    language.Add("ent_tbmg_lizardman_general", "Lizardman General")
+    language.Add("tbmg_salamander",            "Salamander")
+    language.Add("ent_tbmg_salamander",        "Salamander")
+    language.Add("tbmg_cybele",                "Cybele")
+    language.Add("ent_tbmg_cybele",            "Cybele")
+    language.Add("tbmg_dryad",                 "Dryad")
+    language.Add("ent_tbmg_dryad",             "Dryad")
+    language.Add("tbmg_undine",                "Undine")
+    language.Add("ent_tbmg_undine",            "Undine")
 end

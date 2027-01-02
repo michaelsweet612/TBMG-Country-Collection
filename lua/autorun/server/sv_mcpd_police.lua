@@ -7020,8 +7020,24 @@ local CREATURE_SAFE_DIST = {
     ent_tbmg_big_furry         = 330, -- Safely outside Big Furry's lunge & swallow reach!
     ent_tbmg_highland_worm     = 520, -- Safely outside colossal Highland Worm's Canyon/Cliff Crunch & Leap!
     ent_tbmg_queen_bee         = 340, -- Safely outside Queen Bee's Royal Slam & Hive Grab!
-    ent_tbmg_killer_bee        = 240, -- Engage buzzing Killer Bee minions!
+    ent_tbmg_killer_bee        = 265, -- Engage Spear-wielding Killer Bee royal guards!
     ent_tbmg_ouroboros         = 540, -- Safely outside colossal Ouroboros's Fierce Embrace & Tail-Maw Lunge!
+    ent_tbmg_delta             = 210, -- Engage crawling Delta slugs!
+    ent_tbmg_lambda            = 285, -- Stay outside Lambda's slime spit & close devour!
+    ent_tbmg_worm              = 325, -- Stay outside burrowing Worm's tongue lash!
+    ent_tbmg_honey_worm        = 285, -- Watch for Honey Worm counter-lunge!
+    ent_tbmg_honey_bee         = 240, -- Engage buzzing Honey Bee swarms!
+    ent_tbmg_harpy             = 320, -- Track swooping Harpies!
+    ent_tbmg_queen_harpy       = 395, -- Stand off against Queen Harpy feather volleys!
+    ent_tbmg_lamia             = 320, -- Outside Lamia's slither charge & tail whip!
+    ent_tbmg_lamia_mage        = 395, -- Stay mobile against Lamia Mage's grab spell!
+    ent_tbmg_arachne           = 375, -- Stay clear of Arachne's high-speed web shot!
+    ent_tbmg_lizardman         = 305, -- Break Lizardman's shield from range!
+    ent_tbmg_lizardman_general = 365, -- Heavy standoff against Lizardman General!
+    ent_tbmg_salamander        = 350, -- Outside Salamander's belly slide & tail whip!
+    ent_tbmg_cybele            = 385, -- Keep distance from Cybele's poison venom & glide drop!
+    ent_tbmg_dryad             = 345, -- Outside Dryad's 3-ring mud eruption!
+    ent_tbmg_undine            = 405, -- Wide standoff against Undine's ground wave barrage!
     ent_tbmg_civilian_gobbler  = 255, -- Safely outside Civilian Gobbler grab/bite reach!
     ent_zelda_firebaba         = 295, -- Outside Fire Baba's chomp reach!
     ent_zelda_firebaba_head    = 255, -- Outside detached head leap reach!
@@ -7979,6 +7995,12 @@ concommand.Add("tbmg_cleanup_creatures", function(ply)
         "ent_tbmg_venus_flytrap", "ent_tbmg_carnivorous_plant", "ent_tbmg_stalk_plant", "ent_tbmg_carnivorous_platform", "ent_tbmg_juniper", "ent_tbmg_suspicious_plant", "ent_tbmg_suspicious_flower",
         "ent_tbmg_furry", "ent_tbmg_furry_hostile", "ent_tbmg_big_furry", "ent_tbmg_giant_frog", "ent_tbmg_civilian_gobbler", "ent_tbmg_headcrab_dumb", "ent_tbmg_headcrab_smart",
         "ent_tbmg_highland_worm", "ent_tbmg_queen_bee", "ent_tbmg_killer_bee", "ent_tbmg_ouroboros",
+        "ent_tbmg_delta", "ent_tbmg_lambda", "ent_tbmg_worm", "ent_tbmg_honey_worm",
+        "ent_tbmg_honey_bee", "ent_tbmg_harpy", "ent_tbmg_queen_harpy",
+        "ent_tbmg_lamia", "ent_tbmg_lamia_mage", "ent_tbmg_arachne",
+        "ent_tbmg_lizardman", "ent_tbmg_lizardman_general",
+        "ent_tbmg_salamander", "ent_tbmg_cybele", "ent_tbmg_dryad", "ent_tbmg_undine",
+        "ent_tbmg_echidna_proj",
     }
     local n = 0
     for _, cls in ipairs(classes) do
