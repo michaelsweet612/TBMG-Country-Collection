@@ -14,6 +14,8 @@
       5. MCPD SWAT Officer (180 HP, Tactical Armor Vest, Assault Rifle + Pistol)
 ===========================================================================--]]
 
+if SERVER then AddCSLuaFile() end
+
 MCPD_POLICE = MCPD_POLICE or {}
 
 -- ============================================================================

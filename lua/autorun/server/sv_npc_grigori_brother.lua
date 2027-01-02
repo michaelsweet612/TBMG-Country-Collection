@@ -2686,7 +2686,7 @@ local function ScanThreatsAndAwareness(npc, state, now)
             if ent:IsNPC() and ent:Health() > 0 then
                 local disp = npc:Disposition(ent)
                 isPotentialTarget = (disp == D_HT or disp == D_FR)
-            elseif (state.isHostile or IsBetrayedPlayer(state, ent)) and ent:IsPlayer() and ent:Alive() and not GetConVar("ai_ignoreplayers"):GetBool() then
+            elseif (state.isHostile or IsBetrayedPlayer(state, ent)) and ent:IsPlayer() and ent:Alive() and not (GetConVar("ai_ignoreplayers") and GetConVar("ai_ignoreplayers"):GetBool()) then
                 isPotentialTarget = true
             end
 

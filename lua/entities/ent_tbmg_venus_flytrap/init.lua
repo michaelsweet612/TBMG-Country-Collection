@@ -366,7 +366,7 @@ hook.Add("KeyPress", "TBMG_VenusFlytrapStruggleKey", function(ply, key)
     end
 end)
 
-hook.Add("PlayerDeath", "TBMG_VenusFlytrapReleaseOnDeath", function(ply)
+local function ClearVenusTrappedPlayer(ply)
     if not IsValid(ply) or not ply:GetNWBool("TBMG_VenusTrapped", false) then return end
     local trap = ply:GetNWEntity("TBMG_VenusTrapEnt", NULL)
     if IsValid(trap) and trap.ReleaseVictim then
@@ -377,7 +377,12 @@ hook.Add("PlayerDeath", "TBMG_VenusFlytrapReleaseOnDeath", function(ply)
         ply:SetNoDraw(false)
         ply:SetNotSolid(false)
     end
-end)
+end
+
+hook.Add("PlayerDeath",        "TBMG_VenusFlytrapReleaseOnDeath",       ClearVenusTrappedPlayer)
+hook.Add("PlayerSilentDeath",  "TBMG_VenusFlytrapReleaseOnSilentDeath", ClearVenusTrappedPlayer)
+hook.Add("PlayerSpawn",        "TBMG_VenusFlytrapClearOnSpawn",         ClearVenusTrappedPlayer)
+hook.Add("PlayerDisconnected", "TBMG_VenusFlytrapClearOnDisconnect",    ClearVenusTrappedPlayer)
 
 function ENT:OnTakeDamage(dmginfo)
     if self.IsDead then return end
@@ -517,6 +522,12 @@ function ENT:FindBiteVictimAt(centerPos, radius, now)
             local okPly = ent:IsPlayer() and (not ignorePly) and ent:Alive()
                 and not ent:GetNWBool("TBMG_VenusTrapped", false)
                 and not ent:GetNWBool("TBMG_FrogTrapped", false)
+                and not ent:GetNWBool("TBMG_EchidnaTrapped", false)
+                and not ent:GetNWBool("TBMG_BigFurryTrapped", false)
+                and not ent:GetNWBool("TBMG_FurryGrabbed", false)
+                and not ent:GetNWBool("TBMG_FireBabaTrapped", false)
+                and not ent:GetNWBool("TBMG_DekuTrapped", false)
+                and not ent:GetNWBool("TBMG_GobblerGrabbed", false)
                 and not ent:GetNWBool("TBMG_HiddenInBush", false)
                 and not (BARNACLE_GIANT and BARNACLE_GIANT.IsPlayerSwallowed(ent))
                 and not self:IsVictimSelfImmune(ent, now)

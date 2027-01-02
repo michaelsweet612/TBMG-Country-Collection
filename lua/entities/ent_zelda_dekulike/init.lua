@@ -461,7 +461,7 @@ hook.Add("KeyPress", "TBMG_DekuLikeStruggleKey", function(ply, key)
     end
 end)
 
-hook.Add("PlayerDeath", "TBMG_DekuLikeReleaseOnDeath", function(ply)
+local function ClearDekuTrappedPlayer(ply)
     if not IsValid(ply) or not ply:GetNWBool("TBMG_DekuTrapped", false) then return end
     local trap = ply:GetNWEntity("TBMG_DekuTrapEnt", NULL)
     if IsValid(trap) and trap.ReleaseVictim then
@@ -472,7 +472,12 @@ hook.Add("PlayerDeath", "TBMG_DekuLikeReleaseOnDeath", function(ply)
         ply:SetNoDraw(false)
         ply:SetNotSolid(false)
     end
-end)
+end
+
+hook.Add("PlayerDeath",        "TBMG_DekuLikeReleaseOnDeath",       ClearDekuTrappedPlayer)
+hook.Add("PlayerSilentDeath",  "TBMG_DekuLikeReleaseOnSilentDeath", ClearDekuTrappedPlayer)
+hook.Add("PlayerSpawn",        "TBMG_DekuLikeClearOnSpawn",         ClearDekuTrappedPlayer)
+hook.Add("PlayerDisconnected", "TBMG_DekuLikeClearOnDisconnect",    ClearDekuTrappedPlayer)
 
 function ENT:OnTakeDamage(dmginfo)
     if self.IsDead then return end

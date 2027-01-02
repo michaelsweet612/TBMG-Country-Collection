@@ -422,7 +422,7 @@ hook.Add("KeyPress", "TBMG_FireBabaStruggleKey", function(ply, key)
     end
 end)
 
-hook.Add("PlayerDeath", "TBMG_FireBabaReleaseOnDeath", function(ply)
+local function ClearFireBabaTrappedPlayer(ply)
     if not IsValid(ply) or not ply:GetNWBool("TBMG_FireBabaTrapped", false) then return end
     local trap = ply:GetNWEntity("TBMG_FireBabaTrapEnt", NULL)
     if IsValid(trap) and trap.ReleaseVictim then
@@ -433,7 +433,12 @@ hook.Add("PlayerDeath", "TBMG_FireBabaReleaseOnDeath", function(ply)
         ply:SetNoDraw(false)
         ply:SetNotSolid(false)
     end
-end)
+end
+
+hook.Add("PlayerDeath",        "TBMG_FireBabaReleaseOnDeath",       ClearFireBabaTrappedPlayer)
+hook.Add("PlayerSilentDeath",  "TBMG_FireBabaReleaseOnSilentDeath", ClearFireBabaTrappedPlayer)
+hook.Add("PlayerSpawn",        "TBMG_FireBabaClearOnSpawn",         ClearFireBabaTrappedPlayer)
+hook.Add("PlayerDisconnected", "TBMG_FireBabaClearOnDisconnect",    ClearFireBabaTrappedPlayer)
 
 local function IsStemCuttingAttack(dmginfo)
     if dmginfo:IsDamageType(DMG_SLASH) or dmginfo:IsDamageType(DMG_CLUB) then

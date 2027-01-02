@@ -7016,6 +7016,8 @@ local CREATURE_SAFE_DIST = {
     ent_barnacle_hydra         = 610, -- Safely outside Hydra's massive 540u triple-head grab range!
     ent_barnacle_plant         = 360, -- Well outside 240u lunge!
     ent_tbmg_venus_flytrap     = 315, -- Safely outside Venus Flytrap's extended 265u zig-zag lunge!
+    ent_tbmg_giant_frog        = 320, -- Safely outside Giant Bullfrog's quick red tongue snatch!
+    ent_tbmg_big_furry         = 330, -- Safely outside Big Furry's lunge & swallow reach!
     ent_tbmg_highland_worm     = 390, -- Safely outside Highland Worm's Canyon/Cliff Crunch lunge!
     ent_tbmg_queen_bee         = 340, -- Safely outside Queen Bee's Royal Slam & Hive Grab!
     ent_tbmg_killer_bee        = 240, -- Engage buzzing Killer Bee minions!
@@ -7975,7 +7977,7 @@ concommand.Add("tbmg_cleanup_creatures", function(ply)
         "ent_zelda_likelike", "ent_zelda_ceiling_likelike", "ent_zelda_dekulike",
         "ent_zelda_firebaba", "ent_zelda_firebaba_head",
         "ent_tbmg_venus_flytrap", "ent_tbmg_carnivorous_plant", "ent_tbmg_stalk_plant", "ent_tbmg_carnivorous_platform", "ent_tbmg_juniper", "ent_tbmg_suspicious_plant", "ent_tbmg_suspicious_flower",
-        "ent_tbmg_furry", "ent_tbmg_furry_hostile", "ent_tbmg_headcrab_dumb", "ent_tbmg_headcrab_smart",
+        "ent_tbmg_furry", "ent_tbmg_furry_hostile", "ent_tbmg_big_furry", "ent_tbmg_giant_frog", "ent_tbmg_civilian_gobbler", "ent_tbmg_headcrab_dumb", "ent_tbmg_headcrab_smart",
         "ent_tbmg_highland_worm", "ent_tbmg_queen_bee", "ent_tbmg_killer_bee", "ent_tbmg_ouroboros",
     }
     local n = 0

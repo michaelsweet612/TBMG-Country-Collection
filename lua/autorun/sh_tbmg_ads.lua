@@ -4,6 +4,8 @@
     Each line is { the thing being advertised, the headline }.
 ===========================================================================--]]
 
+if SERVER then AddCSLuaFile() end
+
 TBMG_ADS = TBMG_ADS or {}
 
 -- what each thing looks like: the real game model (skin, turn) shown on the poster
