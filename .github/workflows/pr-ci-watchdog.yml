@@ -1,0 +1,88 @@
+name: "PR & CI Watchdog"
+
+# Monitors Pull Requests and workflow runs to verify they went through cleanly.
+# - On any watched workflow finishing with a non-success result: immediately inspects
+#   what happened, auto-restarts failed runs once (attempt < 2), or opens a deduplicated
+#   GitHub Issue (`pr-ci-watchdog`) with failure diagnosis and extracted error logs.
+# - Every 6 hours (or via manual workflow_dispatch): sweeps all open PRs for merge
+#   conflicts, blocked merge states, failed checks, or stalled queued runs.
+# - Always writes Markdown + JSON reports to $GITHUB_STEP_SUMMARY and a 30-day artifact.
+on:
+  workflow_run:
+    workflows:
+      - "Check"
+      - "Release zip"
+      - "Publish wiki"
+      - "Wiki check"
+      - "Code report"
+      - "Security report"
+      - "Audit: AddCSLuaFile Coverage"
+      - "Audit: Assets & Entity Classes"
+      - "Audit: Client/Server Realms"
+      - "Audit: ConVars & Hooks"
+      - "Audit: Creature & Trap Safety"
+      - "Audit: DataTables & NW Vars"
+      - "Audit: Docs & Workflows"
+      - "Audit: GMA & Workshop Packaging"
+      - "Audit: Lua Syntax & Balance"
+      - "Audit: Models & Bone Rigs"
+      - "Audit: Net Messages"
+      - "Audit: Python Tooling"
+      - "Audit: Spawnmenu & Icons"
+      - "Audit: Timers & Nil Safety"
+      - "Audit: VMT & Textures"
+    types: [completed]
+  schedule:
+    - cron: "0 */6 * * *"
+  pull_request:
+  workflow_dispatch:
+    inputs:
+      auto_restart:
+        description: "Automatically restart failed runs once before opening an issue"
+        type: boolean
+        default: true
+      dry_run:
+        description: "Inspect and log only (do not restart runs or open issues)"
+        type: boolean
+        default: false
+
+permissions:
+  contents: read
+
+jobs:
+  watchdog:
+    if: >-
+      github.event_name != 'workflow_run' ||
+      github.event.workflow_run.conclusion != 'success'
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      contents: read
+      actions: write
+      issues: write
+      pull-requests: read
+    concurrency:
+      group: pr-ci-watchdog
+      cancel-in-progress: false
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: "Run PR & CI Watchdog"
+        env:
+          GH_TOKEN: ${{ github.token }}
+          WATCHDOG_DRY_RUN: ${{ github.event_name == 'pull_request' && 'true' || inputs.dry_run }}
+          WATCHDOG_AUTO_RESTART: ${{ inputs.auto_restart }}
+          TRIGGER_RUN_ID: ${{ github.event.workflow_run.id || '' }}
+          TRIGGER_CONCLUSION: ${{ github.event.workflow_run.conclusion || '' }}
+        run: python3 .github/scripts/pr_ci_watchdog.py --log-dir "$RUNNER_TEMP/watchdog-logs"
+
+      - name: Upload watchdog log artifact
+        if: always()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: watchdog-report-pr-ci
+          path: ${{ runner.temp }}/watchdog-logs/
+          retention-days: 30
+          if-no-files-found: warn
