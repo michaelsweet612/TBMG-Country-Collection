@@ -58,10 +58,13 @@ end
 
 function ENT:DrawTranslucent()
     if not (TBMG_JEEP_BODY and TBMG_JEEP_BODY.DrawLights) then return end
-    TBMG_JEEP_BODY.DrawLights(self, self:GetDriverPresent(), self:GetSirenActive(), "semi_police")
+    local engineOn = self:GetDriverPresent() or self:GetNWBool("TBMG_PlayerDriven", false)
+    TBMG_JEEP_BODY.DrawLights(self, engineOn, self:GetSirenActive(), "semi_police")
 
-    render.SetMaterial(GlowMat)
-    for _, y in ipairs({ -36, -18, 0, 18, 36 }) do     -- amber lamps above the windscreen
-        render.DrawSprite(self:LocalToWorld(Vector(61.5, y, 124.4)), 16, 16, Color(255, 175, 35, 220))
+    if engineOn then
+        render.SetMaterial(GlowMat)
+        for _, y in ipairs({ -36, -18, 0, 18, 36 }) do     -- amber lamps above the windscreen
+            render.DrawSprite(self:LocalToWorld(Vector(61.5, y, 124.4)), 16, 16, Color(255, 175, 35, 220))
+        end
     end
 end

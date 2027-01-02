@@ -18,7 +18,7 @@ function ENT:Think()
     if not (TBMG_JEEP_BODY and TBMG_JEEP_BODY.NightNear and TBMG_JEEP_BODY.NightNear(self)) then return end
 
     -- Headlights on the road (it is dark and you are close)
-    if self:GetDriverPresent() then
+    if self:GetDriverPresent() or self:GetNWBool("TBMG_PlayerDriven", false) then
         local hlight = DynamicLight(self:EntIndex() + 8200)
         if hlight then
             hlight.pos        = self:LocalToWorld(Vector(0, 118, 36))
@@ -73,6 +73,6 @@ function ENT:DrawTranslucent()
     if TBMG_JEEP_BODY and TBMG_JEEP_BODY.DrawLights then
         local v = self:GetVehicleVariant()
         if not v or v == "" or v == "cruiser" then v = "police" end
-        TBMG_JEEP_BODY.DrawLights(self, self:GetDriverPresent(), self:GetSirenActive(), v)
+        TBMG_JEEP_BODY.DrawLights(self, self:GetDriverPresent() or self:GetNWBool("TBMG_PlayerDriven", false), self:GetSirenActive(), v)
     end
 end

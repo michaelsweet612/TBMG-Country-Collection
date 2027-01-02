@@ -59,6 +59,6 @@ function ENT:DrawTranslucent()
     if TBMG_JEEP_BODY and TBMG_JEEP_BODY.DrawLights then
         local v = self:GetVehicleVariant()
         if v ~= "police_van" then v = "swat_van" end
-        TBMG_JEEP_BODY.DrawLights(self, self:GetDriverPresent(), self:GetSirenActive(), v)
+        TBMG_JEEP_BODY.DrawLights(self, self:GetDriverPresent() or self:GetNWBool("TBMG_PlayerDriven", false), self:GetSirenActive(), v)
     end
 end

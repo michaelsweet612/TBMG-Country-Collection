@@ -7038,6 +7038,7 @@ local CREATURE_SAFE_DIST = {
     ent_tbmg_cybele            = 385, -- Keep distance from Cybele's poison venom & glide drop!
     ent_tbmg_dryad             = 345, -- Outside Dryad's 3-ring mud eruption!
     ent_tbmg_undine            = 405, -- Wide standoff against Undine's ground wave barrage!
+    ent_tbmg_hungry_housewife  = 480, -- Safely outside The Hungry Housewife's giant hand sweep & fist slam!
     ent_tbmg_civilian_gobbler  = 255, -- Safely outside Civilian Gobbler grab/bite reach!
     ent_zelda_firebaba         = 295, -- Outside Fire Baba's chomp reach!
     ent_zelda_firebaba_head    = 255, -- Outside detached head leap reach!
@@ -8000,6 +8001,7 @@ concommand.Add("tbmg_cleanup_creatures", function(ply)
         "ent_tbmg_lamia", "ent_tbmg_lamia_mage", "ent_tbmg_arachne",
         "ent_tbmg_lizardman", "ent_tbmg_lizardman_general",
         "ent_tbmg_salamander", "ent_tbmg_cybele", "ent_tbmg_dryad", "ent_tbmg_undine",
+        "ent_tbmg_hungry_housewife",
         "ent_tbmg_echidna_proj",
     }
     local n = 0
