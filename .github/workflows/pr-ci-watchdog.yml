@@ -12,6 +12,7 @@ on:
     workflows:
       - "Check"
       - "Release zip"
+      - "Release PowerShell updater"
       - "Publish wiki"
       - "Wiki check"
       - "Code report"
