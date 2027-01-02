@@ -1,0 +1,39 @@
+name: Release PowerShell updater
+
+# Ensures every published (or edited) GitHub Release includes the PowerShell one-liner
+# to automatically download the latest npc_grigori_brother.zip and update the addon.
+on:
+  release:
+    types: [published, edited]
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: "Release tag to update (leave blank for latest release)"
+        required: false
+        type: string
+
+permissions:
+  contents: read
+
+jobs:
+  ensure-powershell-updater:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      contents: write
+    concurrency:
+      group: release-ps-updater-${{ github.event.release.tag_name || inputs.tag || 'latest' }}
+      cancel-in-progress: false
+    env:
+      GH_TOKEN: ${{ github.token }}
+      RELEASE_TAG: ${{ github.event.release.tag_name || inputs.tag || '' }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          filter: blob:none
+          sparse-checkout: |
+            .github/scripts/inject_release_powershell.py
+          persist-credentials: false
+
+      - name: Ensure PowerShell updater command is in release notes
+        run: python3 .github/scripts/inject_release_powershell.py
